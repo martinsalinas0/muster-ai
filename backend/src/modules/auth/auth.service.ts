@@ -5,6 +5,7 @@ import { conflict, unauthorized } from '../../lib/errors.ts';
 import { burnPasswordCheck, hashPassword, verifyPassword } from '../../lib/passwords.ts';
 import { generateRefreshToken, hashRefreshToken, signAccessToken } from '../../lib/tokens.ts';
 import * as repo from './auth.repo.ts';
+import { isUniqueViolation } from '../users/users.repo.ts';
 
 export interface Session {
   user: repo.PublicUser;
@@ -33,10 +34,6 @@ async function createSession(
     refreshToken: token,
     refreshTokenId: id,
   };
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && (err as { code?: string }).code === '23505';
 }
 
 /** Creates a company and its owner in one transaction and starts a session. */
