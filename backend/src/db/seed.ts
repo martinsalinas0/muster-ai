@@ -1,0 +1,259 @@
+import type pg from 'pg';
+
+/**
+ * Development seed: two home service companies with realistic data.
+ *
+ *   npm run seed            seeds an empty database
+ *   npm run seed -- --reset deletes all data first, then seeds
+ *
+ * Refuses to run when NODE_ENV is production.
+ */
+
+export const SEED_PASSWORD = 'Password123!';
+
+export function assertSeedAllowed(nodeEnv: string | undefined): void {
+  if (nodeEnv === 'production') {
+    throw new Error('Refusing to seed: NODE_ENV is production.');
+  }
+}
+
+type Status = 'new' | 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
+
+interface CompanySeed {
+  name: string;
+  owner: { name: string; email: string };
+  employees: { name: string; email: string; phone: string; jobTitle: string }[];
+  contractors: { name: string; email: string; phone: string; trade: string; login?: boolean }[];
+  customers: {
+    name: string;
+    email: string;
+    phone: string;
+    address: [line1: string, city: string, state: string, postalCode: string];
+    notes?: string;
+    login?: boolean;
+  }[];
+  jobs: {
+    title: string;
+    description: string;
+    status: Status;
+    customer: number;
+    contractor?: number;
+    employee?: number;
+    dayOffset?: number;
+    hours?: number;
+    amountCents?: number;
+  }[];
+}
+
+const COMPANIES: CompanySeed[] = [
+  {
+    name: 'Brightline Plumbing & Heating',
+    owner: { name: 'Dana Whitfield', email: 'dana@brightlineplumbing.test' },
+    employees: [
+      { name: 'Marcus Reyes', email: 'marcus@brightlineplumbing.test', phone: '512-555-0141', jobTitle: 'Lead Plumber' },
+      { name: 'Priya Natarajan', email: 'priya@brightlineplumbing.test', phone: '512-555-0142', jobTitle: 'Dispatcher' },
+      { name: 'Tom Baker', email: 'tom@brightlineplumbing.test', phone: '512-555-0143', jobTitle: 'Apprentice Plumber' },
+    ],
+    contractors: [
+      { name: 'Hill Country HVAC', email: 'office@hillcountryhvac.test', phone: '512-555-0170', trade: 'HVAC', login: true },
+      { name: 'Lone Star Drywall', email: 'jobs@lonestardrywall.test', phone: '512-555-0171', trade: 'Drywall' },
+      { name: 'Ramirez Excavation', email: 'luis@ramirezexcavation.test', phone: '512-555-0172', trade: 'Excavation' },
+    ],
+    customers: [
+      { name: 'Olivia Chen', email: 'olivia.chen@example.test', phone: '512-555-0101', address: ['1407 Barton Hills Dr', 'Austin', 'TX', '78704'], login: true },
+      { name: 'James Okafor', email: 'james.okafor@example.test', phone: '512-555-0102', address: ['8812 Spicewood Springs Rd', 'Austin', 'TX', '78759'], notes: 'Gate code 4410.' },
+      { name: 'Sunrise Cafe', email: 'manager@sunrisecafe.test', phone: '512-555-0103', address: ['600 E 6th St', 'Austin', 'TX', '78701'], notes: 'Commercial account. Service before 7am only.' },
+      { name: 'Rebecca Lindqvist', email: 'rebecca.l@example.test', phone: '512-555-0104', address: ['3201 Windsor Rd', 'Austin', 'TX', '78703'] },
+      { name: 'Carlos Mendoza', email: 'cmendoza@example.test', phone: '512-555-0105', address: ['11500 Jollyville Rd', 'Austin', 'TX', '78759'] },
+      { name: 'Grace Park', email: 'grace.park@example.test', phone: '512-555-0106', address: ['2104 Kinney Ave', 'Austin', 'TX', '78704'], notes: 'Dog in backyard.' },
+    ],
+    jobs: [
+      { title: 'Water heater replacement', description: 'Replace 50 gal gas water heater, haul away old unit.', status: 'completed', customer: 0, employee: 0, dayOffset: -12, hours: 4, amountCents: 185000 },
+      { title: 'Kitchen sink leak', description: 'Slow leak under kitchen sink, likely P-trap.', status: 'completed', customer: 1, employee: 2, dayOffset: -6, hours: 1, amountCents: 22500 },
+      { title: 'Grease trap service', description: 'Quarterly grease trap pump and inspection.', status: 'scheduled', customer: 2, employee: 0, dayOffset: 3, hours: 2, amountCents: 45000 },
+      { title: 'Furnace not igniting', description: 'Customer reports no heat. Coordinate with HVAC partner.', status: 'in_progress', customer: 3, contractor: 0, employee: 0, dayOffset: 0, hours: 3 },
+      { title: 'Main sewer line repair', description: 'Root intrusion in main line, camera inspection done. Needs excavation.', status: 'scheduled', customer: 4, contractor: 2, employee: 0, dayOffset: 7, hours: 8, amountCents: 640000 },
+      { title: 'Bathroom remodel rough-in', description: 'Move shower drain and supply lines; drywall patch after.', status: 'scheduled', customer: 5, contractor: 1, employee: 2, dayOffset: 10, hours: 6, amountCents: 320000 },
+      { title: 'Annual furnace tune-up', description: 'Pre-winter inspection and filter change.', status: 'new', customer: 0, contractor: 0 },
+      { title: 'Outdoor spigot replacement', description: 'Frost-free hose bib replacement, rear of house.', status: 'new', customer: 1 },
+      { title: 'Toilet running constantly', description: 'Customer cancelled, fixed it themselves.', status: 'cancelled', customer: 5, dayOffset: -2, hours: 1 },
+      { title: 'Low water pressure diagnosis', description: 'Whole-house low pressure, check PRV.', status: 'new', customer: 3, employee: 1 },
+    ],
+  },
+  {
+    name: 'Evergreen Electric Co.',
+    owner: { name: 'Sam Holloway', email: 'sam@evergreenelectric.test' },
+    employees: [
+      { name: 'Aisha Thompson', email: 'aisha@evergreenelectric.test', phone: '503-555-0241', jobTitle: 'Master Electrician' },
+      { name: 'Kevin Doyle', email: 'kevin@evergreenelectric.test', phone: '503-555-0242', jobTitle: 'Journeyman Electrician' },
+      { name: 'Mei Tanaka', email: 'mei@evergreenelectric.test', phone: '503-555-0243', jobTitle: 'Office Manager' },
+    ],
+    contractors: [
+      { name: 'Cascade Solar Installers', email: 'crew@cascadesolar.test', phone: '503-555-0270', trade: 'Solar', login: true },
+      { name: 'Rose City Trenching', email: 'dispatch@rosecitytrenching.test', phone: '503-555-0271', trade: 'Trenching' },
+      { name: 'Willamette Roofing', email: 'info@willametteroofing.test', phone: '503-555-0272', trade: 'Roofing' },
+    ],
+    customers: [
+      { name: 'Hannah Becker', email: 'hannah.becker@example.test', phone: '503-555-0201', address: ['2235 NE Alberta St', 'Portland', 'OR', '97211'], login: true },
+      { name: 'Daniel Nguyen', email: 'daniel.nguyen@example.test', phone: '503-555-0202', address: ['4820 SE Division St', 'Portland', 'OR', '97206'] },
+      { name: 'Pearl District Lofts HOA', email: 'board@pearllofts.test', phone: '503-555-0203', address: ['1200 NW Marshall St', 'Portland', 'OR', '97209'], notes: 'Contact property manager for access.' },
+      { name: 'Fatima Al-Sayed', email: 'fatima.as@example.test', phone: '503-555-0204', address: ['7015 N Interstate Ave', 'Portland', 'OR', '97217'] },
+      { name: 'Ryan Gallagher', email: 'ryan.g@example.test', phone: '503-555-0205', address: ['3340 SW Multnomah Blvd', 'Portland', 'OR', '97219'], notes: 'Prefers text messages.' },
+      { name: 'Lucia Romero', email: 'lucia.romero@example.test', phone: '503-555-0206', address: ['915 SE Hawthorne Blvd', 'Portland', 'OR', '97214'] },
+    ],
+    jobs: [
+      { title: 'Panel upgrade to 200A', description: 'Replace 100A Federal Pacific panel with 200A service.', status: 'completed', customer: 0, employee: 0, dayOffset: -20, hours: 8, amountCents: 420000 },
+      { title: 'EV charger install', description: 'Level 2 charger in garage, 60A circuit.', status: 'completed', customer: 1, employee: 1, dayOffset: -9, hours: 4, amountCents: 165000 },
+      { title: 'Rooftop solar tie-in', description: 'Interconnect new 8kW array; roof work by partner.', status: 'in_progress', customer: 0, contractor: 0, employee: 0, dayOffset: 0, hours: 6, amountCents: 280000 },
+      { title: 'Common area lighting retrofit', description: 'Convert hallway fixtures to LED, 3 floors.', status: 'scheduled', customer: 2, employee: 1, dayOffset: 5, hours: 8, amountCents: 960000 },
+      { title: 'Detached garage subpanel', description: 'Trench and run feeder to detached garage.', status: 'scheduled', customer: 3, contractor: 1, employee: 1, dayOffset: 8, hours: 7, amountCents: 375000 },
+      { title: 'Flickering lights diagnosis', description: 'Lights flicker when HVAC starts.', status: 'new', customer: 4, employee: 2 },
+      { title: 'Attic fan wiring', description: 'Wire new attic fan; coordinate roof penetration.', status: 'new', customer: 5, contractor: 2 },
+      { title: 'Outlet replacement', description: 'Replace 6 two-prong outlets with grounded GFCI where required.', status: 'scheduled', customer: 4, employee: 1, dayOffset: 2, hours: 3, amountCents: 54000 },
+      { title: 'Hot tub circuit', description: 'Customer postponed indefinitely.', status: 'cancelled', customer: 1 },
+      { title: 'Smoke detector hardwire', description: 'Interconnected hardwired smoke and CO detectors.', status: 'new', customer: 3 },
+    ],
+  },
+];
+
+async function insertId(db: pg.ClientBase, sql: string, params: unknown[]): Promise<string> {
+  const { rows } = await db.query<{ id: string }>(sql, params);
+  const row = rows[0];
+  if (!row) throw new Error('Insert returned no row');
+  return row.id;
+}
+
+function atHour(dayOffset: number, hour: number): Date {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + dayOffset);
+  d.setUTCHours(hour, 0, 0, 0);
+  return d;
+}
+
+export interface SeedSummary {
+  companies: { id: string; name: string; ownerEmail: string }[];
+}
+
+/** Inserts the seed data. Run inside a transaction. */
+export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Promise<SeedSummary> {
+  const summary: SeedSummary = { companies: [] };
+
+  for (const c of COMPANIES) {
+    const companyId = await insertId(db, 'INSERT INTO companies (name) VALUES ($1) RETURNING id', [c.name]);
+    const addUser = (email: string, name: string, role: string) =>
+      insertId(
+        db,
+        'INSERT INTO users (company_id, email, password_hash, role, name) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+        [companyId, email, passwordHash, role, name],
+      );
+
+    await addUser(c.owner.email, c.owner.name, 'owner');
+
+    const employeeIds: string[] = [];
+    for (const e of c.employees) {
+      const userId = await addUser(e.email, e.name, 'employee');
+      employeeIds.push(
+        await insertId(
+          db,
+          'INSERT INTO employees (company_id, user_id, name, phone, job_title) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+          [companyId, userId, e.name, e.phone, e.jobTitle],
+        ),
+      );
+    }
+
+    const contractorIds: string[] = [];
+    for (const k of c.contractors) {
+      const userId = k.login ? await addUser(k.email, k.name, 'contractor') : null;
+      contractorIds.push(
+        await insertId(
+          db,
+          'INSERT INTO contractors (company_id, user_id, name, email, phone, trade) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+          [companyId, userId, k.name, k.email, k.phone, k.trade],
+        ),
+      );
+    }
+
+    const customerIds: string[] = [];
+    const customerAddresses: string[] = [];
+    for (const cu of c.customers) {
+      const userId = cu.login ? await addUser(cu.email, cu.name, 'customer') : null;
+      const [line1, city, state, postal] = cu.address;
+      customerIds.push(
+        await insertId(
+          db,
+          `INSERT INTO customers
+             (company_id, user_id, name, email, phone, address_line1, city, state, postal_code, notes)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+          [companyId, userId, cu.name, cu.email, cu.phone, line1, city, state, postal, cu.notes ?? null],
+        ),
+      );
+      customerAddresses.push(`${line1}, ${city}, ${state} ${postal}`);
+    }
+
+    for (const j of c.jobs) {
+      const start = j.dayOffset !== undefined ? atHour(j.dayOffset, 15) : null;
+      const end = start && j.hours ? new Date(start.getTime() + j.hours * 3_600_000) : null;
+      await db.query(
+        `INSERT INTO jobs
+           (company_id, customer_id, contractor_id, assigned_employee_id, title, description, status,
+            scheduled_start, scheduled_end, service_address, amount_cents, completed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        [
+          companyId,
+          customerIds[j.customer],
+          j.contractor !== undefined ? contractorIds[j.contractor] : null,
+          j.employee !== undefined ? employeeIds[j.employee] : null,
+          j.title,
+          j.description,
+          j.status,
+          start,
+          end,
+          customerAddresses[j.customer],
+          j.amountCents ?? null,
+          j.status === 'completed' ? end : null,
+        ],
+      );
+    }
+
+    summary.companies.push({ id: companyId, name: c.name, ownerEmail: c.owner.email });
+  }
+
+  return summary;
+}
+
+export const TENANT_TABLES = ['jobs', 'contractors', 'employees', 'customers', 'refresh_tokens', 'users', 'companies'];
+
+export async function truncateAll(db: pg.ClientBase | pg.Pool): Promise<void> {
+  await db.query(`TRUNCATE ${TENANT_TABLES.join(', ')} RESTART IDENTITY CASCADE`);
+}
+
+if (import.meta.main) {
+  try {
+    assertSeedAllowed(process.env.NODE_ENV);
+    const { env } = await import('../config/env.ts');
+    assertSeedAllowed(env.nodeEnv);
+    const { pool, withTransaction } = await import('./pool.ts');
+    const { default: bcrypt } = await import('bcryptjs');
+    const reset = process.argv.includes('--reset');
+
+    try {
+      const summary = await withTransaction(async (client) => {
+        const { rows } = await client.query<{ n: number }>('SELECT count(*)::int AS n FROM companies');
+        if ((rows[0]?.n ?? 0) > 0) {
+          if (!reset) throw new Error('Database already has data. Run `npm run seed -- --reset` to wipe and reseed.');
+          await truncateAll(client);
+        }
+        const hash = await bcrypt.hash(SEED_PASSWORD, env.bcryptCost);
+        return seedDatabase(client, hash);
+      });
+      console.log('Seeded companies:');
+      for (const c of summary.companies) console.log(`  ${c.name}  (owner login: ${c.ownerEmail})`);
+      console.log(`All seeded logins use the password: ${SEED_PASSWORD}`);
+    } finally {
+      await pool.end();
+    }
+  } catch (err) {
+    console.error((err as Error).message);
+    process.exitCode = 1;
+  }
+}

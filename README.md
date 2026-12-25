@@ -14,6 +14,8 @@ Requirements: Node 24+, a Neon project with two databases or branches
 cd backend
 npm install
 cp .env.example .env    # then fill in the values
+npm run migrate         # apply migrations to DATABASE_URL
+npm run seed            # optional: 2 demo companies (password Password123!)
 npm run dev             # http://localhost:4000/health
 ```
 
@@ -23,6 +25,8 @@ npm run dev             # http://localhost:4000/health
 |---|---|
 | `npm run dev` | Run the API with watch mode |
 | `npm run build` / `npm start` | Compile to `dist/` and run it |
+| `npm run migrate` | Apply pending SQL migrations in `migrations/` |
+| `npm run seed` | Seed demo data into an empty dev database (`-- --reset` wipes first; refuses in production) |
 | `npm run typecheck` | Type check with `tsc --noEmit` |
 | `npm test` | Run the test suite against `TEST_DATABASE_URL` |
 
