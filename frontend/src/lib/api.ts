@@ -1,0 +1,191 @@
+export interface User {
+  id: string;
+  companyId: string;
+  email: string;
+  name: string;
+  role: 'owner' | 'employee' | 'contractor' | 'customer';
+}
+
+export interface Company {
+  id: string;
+  name: string;
+}
+
+interface SessionData {
+  user: User;
+  accessToken: string;
+}
+
+/**
+ * A failed API call. `status` is 0 when no usable answer arrived (`NETWORK`)
+ * or when another tab logged in as someone else (`SESSION_CHANGED`).
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  /** Messages by field name, for validation errors. */
+  readonly fields: Record<string, string>;
+
+  constructor(status: number, code: string, message: string, fields: Record<string, string> = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.fields = fields;
+  }
+}
+
+function readFields(details: unknown): Record<string, string> {
+  const fields: Record<string, string> = {};
+  if (!Array.isArray(details)) return fields;
+  for (const d of details as { path?: unknown; message?: unknown }[]) {
+    if (typeof d?.path === 'string' && typeof d.message === 'string') fields[d.path] ??= d.message;
+  }
+  return fields;
+}
+
+export interface ApiOptions {
+  baseUrl: string;
+  fetch?: typeof fetch;
+  /** Runs one task at a time across every tab of this browser. */
+  lock?: <T>(task: () => Promise<T>) => Promise<T>;
+}
+
+const TIMEOUT_MS = 20_000;
+
+/**
+ * The only code that talks to the API. The access token lives here, in memory,
+ * and is never written to browser storage.
+ *
+ * Refresh tokens are single use, so everything that changes the refresh cookie
+ * runs under a lock shared by all tabs, and one tab never runs two refreshes.
+ */
+export function createApi(options: ApiOptions) {
+  const doFetch = options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+  const lock = options.lock ?? ((task) => task());
+
+  let session: SessionData | null = null;
+  let refreshing: Promise<SessionData> | null = null;
+  let onLost: () => void = () => {};
+
+  async function send<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+    let status: number;
+    let json: unknown;
+    try {
+      const res = await doFetch(options.baseUrl + path, {
+        method,
+        credentials: 'include',
+        cache: 'no-store',
+        headers: {
+          ...(body !== undefined && { 'Content-Type': 'application/json' }),
+          ...(token && { Authorization: `Bearer ${token}` }),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      status = res.status;
+      json = await res.json();
+    } catch {
+      throw new ApiError(0, 'NETWORK', 'Cannot reach Muster');
+    }
+    const answer = json as
+      | { success: true; data: T }
+      | { success: false; error: { code: string; message: string; details?: unknown } }
+      | null;
+    if (answer?.success === true) return answer.data;
+    if (answer?.success === false && answer.error) {
+      throw new ApiError(status, answer.error.code, answer.error.message, readFields(answer.error.details));
+    }
+    throw new ApiError(0, 'NETWORK', 'Cannot reach Muster');
+  }
+
+  function lose() {
+    session = null;
+    onLost();
+  }
+
+  /** Starts a session from the refresh cookie, or renews the current one. */
+  function refresh(): Promise<SessionData> {
+    refreshing ??= lock(async () => {
+      const before = session;
+      try {
+        const next = await send<SessionData>('POST', '/auth/refresh');
+        // Another tab logged in as someone else: never carry on as them.
+        if (before && before.user.id !== next.user.id) {
+          lose();
+          throw new ApiError(0, 'SESSION_CHANGED', 'You are now logged in as someone else');
+        }
+        session = next;
+        return next;
+      } catch (err) {
+        // Only a clear refusal ends the session, not a bad connection.
+        if (before && err instanceof ApiError && err.status === 401) lose();
+        throw err;
+      }
+    }).finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  }
+
+  /** An authenticated request. Renews an expired access token and retries once. */
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const used = session ?? (await refresh());
+    try {
+      return await send<T>(method, path, body, used.accessToken);
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 401) throw err;
+      if (err.code !== 'TOKEN_EXPIRED') {
+        if (session === used) lose();
+        throw err;
+      }
+      // Another request may already have renewed it, but for the same person only.
+      const current = session && session !== used && session.user.id === used.user.id ? session : await refresh();
+      if (current.user.id !== used.user.id) throw new ApiError(0, 'SESSION_CHANGED', 'You are now logged in as someone else');
+      return send<T>(method, path, body, current.accessToken);
+    }
+  }
+
+  function start(path: string, body: unknown) {
+    return lock(async () => {
+      const next = await send<SessionData & { company: Company }>('POST', path, body);
+      session = next;
+      return next;
+    });
+  }
+
+  return {
+    request,
+    refresh,
+    /** Called when the session ends without the user asking for it. */
+    onSessionLost(handler: () => void) {
+      onLost = handler;
+    },
+    /** Drops the access token, so the next request starts from the cookie. */
+    forget() {
+      session = null;
+    },
+    login: (input: { email: string; password: string }) => start('/auth/login', input),
+    register: (input: { companyName: string; name: string; email: string; password: string }) =>
+      start('/auth/register', input),
+    logout: () =>
+      lock(async () => {
+        await send('POST', '/auth/logout');
+        session = null;
+      }),
+    me: () => request<{ user: User; company: Company }>('GET', '/auth/me'),
+    forgotPassword: (email: string) => send('POST', '/auth/forgot-password', { email }),
+    resetPassword: (input: { token: string; password: string }) => send('POST', '/auth/reset-password', input),
+  };
+}
+
+function browserLock<T>(task: () => Promise<T>): Promise<T> {
+  // Missing on old browsers and on plain http addresses other than localhost.
+  if (typeof navigator === 'undefined' || !navigator.locks) return task();
+  return navigator.locks.request('muster-session', task) as Promise<T>;
+}
+
+export const api = createApi({
+  baseUrl: (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/+$/, ''),
+  lock: browserLock,
+});

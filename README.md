@@ -1,9 +1,9 @@
 # Muster
 
-Multi-tenant field service management API for home service companies.
+Multi-tenant field service management app for home service companies.
 
 - `backend/`: Express 5 + TypeScript + PostgreSQL (Neon) API
-- `frontend/`: placeholder (Next.js later)
+- `frontend/`: Next.js web app; so far sign-up, login, and password reset
 
 ## Setup
 
@@ -17,6 +17,14 @@ cp .env.example .env    # then fill in the values
 npm run migrate         # apply migrations to DATABASE_URL
 npm run seed            # optional: 2 demo companies (password Password123!)
 npm run dev             # http://localhost:4000/health
+```
+
+Then, in a second terminal:
+
+```sh
+cd frontend
+npm install
+npm run dev             # http://localhost:3000
 ```
 
 ## Environment variables
@@ -41,6 +49,9 @@ Set these in `backend/.env` (never committed). See `backend/.env.example`.
 | `AUTH_RATE_LIMIT_MAX` | no | `20` | Login, sign-up, and password requests allowed per IP per window |
 | `REFRESH_RATE_LIMIT_MAX` | no | `300` | Refresh and logout requests allowed per IP per window |
 | `AUTH_RATE_LIMIT_WINDOW_MS` | no | `900000` | Rate limit window |
+
+The frontend has one, set in `frontend/.env.local`: `NEXT_PUBLIC_API_URL`, the
+address of the API (default `http://localhost:4000`). Set it before building.
 
 ## Scripts (in `backend/`)
 

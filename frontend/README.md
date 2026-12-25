@@ -1,35 +1,62 @@
 # Muster frontend
 
-Placeholder. The frontend will be built later with Next.js, TypeScript, and
-Tailwind CSS, and will consume the API in `/backend`.
+Next.js, TypeScript, and Tailwind CSS. It uses the API in `/backend`, which
+must be running.
 
-## Notes for when the frontend is built
+```sh
+cd frontend
+npm install
+npm run dev             # http://localhost:3000
+```
 
-### Only one token refresh at a time
-Refresh tokens rotate on every `POST /auth/refresh`. Presenting a token that
-was already rotated is treated as theft and revokes all of the user's
-sessions. So two tabs or two requests refreshing at the same moment will log
-the user out everywhere.
+The API's address comes from `NEXT_PUBLIC_API_URL` (default
+`http://localhost:4000`). To change it, copy `.env.example` to `.env.local`.
+Everything in that file is visible in the browser, so never put a secret in it.
+The value is fixed when the app is built.
 
-Handle it in the API client:
-- Allow a single refresh in flight. Requests that get `401` with code
-  `TOKEN_EXPIRED` wait on one shared refresh promise, then retry once.
-- Coordinate across tabs (for example `navigator.locks.request('muster-refresh', ...)`
-  or a `BroadcastChannel`) so only one tab refreshes.
-- Send cookies: `fetch(url, { credentials: 'include' })`.
+| Script | Purpose |
+|---|---|
+| `npm run dev` | Run with live reload |
+| `npm run build` / `npm start` | Build for production and run it |
+| `npm run typecheck` | Type check |
+| `npm test` | Test the API client |
 
-### Pages that emails link to
-- `/reset-password#token=...`: read the token from `location.hash`, remove it
-  from the address bar with `history.replaceState`, then send it with the new
-  password to `POST /auth/reset-password`. Afterwards, send the user to log in.
-- `/forgot-password`: asks for an email and calls `POST /auth/forgot-password`.
-  Show the same message whatever was entered.
+## Pages
 
-### Changing your own password or email
+| Path | Who | Purpose |
+|---|---|---|
+| `/` | logged in | Company, your name and role, log out |
+| `/signup` | logged out | Create a company and its owner |
+| `/login` | logged out | Log in |
+| `/forgot-password` | anyone | Ask for a reset link |
+| `/reset-password#token=...` | anyone with a link | Choose a new password |
+
+## Where things are
+
+- `src/lib/api.ts`: the only code that calls the API
+- `src/lib/session.tsx`: who is logged in (`useSession`)
+- `src/lib/use-form.ts`: submitting a form and showing its errors
+- `src/components/gate.tsx`: `UserOnly` and `GuestOnly` pages
+- `src/components/ui.tsx`: buttons, fields, and messages
+
+## Sessions
+
+The access token is kept in memory only. The refresh token is in a cookie that
+scripts cannot read. A page load therefore starts with `POST /auth/refresh`.
+
+Refresh tokens are single use, and reusing an old one ends all of a person's
+sessions. So `api.ts` makes sure that:
+- one tab never runs two refreshes: requests share one, then retry once
+- tabs take turns: every call that changes the cookie runs under one
+  `navigator.locks` lock, which browsers allow only on HTTPS or localhost
+- a request is never repeated if another tab has logged in as someone else
+
+A reload can still interrupt a refresh, so the API accepts a replaced token for
+10 more seconds. Logging in or out in one tab updates the others.
+
+Only a 401 ends the session. If the API cannot be reached, the page says so and
+offers to try again.
+
 `/auth/change-password` and `/auth/change-email` return a new access token and
-set a new refresh cookie. Replace the stored access token with it.
-
-### If refresh coordination is not enough
-Backend fallback for the refresh problem above: a short grace window (around
-10 seconds) in which the immediately previous token is accepted. It weakens
-reuse detection slightly, so only add it if needed.
+set a new cookie. When those pages are built, run both under the same lock and
+store the new token, as `login` does.

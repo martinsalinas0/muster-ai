@@ -4,8 +4,8 @@ Muster is a multi-tenant field service management (FSM) app for home service
 companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
-- Backend only, in `/backend`. `/frontend` is a placeholder; it will be
-  Next.js, TypeScript, and Tailwind later. Keep the API clean for it.
+- API in `/backend`, web app in `/frontend`. The frontend is built one part at
+  a time; so far it has sign-up, login, and password reset.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
 
@@ -15,7 +15,11 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   (no enums, namespaces, or constructor parameter properties).
 - PostgreSQL on Neon, raw SQL with `pg`. No ORM.
 - Zod, bcryptjs, jsonwebtoken. Vitest and Supertest for tests.
-- Ask before adding any dependency that is not already in `backend/package.json`.
+- Frontend: Next.js (App Router), React, Tailwind CSS, Vitest. Read
+  `node_modules/next/dist/docs` for the installed version before using an API
+  you are unsure of.
+- Ask before adding any dependency that is not already in that part's
+  `package.json`.
 
 ## Tenant isolation (most important)
 1. `companyId` comes only from the verified JWT (`req.auth.companyId`).
@@ -85,6 +89,14 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Permissions live in `src/auth/permissions.ts` and are mirrored in
   `tests/permissions.test.ts`. Change both together, with the owner's approval.
 
+## Frontend
+- Call the API only through `src/lib/api.ts`. The access token stays in memory:
+  never put a token in browser storage, a URL, or a log.
+- Any call that changes the refresh cookie runs under the lock in `api.ts`.
+- Pages may hide what a role cannot do, but the API enforces it.
+- Reuse the components in `src/components`. Look: charcoal header, white pages,
+  orange buttons with dark text. Every page must work at phone width.
+
 ## Database
 - Plain SQL migrations in `backend/migrations`, numbered `NNNN_name.sql`,
   applied in order by `npm run migrate`. Never edit an applied migration;
@@ -102,9 +114,10 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   at once. The test setup refuses to run unless it differs from
   `DATABASE_URL` and its database name contains "test".
 - Cover auth flow, CRUD, validation, permissions, and cross-tenant access.
-- After each change: `npm run typecheck` and `npm test` in `/backend`.
+- After each change: `npm run typecheck` and `npm test` in the part you changed,
+  and `npm run build` in `/frontend`.
 
 ## Working agreements
 - Never commit secrets. Only `.env.example` is committed.
-- No emojis in any files.
+- No emojis in any files or anywhere in the app.
 - Work on a feature branch; commit after a phase passes tests and typecheck.
