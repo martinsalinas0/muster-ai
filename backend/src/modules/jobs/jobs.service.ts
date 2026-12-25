@@ -23,12 +23,24 @@ export function jobVisibility(auth: AuthContext, scope: Scope): repo.Visibility 
   return { own: { as: auth.role, userId: auth.userId } };
 }
 
-/** The amount is what the customer pays, so contractors never see it. */
-function present(auth: AuthContext, job: repo.Job): Omit<repo.Job, 'amountCents'> {
-  if (auth.role !== 'contractor') return job;
-  const { amountCents: _, ...visible } = job;
-  return visible;
+/**
+ * What the caller may see of these jobs. The amount is what the customer pays,
+ * so contractors never see it. Only owners and employees get people's names.
+ */
+async function present(db: Queryable, auth: AuthContext, jobs: repo.Job[]) {
+  if (auth.role === 'contractor') return jobs.map(({ amountCents: _, ...visible }) => visible);
+  if (auth.role !== 'owner' && auth.role !== 'employee') return jobs;
+  const names = await repo.findNames(db, auth.companyId, jobs);
+  const nameOf = (id: string | null) => (id && names.get(id)) || null;
+  return jobs.map((job) => ({
+    ...job,
+    customerName: nameOf(job.customerId),
+    contractorName: nameOf(job.contractorId),
+    assignedEmployeeName: nameOf(job.assignedEmployeeId),
+  }));
 }
+
+const presentOne = async (db: Queryable, auth: AuthContext, job: repo.Job) => (await present(db, auth, [job]))[0]!;
 
 type References = Pick<UpdateJobInput, 'customerId' | 'contractorId' | 'assignedEmployeeId'>;
 
@@ -70,17 +82,13 @@ function mapReferenceError(err: unknown): unknown {
 
 export async function list(auth: AuthContext, scope: Scope, q: ListJobsInput) {
   const { items, total } = await repo.list(pool, auth.companyId, q, jobVisibility(auth, scope));
-  return paginated(
-    items.map((j) => present(auth, j)),
-    q,
-    total,
-  );
+  return paginated(await present(pool, auth, items), q, total);
 }
 
 export async function get(auth: AuthContext, scope: Scope, id: string) {
   const job = await repo.findById(pool, auth.companyId, id, jobVisibility(auth, scope));
   if (!job) throw notFound('Job');
-  return present(auth, job);
+  return presentOne(pool, auth, job);
 }
 
 export async function create(auth: AuthContext, input: CreateJobInput) {
@@ -89,7 +97,7 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
     return await withTransaction(async (client) => {
       await checkReferences(client, auth.companyId, input);
       await checkAssignees(client, auth.companyId, input);
-      return repo.insert(client, auth.companyId, {
+      const job = await repo.insert(client, auth.companyId, {
         customerId: input.customerId,
         contractorId: input.contractorId ?? null,
         assignedEmployeeId: input.assignedEmployeeId ?? null,
@@ -102,6 +110,7 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
         amountCents: input.amountCents ?? null,
         completedAt: status === 'completed' ? new Date() : null,
       });
+      return presentOne(client, auth, job);
     });
   } catch (err) {
     throw mapReferenceError(err);
@@ -129,7 +138,7 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
       await checkAssignees(client, auth.companyId, input, job);
       const updated = await repo.update(client, auth.companyId, id, { ...input, ...completionChange(job, input) });
       if (!updated) throw notFound('Job');
-      return present(auth, updated);
+      return presentOne(client, auth, updated);
     });
   } catch (err) {
     throw mapReferenceError(err);

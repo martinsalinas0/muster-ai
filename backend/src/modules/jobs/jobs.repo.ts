@@ -191,6 +191,27 @@ export async function update(
   return rows[0] ? toJob(rows[0]) : undefined;
 }
 
+/** Names of the customers, contractors, and employees on the given jobs, by id. */
+export async function findNames(
+  db: Queryable,
+  companyId: string,
+  jobs: readonly Job[],
+): Promise<ReadonlyMap<string, string>> {
+  if (jobs.length === 0) return new Map();
+  const ids = (pick: (j: Job) => string | null) => [...new Set(jobs.map(pick).filter((id) => id !== null))];
+  const { rows } = await tenantQuery<{ id: string; name: string }>(
+    db,
+    companyId,
+    `SELECT id, name FROM customers WHERE company_id = $1 AND id = ANY($2::uuid[])
+     UNION ALL
+     SELECT id, name FROM contractors WHERE company_id = $1 AND id = ANY($3::uuid[])
+     UNION ALL
+     SELECT id, name FROM employees WHERE company_id = $1 AND id = ANY($4::uuid[])`,
+    [ids((j) => j.customerId), ids((j) => j.contractorId), ids((j) => j.assignedEmployeeId)],
+  );
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
 /** Deletes the job and its notes. Returns false if it does not exist. */
 export async function remove(db: Queryable, companyId: string, id: string): Promise<boolean> {
   const result = await tenantQuery(db, companyId, 'DELETE FROM jobs WHERE company_id = $1 AND id = $2', [id]);

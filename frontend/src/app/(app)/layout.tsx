@@ -1,0 +1,79 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useState, type ReactNode } from 'react';
+import { UserOnly, isStaff } from '@/components/gate';
+import { FormError } from '@/components/ui';
+import { messageFor } from '@/lib/messages';
+import { useSession } from '@/lib/session';
+
+const outline = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand';
+
+const menu = [{ href: '/jobs', label: 'Jobs' }];
+
+export default function AppLayout({ children }: { children: ReactNode }) {
+  const { state, logout } = useSession();
+  const pathname = usePathname();
+  const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+
+  async function leave() {
+    setLeaving(true);
+    setError(null);
+    try {
+      await logout();
+    } catch (err) {
+      setError(`You are still logged in. ${messageFor(err)}`);
+    } finally {
+      setLeaving(false);
+    }
+  }
+
+  return (
+    <>
+      <header className="border-b-4 border-brand bg-charcoal text-white">
+        <div className="mx-auto flex max-w-5xl items-center gap-x-6 px-5 py-3">
+          <Link href="/" className={`font-display text-3xl font-bold ${outline}`}>
+            Muster
+          </Link>
+          {state.status === 'user' && (
+            <>
+              <nav aria-label="Main" className="flex gap-x-5">
+                {isStaff(state.user) &&
+                  menu.map(({ href, label }) => {
+                    const here = pathname === href || pathname.startsWith(`${href}/`);
+                    return (
+                      <Link
+                        key={href}
+                        href={href}
+                        aria-current={here ? 'page' : undefined}
+                        className={`border-b-2 py-1 text-lg font-semibold hover:border-white ${outline} ${
+                          here ? 'border-brand' : 'border-transparent'
+                        }`}
+                      >
+                        {label}
+                      </Link>
+                    );
+                  })}
+              </nav>
+              <span className="ml-auto hidden min-w-0 truncate text-stone-300 sm:block">{state.company.name}</span>
+              <button
+                type="button"
+                onClick={leave}
+                disabled={leaving}
+                className={`ml-auto shrink-0 cursor-pointer rounded-sm border-2 border-stone-400 px-4 py-1.5 font-semibold hover:border-white disabled:opacity-60 sm:ml-0 ${outline}`}
+              >
+                Log out
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl px-5 py-8">
+        <FormError>{error}</FormError>
+        <UserOnly>{() => children}</UserOnly>
+      </main>
+    </>
+  );
+}
