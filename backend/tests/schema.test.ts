@@ -135,6 +135,17 @@ describe('tenant isolation enforced by the database', () => {
     expect(code).toBe(FK_VIOLATION);
   });
 
+  it("rejects a job note that references another company's job or author", async () => {
+    const jobA = await insertRow('jobs', { company_id: a.companyId, customer_id: a.customerId, title: 'A' });
+    const jobB = await insertRow('jobs', { company_id: b.companyId, customer_id: b.customerId, title: 'B' });
+    const note = { company_id: a.companyId, author_name: 'X', body: 'x' };
+    expect(await pgErrorCode(insertRow('job_notes', { ...note, job_id: jobB }))).toBe(FK_VIOLATION);
+    expect(await pgErrorCode(insertRow('job_notes', { ...note, job_id: jobA, author_user_id: b.userId }))).toBe(
+      FK_VIOLATION,
+    );
+    expect(await insertRow('job_notes', { ...note, job_id: jobA, author_user_id: a.userId })).toBeTruthy();
+  });
+
   it('requires company_id on every tenant table', async () => {
     expect(await pgErrorCode(insertRow('customers', { name: 'No company' }))).toBe(NOT_NULL_VIOLATION);
     expect(await pgErrorCode(insertRow('contractors', { name: 'No company', email: 'n@c.test' }))).toBe(

@@ -63,6 +63,10 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   that raced with the deactivation.
 - Customer and contractor `notes` are internal: never return them to a
   caller with "own" scope, and never include them in search.
+- Job notes are hidden by default. Customers see only `visible_to_customer`
+  notes and contractors only `visible_to_contractor` ones, on their own jobs.
+  Filter in SQL so totals do not reveal hidden notes.
+- Never return a job's `amountCents` to a contractor.
 - Permissions live in `src/auth/permissions.ts` and are mirrored in
   `tests/permissions.test.ts`. Change both together, with the owner's approval.
 

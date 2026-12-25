@@ -1,0 +1,198 @@
+import type { Queryable } from '../../db/pool.ts';
+import { tenantQuery } from '../../db/tenant.ts';
+import { likePattern, offsetOf } from '../../lib/pagination.ts';
+import { buildSet } from '../../lib/sql.ts';
+import type { JobStatus, ListJobsInput, UpdateJobInput } from './jobs.schemas.ts';
+
+interface JobRow {
+  id: string;
+  customer_id: string;
+  contractor_id: string | null;
+  assigned_employee_id: string | null;
+  title: string;
+  description: string | null;
+  status: JobStatus;
+  scheduled_start: Date | null;
+  scheduled_end: Date | null;
+  service_address: string | null;
+  amount_cents: number | null;
+  completed_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface Job {
+  id: string;
+  customerId: string;
+  contractorId: string | null;
+  assignedEmployeeId: string | null;
+  title: string;
+  description: string | null;
+  status: JobStatus;
+  scheduledStart: Date | null;
+  scheduledEnd: Date | null;
+  serviceAddress: string | null;
+  amountCents: number | null;
+  completedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const COLUMNS = `id, customer_id, contractor_id, assigned_employee_id, title, description, status,
+  scheduled_start, scheduled_end, service_address, amount_cents, completed_at, created_at, updated_at`;
+
+const UPDATABLE: Record<string, string> = {
+  customerId: 'customer_id',
+  contractorId: 'contractor_id',
+  assignedEmployeeId: 'assigned_employee_id',
+  title: 'title',
+  description: 'description',
+  status: 'status',
+  scheduledStart: 'scheduled_start',
+  scheduledEnd: 'scheduled_end',
+  serviceAddress: 'service_address',
+  amountCents: 'amount_cents',
+  completedAt: 'completed_at',
+};
+
+/** Foreign keys on jobs, by the request field they guard. */
+export const REFERENCE_CONSTRAINTS = {
+  jobs_company_id_customer_id_fkey: 'customerId',
+  jobs_company_id_contractor_id_fkey: 'contractorId',
+  jobs_company_id_assigned_employee_id_fkey: 'assignedEmployeeId',
+} as const;
+
+const toJob = (r: JobRow): Job => ({
+  id: r.id,
+  customerId: r.customer_id,
+  contractorId: r.contractor_id,
+  assignedEmployeeId: r.assigned_employee_id,
+  title: r.title,
+  description: r.description,
+  status: r.status,
+  scheduledStart: r.scheduled_start,
+  scheduledEnd: r.scheduled_end,
+  serviceAddress: r.service_address,
+  amountCents: r.amount_cents,
+  completedAt: r.completed_at,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+
+/** Restricts a query to jobs of the caller's own customer or contractor record. */
+export type Visibility = { own?: { as: 'customer' | 'contractor'; userId: string } };
+
+const ownFilter = (as: 'customer' | 'contractor', param: string) =>
+  as === 'customer'
+    ? `customer_id IN (SELECT id FROM customers WHERE company_id = $1 AND user_id = ${param})`
+    : `contractor_id IN (SELECT id FROM contractors WHERE company_id = $1 AND user_id = ${param})`;
+
+export async function list(
+  db: Queryable,
+  companyId: string,
+  q: ListJobsInput,
+  vis: Visibility,
+): Promise<{ items: Job[]; total: number }> {
+  const where = ['company_id = $1'];
+  const params: unknown[] = [];
+  const add = (value: unknown, sql: (param: string) => string) => {
+    params.push(value);
+    where.push(sql(`$${params.length + 1}`));
+  };
+  const { own } = vis;
+  if (own) add(own.userId, (p) => ownFilter(own.as, p));
+  if (q.status) add(q.status, (p) => `status = ${p}`);
+  if (q.customerId) add(q.customerId, (p) => `customer_id = ${p}`);
+  if (q.contractorId) add(q.contractorId, (p) => `contractor_id = ${p}`);
+  if (q.assignedEmployeeId) add(q.assignedEmployeeId, (p) => `assigned_employee_id = ${p}`);
+  if (q.search) add(likePattern(q.search), (p) => `(title ILIKE ${p} OR service_address ILIKE ${p})`);
+  const whereSql = where.join(' AND ');
+
+  const total = (
+    await tenantQuery<{ n: number }>(db, companyId, `SELECT count(*)::int AS n FROM jobs WHERE ${whereSql}`, params)
+  ).rows[0]!.n;
+
+  const limitIdx = params.length + 2;
+  const { rows } = await tenantQuery<JobRow>(
+    db,
+    companyId,
+    `SELECT ${COLUMNS} FROM jobs WHERE ${whereSql}
+     ORDER BY created_at DESC, id DESC LIMIT $${limitIdx} OFFSET $${limitIdx + 1}`,
+    [...params, q.pageSize, offsetOf(q)],
+  );
+  return { items: rows.map(toJob), total };
+}
+
+export async function findById(
+  db: Queryable,
+  companyId: string,
+  id: string,
+  vis: Visibility = {},
+  options: { forUpdate?: boolean } = {},
+): Promise<Job | undefined> {
+  const params: unknown[] = [id];
+  let extra = '';
+  if (vis.own) {
+    params.push(vis.own.userId);
+    extra = ` AND ${ownFilter(vis.own.as, '$3')}`;
+  }
+  const { rows } = await tenantQuery<JobRow>(
+    db,
+    companyId,
+    `SELECT ${COLUMNS} FROM jobs WHERE company_id = $1 AND id = $2${extra}${options.forUpdate ? ' FOR UPDATE' : ''}`,
+    params,
+  );
+  return rows[0] ? toJob(rows[0]) : undefined;
+}
+
+export async function insert(
+  db: Queryable,
+  companyId: string,
+  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt'>,
+): Promise<Job> {
+  const { rows } = await tenantQuery<JobRow>(
+    db,
+    companyId,
+    `INSERT INTO jobs
+       (company_id, customer_id, contractor_id, assigned_employee_id, title, description, status,
+        scheduled_start, scheduled_end, service_address, amount_cents, completed_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+     RETURNING ${COLUMNS}`,
+    [
+      j.customerId,
+      j.contractorId,
+      j.assignedEmployeeId,
+      j.title,
+      j.description,
+      j.status,
+      j.scheduledStart,
+      j.scheduledEnd,
+      j.serviceAddress,
+      j.amountCents,
+      j.completedAt,
+    ],
+  );
+  return toJob(rows[0]!);
+}
+
+export async function update(
+  db: Queryable,
+  companyId: string,
+  id: string,
+  input: UpdateJobInput & { completedAt?: Date | null },
+): Promise<Job | undefined> {
+  const { clause, values } = buildSet(UPDATABLE, input, 3);
+  const { rows } = await tenantQuery<JobRow>(
+    db,
+    companyId,
+    `UPDATE jobs SET ${clause} WHERE company_id = $1 AND id = $2 RETURNING ${COLUMNS}`,
+    [id, ...values],
+  );
+  return rows[0] ? toJob(rows[0]) : undefined;
+}
+
+/** Deletes the job and its notes. Returns false if it does not exist. */
+export async function remove(db: Queryable, companyId: string, id: string): Promise<boolean> {
+  const result = await tenantQuery(db, companyId, 'DELETE FROM jobs WHERE company_id = $1 AND id = $2', [id]);
+  return result.rowCount === 1;
+}

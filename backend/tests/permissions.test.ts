@@ -21,6 +21,10 @@ const EXPECTED: Record<Permission, Record<Role, 'all' | 'own' | null>> = {
   'jobs:update': { owner: 'all', employee: 'all', contractor: null, customer: null },
   'jobs:update_status': { owner: 'all', employee: 'all', contractor: 'own', customer: null },
   'jobs:delete': { owner: 'all', employee: null, contractor: null, customer: null },
+  'job_notes:read': { owner: 'all', employee: 'all', contractor: 'own', customer: 'own' },
+  'job_notes:create': { owner: 'all', employee: 'all', contractor: null, customer: null },
+  'job_notes:update': { owner: 'all', employee: 'all', contractor: null, customer: null },
+  'job_notes:delete': { owner: 'all', employee: null, contractor: null, customer: null },
 };
 
 describe('permissions table', () => {

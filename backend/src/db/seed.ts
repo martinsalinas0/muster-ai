@@ -42,6 +42,7 @@ interface CompanySeed {
     dayOffset?: number;
     hours?: number;
     amountCents?: number;
+    notes?: { body: string; customer?: boolean; contractor?: boolean }[];
   }[];
 }
 
@@ -71,7 +72,11 @@ const COMPANIES: CompanySeed[] = [
       { title: 'Water heater replacement', description: 'Replace 50 gal gas water heater, haul away old unit.', status: 'completed', customer: 0, employee: 0, dayOffset: -12, hours: 4, amountCents: 185000 },
       { title: 'Kitchen sink leak', description: 'Slow leak under kitchen sink, likely P-trap.', status: 'completed', customer: 1, employee: 2, dayOffset: -6, hours: 1, amountCents: 22500 },
       { title: 'Grease trap service', description: 'Quarterly grease trap pump and inspection.', status: 'scheduled', customer: 2, employee: 0, dayOffset: 3, hours: 2, amountCents: 45000 },
-      { title: 'Furnace not igniting', description: 'Customer reports no heat. Coordinate with HVAC partner.', status: 'in_progress', customer: 3, contractor: 0, employee: 0, dayOffset: 0, hours: 3 },
+      { title: 'Furnace not igniting', description: 'Customer reports no heat. Coordinate with HVAC partner.', status: 'in_progress', customer: 3, contractor: 0, employee: 0, dayOffset: 0, hours: 3, notes: [
+        { body: 'Customer disputed the last invoice. Confirm the price before starting.' },
+        { body: 'Igniter is on order and should arrive tomorrow morning.', customer: true, contractor: true },
+        { body: 'Furnace is in the attic; bring the tall ladder.', contractor: true },
+      ] },
       { title: 'Main sewer line repair', description: 'Root intrusion in main line, camera inspection done. Needs excavation.', status: 'scheduled', customer: 4, contractor: 2, employee: 0, dayOffset: 7, hours: 8, amountCents: 640000 },
       { title: 'Bathroom remodel rough-in', description: 'Move shower drain and supply lines; drywall patch after.', status: 'scheduled', customer: 5, contractor: 1, employee: 2, dayOffset: 10, hours: 6, amountCents: 320000 },
       { title: 'Annual furnace tune-up', description: 'Pre-winter inspection and filter change.', status: 'new', customer: 0, contractor: 0 },
@@ -104,7 +109,10 @@ const COMPANIES: CompanySeed[] = [
     jobs: [
       { title: 'Panel upgrade to 200A', description: 'Replace 100A Federal Pacific panel with 200A service.', status: 'completed', customer: 0, employee: 0, dayOffset: -20, hours: 8, amountCents: 420000 },
       { title: 'EV charger install', description: 'Level 2 charger in garage, 60A circuit.', status: 'completed', customer: 1, employee: 1, dayOffset: -9, hours: 4, amountCents: 165000 },
-      { title: 'Rooftop solar tie-in', description: 'Interconnect new 8kW array; roof work by partner.', status: 'in_progress', customer: 0, contractor: 0, employee: 0, dayOffset: 0, hours: 6, amountCents: 280000 },
+      { title: 'Rooftop solar tie-in', description: 'Interconnect new 8kW array; roof work by partner.', status: 'in_progress', customer: 0, contractor: 0, employee: 0, dayOffset: 0, hours: 6, amountCents: 280000, notes: [
+        { body: 'Watch the margin on this one; the partner quote came in high.' },
+        { body: 'Power will be off for about two hours during the tie-in.', customer: true, contractor: true },
+      ] },
       { title: 'Common area lighting retrofit', description: 'Convert hallway fixtures to LED, 3 floors.', status: 'scheduled', customer: 2, employee: 1, dayOffset: 5, hours: 8, amountCents: 960000 },
       { title: 'Detached garage subpanel', description: 'Trench and run feeder to detached garage.', status: 'scheduled', customer: 3, contractor: 1, employee: 1, dayOffset: 8, hours: 7, amountCents: 375000 },
       { title: 'Flickering lights diagnosis', description: 'Lights flicker when HVAC starts.', status: 'new', customer: 4, employee: 2 },
@@ -147,7 +155,7 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
         [companyId, email, passwordHash, role, name],
       );
 
-    await addUser(c.owner.email, c.owner.name, 'owner');
+    const ownerId = await addUser(c.owner.email, c.owner.name, 'owner');
 
     const employeeIds: string[] = [];
     for (const e of c.employees) {
@@ -193,11 +201,12 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
     for (const j of c.jobs) {
       const start = j.dayOffset !== undefined ? atHour(j.dayOffset, 15) : null;
       const end = start && j.hours ? new Date(start.getTime() + j.hours * 3_600_000) : null;
-      await db.query(
+      const jobId = await insertId(
+        db,
         `INSERT INTO jobs
            (company_id, customer_id, contractor_id, assigned_employee_id, title, description, status,
             scheduled_start, scheduled_end, service_address, amount_cents, completed_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
         [
           companyId,
           customerIds[j.customer],
@@ -213,6 +222,14 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
           j.status === 'completed' ? end : null,
         ],
       );
+      for (const n of j.notes ?? []) {
+        await db.query(
+          `INSERT INTO job_notes
+             (company_id, job_id, author_user_id, author_name, body, visible_to_customer, visible_to_contractor)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [companyId, jobId, ownerId, c.owner.name, n.body, n.customer ?? false, n.contractor ?? false],
+        );
+      }
     }
 
     summary.companies.push({ id: companyId, name: c.name, ownerEmail: c.owner.email });
@@ -221,7 +238,16 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
   return summary;
 }
 
-export const TENANT_TABLES = ['jobs', 'contractors', 'employees', 'customers', 'refresh_tokens', 'users', 'companies'];
+export const TENANT_TABLES = [
+  'job_notes',
+  'jobs',
+  'contractors',
+  'employees',
+  'customers',
+  'refresh_tokens',
+  'users',
+  'companies',
+];
 
 export async function truncateAll(db: pg.ClientBase | pg.Pool): Promise<void> {
   await db.query(`TRUNCATE ${TENANT_TABLES.join(', ')} RESTART IDENTITY CASCADE`);

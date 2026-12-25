@@ -1,0 +1,55 @@
+import { z } from 'zod';
+import { paginationShape } from '../../lib/pagination.ts';
+import { nonEmpty, optionalText, requiredName } from '../../lib/validation.ts';
+
+export const JOB_STATUSES = ['new', 'scheduled', 'in_progress', 'completed', 'cancelled'] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
+
+export const SCHEDULE_ERROR = 'scheduledEnd must not be before scheduledStart';
+
+const statusSchema = z.enum(JOB_STATUSES);
+const reference = z.uuid('Invalid id');
+const timestamp = z.iso
+  .datetime({ offset: true, error: 'Must be an ISO 8601 date and time with a timezone' })
+  .transform((s) => new Date(s));
+
+const optionalFields = {
+  contractorId: reference.nullable().optional(),
+  assignedEmployeeId: reference.nullable().optional(),
+  description: optionalText(5000),
+  status: statusSchema.optional(),
+  scheduledStart: timestamp.nullable().optional(),
+  scheduledEnd: timestamp.nullable().optional(),
+  serviceAddress: optionalText(500),
+  // The column is a 32-bit integer.
+  amountCents: z.number().int().min(0).max(2_147_483_647).nullable().optional(),
+};
+
+/** True unless both dates are set and the end is before the start. */
+export const isValidSchedule = (start: Date | null | undefined, end: Date | null | undefined): boolean =>
+  !start || !end || end.getTime() >= start.getTime();
+
+export const createJobSchema = z
+  .strictObject({ customerId: reference, title: requiredName, ...optionalFields })
+  .refine((j) => isValidSchedule(j.scheduledStart, j.scheduledEnd), { error: SCHEDULE_ERROR, path: ['scheduledEnd'] });
+
+// The schedule is checked in the service, against the stored dates.
+export const updateJobSchema = z
+  .strictObject({ customerId: reference.optional(), title: requiredName.optional(), ...optionalFields })
+  .refine(nonEmpty, 'At least one field is required');
+
+/** The only change a contractor may make to a job. */
+export const updateJobStatusSchema = z.strictObject({ status: statusSchema });
+
+export const listJobsSchema = z.strictObject({
+  ...paginationShape,
+  search: z.string().trim().min(1).max(200).optional(),
+  status: statusSchema.optional(),
+  customerId: reference.optional(),
+  contractorId: reference.optional(),
+  assignedEmployeeId: reference.optional(),
+});
+
+export type CreateJobInput = z.output<typeof createJobSchema>;
+export type UpdateJobInput = z.output<typeof updateJobSchema>;
+export type ListJobsInput = z.output<typeof listJobsSchema>;

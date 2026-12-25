@@ -30,6 +30,12 @@ const PERMISSIONS = {
   'jobs:update': { owner: 'all', employee: 'all' },
   'jobs:update_status': { owner: 'all', employee: 'all', contractor: 'own' },
   'jobs:delete': { owner: 'all' },
+
+  // "own" here means notes shared with the caller, on their own jobs.
+  'job_notes:read': { owner: 'all', employee: 'all', contractor: 'own', customer: 'own' },
+  'job_notes:create': { owner: 'all', employee: 'all' },
+  'job_notes:update': { owner: 'all', employee: 'all' },
+  'job_notes:delete': { owner: 'all' },
 } as const satisfies Record<string, Partial<Record<Role, Scope>>>;
 
 export type Permission = keyof typeof PERMISSIONS;

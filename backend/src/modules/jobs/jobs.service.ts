@@ -1,0 +1,122 @@
+import { pool, withTransaction, type Queryable } from '../../db/pool.ts';
+import { belongsToCompany } from '../../db/tenant.ts';
+import type { AuthContext } from '../../auth/roles.ts';
+import type { Scope } from '../../auth/permissions.ts';
+import { forbidden, invalidReference, notFound, validationError } from '../../lib/errors.ts';
+import { paginated } from '../../lib/pagination.ts';
+import { isForeignKeyViolation } from '../users/users.repo.ts';
+import * as repo from './jobs.repo.ts';
+import {
+  SCHEDULE_ERROR,
+  isValidSchedule,
+  type CreateJobInput,
+  type ListJobsInput,
+  type UpdateJobInput,
+} from './jobs.schemas.ts';
+
+/** The jobs a caller may see: all of the company's, or only their own. */
+export function jobVisibility(auth: AuthContext, scope: Scope): repo.Visibility {
+  if (scope === 'all') return {};
+  if (auth.role !== 'customer' && auth.role !== 'contractor') throw forbidden();
+  return { own: { as: auth.role, userId: auth.userId } };
+}
+
+/** The amount is what the customer pays, so contractors never see it. */
+function present(auth: AuthContext, job: repo.Job): Omit<repo.Job, 'amountCents'> {
+  if (auth.role !== 'contractor') return job;
+  const { amountCents: _, ...visible } = job;
+  return visible;
+}
+
+type References = Pick<UpdateJobInput, 'customerId' | 'contractorId' | 'assignedEmployeeId'>;
+
+/** Throws 422 unless every given reference belongs to the company. */
+async function checkReferences(db: Queryable, companyId: string, refs: References) {
+  const checks = [
+    ['customerId', 'customers', refs.customerId],
+    ['contractorId', 'contractors', refs.contractorId],
+    ['assignedEmployeeId', 'employees', refs.assignedEmployeeId],
+  ] as const;
+  for (const [field, table, id] of checks) {
+    if (id && !(await belongsToCompany(db, companyId, table, id))) throw invalidReference(field);
+  }
+}
+
+/** A reference deleted after the check is caught by the foreign key. */
+function mapReferenceError(err: unknown): unknown {
+  if (!isForeignKeyViolation(err)) return err;
+  const constraint = (err as { constraint?: string }).constraint ?? '';
+  const field = (repo.REFERENCE_CONSTRAINTS as Record<string, string>)[constraint];
+  return field ? invalidReference(field) : err;
+}
+
+export async function list(auth: AuthContext, scope: Scope, q: ListJobsInput) {
+  const { items, total } = await repo.list(pool, auth.companyId, q, jobVisibility(auth, scope));
+  return paginated(
+    items.map((j) => present(auth, j)),
+    q,
+    total,
+  );
+}
+
+export async function get(auth: AuthContext, scope: Scope, id: string) {
+  const job = await repo.findById(pool, auth.companyId, id, jobVisibility(auth, scope));
+  if (!job) throw notFound('Job');
+  return present(auth, job);
+}
+
+export async function create(auth: AuthContext, input: CreateJobInput) {
+  const status = input.status ?? 'new';
+  try {
+    return await withTransaction(async (client) => {
+      await checkReferences(client, auth.companyId, input);
+      return repo.insert(client, auth.companyId, {
+        customerId: input.customerId,
+        contractorId: input.contractorId ?? null,
+        assignedEmployeeId: input.assignedEmployeeId ?? null,
+        title: input.title,
+        description: input.description ?? null,
+        status,
+        scheduledStart: input.scheduledStart ?? null,
+        scheduledEnd: input.scheduledEnd ?? null,
+        serviceAddress: input.serviceAddress ?? null,
+        amountCents: input.amountCents ?? null,
+        completedAt: status === 'completed' ? new Date() : null,
+      });
+    });
+  } catch (err) {
+    throw mapReferenceError(err);
+  }
+}
+
+/** completedAt follows the status: set on entering completed, cleared on leaving. */
+function completionChange(job: repo.Job, input: UpdateJobInput): { completedAt?: Date | null } {
+  if (input.status === undefined || input.status === job.status) return {};
+  return { completedAt: input.status === 'completed' ? new Date() : null };
+}
+
+export async function update(auth: AuthContext, scope: Scope, id: string, input: UpdateJobInput) {
+  try {
+    return await withTransaction(async (client) => {
+      const vis = jobVisibility(auth, scope);
+      const job = await repo.findById(client, auth.companyId, id, vis, { forUpdate: true });
+      if (!job) throw notFound('Job');
+
+      const start = input.scheduledStart === undefined ? job.scheduledStart : input.scheduledStart;
+      const end = input.scheduledEnd === undefined ? job.scheduledEnd : input.scheduledEnd;
+      if (!isValidSchedule(start, end)) throw validationError([{ path: 'scheduledEnd', message: SCHEDULE_ERROR }]);
+
+      await checkReferences(client, auth.companyId, input);
+      const updated = await repo.update(client, auth.companyId, id, { ...input, ...completionChange(job, input) });
+      if (!updated) throw notFound('Job');
+      return present(auth, updated);
+    });
+  } catch (err) {
+    throw mapReferenceError(err);
+  }
+}
+
+export async function remove(auth: AuthContext, id: string) {
+  if (!(await repo.remove(pool, auth.companyId, id))) throw notFound('Job');
+  return { id, deleted: true as const };
+}

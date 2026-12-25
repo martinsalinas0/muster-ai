@@ -55,11 +55,30 @@ npm run dev             # http://localhost:4000/health
 | GET | /contractors/:id | Get a contractor |
 | PATCH | /contractors/:id | Update a contractor, including `isActive` |
 | DELETE | /contractors/:id | Delete a contractor and their login; their jobs keep no contractor |
+| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`) |
+| POST | /jobs | Create a job (`customerId`, `title` required) |
+| GET | /jobs/:id | Get a job |
+| PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
+| DELETE | /jobs/:id | Delete a job and its notes |
+| GET | /jobs/:jobId/notes | List a job's notes (`page`, `pageSize`) |
+| POST | /jobs/:jobId/notes | Add a note (`body` required; optional `visibleToCustomer`, `visibleToContractor`) |
+| PATCH | /jobs/:jobId/notes/:noteId | Edit a note or change who can see it |
+| DELETE | /jobs/:jobId/notes/:noteId | Delete a note |
 
 List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, newest first.
 
 Customer and contractor `notes` are internal: owners and employees see them,
 but the field is omitted when a customer or contractor reads their own record.
+
+Job statuses are `new`, `scheduled`, `in_progress`, `completed`, and
+`cancelled`. `completedAt` is set by the server when a job is completed and
+cleared when it is reopened. Dates are ISO 8601 with a timezone. A job that
+refers to a customer, contractor, or employee that does not exist in the
+company is refused with 422 `INVALID_REFERENCE`.
+
+Customers and contractors see only their own jobs. `amountCents` is omitted for
+contractors. Job notes are internal until shared: a customer or contractor sees
+only the notes marked visible to them.
 
 Contractor emails are unique within a company. Login emails are unique across
 all companies.

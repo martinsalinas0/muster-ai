@@ -19,10 +19,12 @@ describe('seed', () => {
         (SELECT count(*)::int FROM employees e WHERE e.company_id = c.id) AS employees,
         (SELECT count(*)::int FROM contractors k WHERE k.company_id = c.id) AS contractors,
         (SELECT count(*)::int FROM customers cu WHERE cu.company_id = c.id) AS customers,
-        (SELECT count(DISTINCT j.status)::int FROM jobs j WHERE j.company_id = c.id) AS statuses
+        (SELECT count(DISTINCT j.status)::int FROM jobs j WHERE j.company_id = c.id) AS statuses,
+        (SELECT count(*)::int FROM job_notes n WHERE n.company_id = c.id) AS notes
       FROM companies c ORDER BY c.name`);
     for (const row of counts.rows) {
       expect(row).toMatchObject({ owners: 1, employees: 3, contractors: 3, customers: 6, statuses: 5 });
+      expect(row.notes).toBeGreaterThan(0);
     }
 
     const cross = await pool.query(`
