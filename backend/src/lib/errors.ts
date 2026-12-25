@@ -23,6 +23,8 @@ export const validationError = (details: ErrorDetails) =>
 export const unauthorized = (message = 'Authentication required') =>
   new AppError(401, 'UNAUTHORIZED', message);
 
+export const accountDisabled = () => new AppError(401, 'ACCOUNT_DISABLED', 'This account has been deactivated');
+
 export const forbidden = (message = 'You do not have permission to perform this action') =>
   new AppError(403, 'FORBIDDEN', message);
 

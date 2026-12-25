@@ -57,6 +57,12 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Refresh token: opaque, stored as a SHA-256 hash, sent only in the
   `muster_rt` httpOnly cookie (path `/auth`). It rotates on every refresh;
   reusing a rotated or revoked token revokes all of that user's sessions.
+- Deactivating an employee or contractor (`isActive: false`) revokes their
+  refresh tokens. Login then returns 401 `ACCOUNT_DISABLED`, checked only
+  after the password is verified. Refresh also checks it, to catch a login
+  that raced with the deactivation.
+- Customer and contractor `notes` are internal: never return them to a
+  caller with "own" scope, and never include them in search.
 - Permissions live in `src/auth/permissions.ts` and are mirrored in
   `tests/permissions.test.ts`. Change both together, with the owner's approval.
 

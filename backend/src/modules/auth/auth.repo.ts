@@ -97,6 +97,19 @@ export async function findUserById(db: Queryable, companyId: string, userId: str
   return rows[0];
 }
 
+/** False if the user's linked employee or contractor record is deactivated. */
+export async function isLoginActive(db: Queryable, companyId: string, userId: string): Promise<boolean> {
+  const { rows } = await tenantQuery(
+    db,
+    companyId,
+    `SELECT 1 FROM employees WHERE company_id = $1 AND user_id = $2 AND NOT is_active
+     UNION ALL
+     SELECT 1 FROM contractors WHERE company_id = $1 AND user_id = $2 AND NOT is_active`,
+    [userId],
+  );
+  return rows.length === 0;
+}
+
 export async function findCompany(db: Queryable, companyId: string): Promise<{ id: string; name: string } | undefined> {
   // companies is the tenant root: its own id is the company_id.
   const { rows } = await db.query<{ id: string; name: string }>('SELECT id, name FROM companies WHERE id = $1', [

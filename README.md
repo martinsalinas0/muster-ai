@@ -45,11 +45,28 @@ npm run dev             # http://localhost:4000/health
 | GET | /customers/:id | Get a customer |
 | PATCH | /customers/:id | Update a customer (any subset of fields; `null` clears a field) |
 | DELETE | /customers/:id | Delete a customer and its login (409 if it has jobs) |
+| GET | /employees | List employees (`page`, `pageSize`, `search`, `isActive=true\|false`) |
+| POST | /employees | Create an employee and their login (`name`, `email`, `password` required) |
+| GET | /employees/:id | Get an employee |
+| PATCH | /employees/:id | Update `name`, `phone`, `jobTitle`, or `isActive` |
+| DELETE | /employees/:id | Delete an employee and their login; their jobs become unassigned |
+| GET | /contractors | List contractors (`page`, `pageSize`, `search`, `isActive=true\|false`) |
+| POST | /contractors | Create a contractor (`name`, `email` required); optional `account: { email, password }` creates a contractor login |
+| GET | /contractors/:id | Get a contractor |
+| PATCH | /contractors/:id | Update a contractor, including `isActive` |
+| DELETE | /contractors/:id | Delete a contractor and their login; their jobs keep no contractor |
 
 List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, newest first.
 
-Customer `notes` are internal: owners and employees see them, but the field is
-omitted when a customer reads their own record.
+Customer and contractor `notes` are internal: owners and employees see them,
+but the field is omitted when a customer or contractor reads their own record.
+
+Contractor emails are unique within a company. Login emails are unique across
+all companies.
+
+Setting `isActive: false` on an employee or contractor ends their sessions and
+blocks new ones: login returns 401 `ACCOUNT_DISABLED`, and refresh returns 401
+because their refresh tokens are revoked. An access token already issued keeps working until it expires (15 minutes at most).
 
 Auth endpoints except `/auth/me` are rate limited per IP. Authenticated
 requests send `Authorization: Bearer <accessToken>`. Browser clients must

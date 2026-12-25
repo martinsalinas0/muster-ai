@@ -1,7 +1,7 @@
 import { env } from '../../config/env.ts';
 import { pool, withTransaction, type Queryable } from '../../db/pool.ts';
 import type { AuthContext } from '../../auth/roles.ts';
-import { conflict, unauthorized } from '../../lib/errors.ts';
+import { accountDisabled, conflict, unauthorized } from '../../lib/errors.ts';
 import { burnPasswordCheck, hashPassword, verifyPassword } from '../../lib/passwords.ts';
 import { generateRefreshToken, hashRefreshToken, signAccessToken } from '../../lib/tokens.ts';
 import * as repo from './auth.repo.ts';
@@ -66,12 +66,14 @@ export async function login(input: { email: string; password: string }) {
   if (!(await verifyPassword(input.password, user.password_hash))) {
     throw unauthorized('Invalid email or password');
   }
+  // Checked only after the password, so a wrong guess never reveals the state.
+  if (!(await repo.isLoginActive(pool, user.company_id, user.id))) throw accountDisabled();
   const company = await repo.findCompany(pool, user.company_id);
   const { refreshTokenId: _, ...session } = await createSession(pool, user, null);
   return { ...session, company };
 }
 
-type RefreshOutcome = { kind: 'ok'; session: Session } | { kind: 'reused' } | { kind: 'invalid' };
+type RefreshOutcome = { kind: 'ok'; session: Session } | { kind: 'reused' } | { kind: 'disabled' } | { kind: 'invalid' };
 
 /**
  * Rotates a refresh token. The presented token is revoked and replaced by a
@@ -96,6 +98,11 @@ export async function refresh(presented: string | undefined): Promise<Session> {
 
     const user = await repo.findUserById(client, row.company_id, row.user_id);
     if (!user) return { kind: 'invalid' };
+    // Deactivation revokes sessions; this catches a login that raced with it.
+    if (!(await repo.isLoginActive(client, row.company_id, user.id))) {
+      await repo.revokeRefreshToken(client, row.company_id, row.id);
+      return { kind: 'disabled' };
+    }
 
     const { refreshTokenId, ...session } = await createSession(client, user, row.family_id);
     await repo.markRefreshTokenRotated(client, row.company_id, row.id, refreshTokenId);
@@ -104,6 +111,7 @@ export async function refresh(presented: string | undefined): Promise<Session> {
 
   if (outcome.kind === 'ok') return outcome.session;
   if (outcome.kind === 'reused') throw unauthorized('Refresh token reuse detected; all sessions revoked');
+  if (outcome.kind === 'disabled') throw accountDisabled();
   throw unauthorized('Invalid refresh token');
 }
 
