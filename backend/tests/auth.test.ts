@@ -170,6 +170,16 @@ describe('GET /auth/me and access tokens', () => {
   });
 });
 
+/** Makes the user's replaced tokens look as if that happened a while ago. */
+const endGracePeriod = (userId: string) =>
+  pool.query(
+    `UPDATE refresh_tokens SET revoked_at = revoked_at - interval '11 seconds'
+      WHERE user_id = $1 AND revoked_at IS NOT NULL`,
+    [userId],
+  );
+
+const refreshWith = (token: string) => request(app).post('/auth/refresh').set(withRefresh(token));
+
 describe('POST /auth/refresh', () => {
   it('requires the refresh cookie', async () => {
     const res = await request(app).post('/auth/refresh');
@@ -217,6 +227,7 @@ describe('POST /auth/refresh', () => {
 
     const rotated = await request(app).post('/auth/refresh').set(withRefresh(owner.refreshToken));
     const current = refreshCookieOf(rotated)!;
+    await endGracePeriod(owner.userId);
 
     const replay = await request(app).post('/auth/refresh').set(withRefresh(owner.refreshToken));
     expect(replay.status).toBe(401);
@@ -233,9 +244,63 @@ describe('POST /auth/refresh', () => {
   it("reuse by one user does not touch another user's sessions", async () => {
     const a = await registerCompany('reuse-a');
     const b = await registerCompany('reuse-b');
-    await request(app).post('/auth/refresh').set(withRefresh(a.refreshToken));
-    await request(app).post('/auth/refresh').set(withRefresh(a.refreshToken));
+    await refreshWith(a.refreshToken);
+    await endGracePeriod(a.userId);
+    expect((await refreshWith(a.refreshToken)).status).toBe(401);
     expect((await request(app).post('/auth/refresh').set(withRefresh(b.refreshToken))).status).toBe(200);
+  });
+
+  it('accepts a token replaced moments ago, for a page reloaded mid-refresh', async () => {
+    const owner = await registerCompany('grace');
+    const first = await refreshWith(owner.refreshToken);
+    const second = await refreshWith(owner.refreshToken);
+    expect(second.status).toBe(200);
+    // Whichever replacement the browser kept, it works.
+    expect((await refreshWith(refreshCookieOf(first)!)).status).toBe(200);
+    expect((await refreshWith(refreshCookieOf(second)!)).status).toBe(200);
+  });
+
+  it('accepts several refreshes with the same token at once', async () => {
+    const owner = await registerCompany('grace-race');
+    const all = await Promise.all([1, 2, 3, 4].map(() => refreshWith(owner.refreshToken)));
+    expect(all.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+  });
+
+  it('does not extend the grace period each time it is used', async () => {
+    const owner = await registerCompany('grace-extend');
+    const rotatedAt = async () =>
+      (
+        await pool.query('SELECT revoked_at FROM refresh_tokens WHERE user_id = $1 AND replaced_by IS NOT NULL', [
+          owner.userId,
+        ])
+      ).rows.map((r) => r.revoked_at);
+    await refreshWith(owner.refreshToken);
+    const before = await rotatedAt();
+    expect((await refreshWith(owner.refreshToken)).status).toBe(200);
+    expect(await rotatedAt()).toEqual(before);
+  });
+
+  it('refuses a just-replaced token after logout', async () => {
+    const owner = await registerCompany('grace-logout');
+    const current = refreshCookieOf(await refreshWith(owner.refreshToken))!;
+    // A second replacement that the browser never kept.
+    const lost = refreshCookieOf(await refreshWith(owner.refreshToken))!;
+    await request(app).post('/auth/logout').set(withRefresh(current));
+    for (const token of [owner.refreshToken, current, lost]) {
+      expect((await refreshWith(token)).status).toBe(401);
+    }
+  });
+
+  it('refuses a just-replaced token after a password change', async () => {
+    const owner = await registerCompany('grace-password');
+    await refreshWith(owner.refreshToken);
+    const changed = await request(app)
+      .post('/auth/change-password')
+      .set(bearer(owner))
+      .send({ currentPassword: PASSWORD, newPassword: 'a-new-password-1' });
+    expect(changed.status).toBe(200);
+    expect((await refreshWith(owner.refreshToken)).status).toBe(401);
+    expect((await refreshWith(refreshCookieOf(changed)!)).status).toBe(200);
   });
 
   it('rejects an expired refresh token', async () => {
@@ -258,6 +323,13 @@ describe('POST /auth/logout', () => {
     expect((await request(app).post('/auth/refresh').set(withRefresh(owner.refreshToken))).status).toBe(401);
   });
 
+  it('leaves other devices logged in', async () => {
+    const owner = await registerCompany('logout-one');
+    const other = await login(owner.email);
+    await request(app).post('/auth/logout').set(withRefresh(owner.refreshToken));
+    expect((await refreshWith(other.refreshToken)).status).toBe(200);
+  });
+
   it('succeeds without a cookie', async () => {
     const res = await request(app).post('/auth/logout');
     expect(res.status).toBe(200);
@@ -277,6 +349,16 @@ describe('auth rate limiting', () => {
       success: false,
       error: { code: 'RATE_LIMITED', message: 'Too many requests, please try again later' },
     });
+  });
+
+  it('counts refresh and logout separately from login', async () => {
+    const limited = createApp({ authRateLimit: { limit: 1, refreshLimit: 3, windowMs: 60_000 } });
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++) statuses.push((await request(limited).post('/auth/refresh')).status);
+    expect(statuses).toEqual([401, 401, 401, 429]);
+    const body = { email: 'nobody@example.test', password: 'whatever-password' };
+    expect((await request(limited).post('/auth/login').send(body)).status).toBe(401);
+    expect((await request(limited).post('/auth/login').send(body)).status).toBe(429);
   });
 
   it('does not rate limit GET /auth/me', async () => {

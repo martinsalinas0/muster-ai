@@ -38,7 +38,8 @@ Set these in `backend/.env` (never committed). See `backend/.env.example`.
 | `ACCESS_TOKEN_TTL_SECONDS` | no | `900` | Access token lifetime |
 | `REFRESH_TOKEN_TTL_DAYS` | no | `30` | Refresh token lifetime |
 | `BCRYPT_COST` | no | `12` | Password hashing cost |
-| `AUTH_RATE_LIMIT_MAX` | no | `20` | Auth requests allowed per IP per window |
+| `AUTH_RATE_LIMIT_MAX` | no | `20` | Login, sign-up, and password requests allowed per IP per window |
+| `REFRESH_RATE_LIMIT_MAX` | no | `300` | Refresh and logout requests allowed per IP per window |
 | `AUTH_RATE_LIMIT_WINDOW_MS` | no | `900000` | Rate limit window |
 
 ## Scripts (in `backend/`)
@@ -60,7 +61,7 @@ Set these in `backend/.env` (never committed). See `backend/.env.example`.
 | POST | /auth/register | Create a company and its owner; returns an access token and sets the refresh cookie |
 | POST | /auth/login | Log in; returns an access token and sets the refresh cookie |
 | POST | /auth/refresh | Rotate the refresh cookie and return a new access token |
-| POST | /auth/logout | Revoke the refresh token and clear the cookie |
+| POST | /auth/logout | End this session and clear the cookie |
 | POST | /auth/forgot-password | Email a reset link (`email`); always gives the same answer |
 | POST | /auth/reset-password | Set a new password with the `token` from a reset link (`token`, `password`) |
 | POST | /auth/change-password | Change your own password (`currentPassword`, `newPassword`); returns a new session |
@@ -182,7 +183,10 @@ cookie travels with `/auth/refresh` and `/auth/logout`.
 
 The refresh cookie is `SameSite=Strict`, so the frontend must be served from the
 same site as the API (for example `app.example.com` and `api.example.com`).
-Refresh tokens rotate; see `frontend/README.md` for how a client must handle it.
+Refresh tokens rotate. Reusing a replaced token ends all of that user's sessions,
+except within 10 seconds of its replacement, so that a page reloaded in the
+middle of a refresh stays logged in. See `frontend/README.md` for how a client
+must handle it.
 
 ### Passwords and login emails
 

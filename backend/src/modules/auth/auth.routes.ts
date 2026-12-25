@@ -36,9 +36,12 @@ function readRefreshCookie(cookies: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 && value.length <= 200 ? value : undefined;
 }
 
-export function authRouter(options: { rateLimit: { limit: number; windowMs: number } }) {
+export function authRouter(options: { rateLimit: { limit: number; refreshLimit: number; windowMs: number } }) {
   const router = Router();
-  const limiter = authRateLimiter(options.rateLimit);
+  const { limit, refreshLimit, windowMs } = options.rateLimit;
+  const limiter = authRateLimiter({ limit, windowMs });
+  // Every page load refreshes, so these must not use up the login limit.
+  const sessionLimiter = authRateLimiter({ limit: refreshLimit, windowMs });
 
   router.post('/register', limiter, async (req, res) => {
     const input = parse(registerSchema, req.body);
@@ -54,7 +57,7 @@ export function authRouter(options: { rateLimit: { limit: number; windowMs: numb
     ok(res, session);
   });
 
-  router.post('/refresh', limiter, async (req, res) => {
+  router.post('/refresh', sessionLimiter, async (req, res) => {
     try {
       const { refreshToken, ...session } = await service.refresh(readRefreshCookie(req.cookies));
       setRefreshCookie(res, refreshToken);
@@ -65,7 +68,7 @@ export function authRouter(options: { rateLimit: { limit: number; windowMs: numb
     }
   });
 
-  router.post('/logout', limiter, async (req, res) => {
+  router.post('/logout', sessionLimiter, async (req, res) => {
     await service.logout(readRefreshCookie(req.cookies));
     clearRefreshCookie(res);
     ok(res, { loggedOut: true });

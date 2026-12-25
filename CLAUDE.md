@@ -57,6 +57,9 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Refresh token: opaque, stored as a SHA-256 hash, sent only in the
   `muster_rt` httpOnly cookie (path `/auth`). It rotates on every refresh;
   reusing a rotated or revoked token revokes all of that user's sessions.
+  Exception: a token rotated under 10 seconds ago still works while its
+  session is alive, for browsers that reload mid-refresh. Never restart that
+  window. Logout revokes the whole token family.
 - Deactivating an employee or contractor (`isActive: false`) revokes their
   refresh tokens. Login then returns 401 `ACCOUNT_DISABLED`, checked only
   after the password is verified. Refresh also checks it, to catch a login

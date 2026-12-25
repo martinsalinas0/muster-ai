@@ -245,6 +245,32 @@ export async function insertRefreshToken(
   return rows[0]!;
 }
 
+/**
+ * True if a refresh replaced this token within the last few seconds and its
+ * session is still alive. A browser that reloads during a refresh never sees
+ * the replacement and sends the old token again, which is not theft.
+ */
+export async function wasJustRotated(
+  db: Queryable,
+  companyId: string,
+  tokenId: string,
+  graceSeconds: number,
+): Promise<boolean> {
+  const { rows } = await tenantQuery(
+    db,
+    companyId,
+    `SELECT 1 FROM refresh_tokens t
+      WHERE t.company_id = $1 AND t.id = $2
+        AND t.replaced_by IS NOT NULL
+        AND t.revoked_at > now() - make_interval(secs => $3)
+        AND EXISTS (SELECT 1 FROM refresh_tokens live
+                     WHERE live.company_id = $1 AND live.family_id = t.family_id
+                       AND live.revoked_at IS NULL AND live.expires_at > now())`,
+    [tokenId, graceSeconds],
+  );
+  return rows.length > 0;
+}
+
 export async function markRefreshTokenRotated(db: Queryable, companyId: string, id: string, replacedBy: string) {
   await tenantQuery(
     db,
@@ -260,6 +286,16 @@ export async function revokeRefreshToken(db: Queryable, companyId: string, id: s
     companyId,
     'UPDATE refresh_tokens SET revoked_at = now() WHERE company_id = $1 AND id = $2 AND revoked_at IS NULL',
     [id],
+  );
+}
+
+/** Ends one session: every token descended from the same login. */
+export async function revokeRefreshTokenFamily(db: Queryable, companyId: string, familyId: string) {
+  await tenantQuery(
+    db,
+    companyId,
+    'UPDATE refresh_tokens SET revoked_at = now() WHERE company_id = $1 AND family_id = $2 AND revoked_at IS NULL',
+    [familyId],
   );
 }
 

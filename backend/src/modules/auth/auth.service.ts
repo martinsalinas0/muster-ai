@@ -91,12 +91,17 @@ export async function login(input: { email: string; password: string }) {
   });
 }
 
+/** How long a replaced refresh token still works. See wasJustRotated. */
+export const REFRESH_GRACE_SECONDS = 10;
+
 type RefreshOutcome = { kind: 'ok'; session: Session } | { kind: 'reused' } | { kind: 'disabled' } | { kind: 'invalid' };
 
 /**
  * Rotates a refresh token. The presented token is revoked and replaced by a
  * new one in the same family. Presenting a token that was already rotated
  * or revoked is treated as theft: every session of that user is revoked.
+ * The exception is a token rotated moments ago, whose replacement the browser
+ * may never have received.
  */
 export async function refresh(presented: string | undefined): Promise<Session> {
   if (!presented) throw unauthorized('Refresh token missing');
@@ -110,7 +115,9 @@ export async function refresh(presented: string | undefined): Promise<Session> {
     const row = await repo.findRefreshToken(client, hash, { forUpdate: true });
     if (!user || !row) return { kind: 'invalid' };
 
-    if (row.revoked_at) {
+    const justRotated =
+      row.revoked_at !== null && (await repo.wasJustRotated(client, row.company_id, row.id, REFRESH_GRACE_SECONDS));
+    if (row.revoked_at && !justRotated) {
       // Commit the revocation, then report failure outside the transaction.
       await repo.revokeAllUserRefreshTokens(client, row.company_id, row.user_id);
       return { kind: 'reused' };
@@ -127,7 +134,8 @@ export async function refresh(presented: string | undefined): Promise<Session> {
     }
 
     const { refreshTokenId, ...session } = await createSession(client, user, row.family_id);
-    await repo.markRefreshTokenRotated(client, row.company_id, row.id, refreshTokenId);
+    // Marking it again would restart its grace period.
+    if (!justRotated) await repo.markRefreshTokenRotated(client, row.company_id, row.id, refreshTokenId);
     return { kind: 'ok', session };
   });
 
@@ -137,12 +145,15 @@ export async function refresh(presented: string | undefined): Promise<Session> {
   throw unauthorized('Invalid refresh token');
 }
 
-/** Revokes the presented refresh token. Always succeeds. */
+/** Ends the session the presented refresh token belongs to. Always succeeds. */
 export async function logout(presented: string | undefined): Promise<void> {
   if (!presented) return;
   await withTransaction(async (client) => {
-    const row = await repo.findRefreshToken(client, hashRefreshToken(presented), { forUpdate: true });
-    if (row) await repo.revokeRefreshToken(client, row.company_id, row.id);
+    const row = await repo.findRefreshToken(client, hashRefreshToken(presented));
+    if (!row) return;
+    // Waits for a refresh in progress, so the token it creates is revoked too.
+    await repo.lockUser(client, row.company_id, row.user_id);
+    await repo.revokeRefreshTokenFamily(client, row.company_id, row.family_id);
   });
 }
 

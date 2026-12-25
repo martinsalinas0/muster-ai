@@ -14,7 +14,7 @@ import { usersRouter } from './modules/users/users.routes.ts';
 
 export interface AppOptions {
   /** Overrides for tests. */
-  authRateLimit?: { limit?: number; windowMs?: number };
+  authRateLimit?: { limit?: number; refreshLimit?: number; windowMs?: number };
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -43,6 +43,7 @@ export function createApp(options: AppOptions = {}) {
     authRouter({
       rateLimit: {
         limit: options.authRateLimit?.limit ?? env.authRateLimitMax,
+        refreshLimit: options.authRateLimit?.refreshLimit ?? env.refreshRateLimitMax,
         windowMs: options.authRateLimit?.windowMs ?? env.authRateLimitWindowMs,
       },
     }),
