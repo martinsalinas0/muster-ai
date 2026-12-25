@@ -31,6 +31,10 @@ companies. Each company manages its customers, jobs, employees, and contractors.
    to the same company with `belongsToCompany`, inside the same transaction. Missing or foreign
    references return 422 `INVALID_REFERENCE`, identical in both cases.
 4. Another company's records return 404, exactly like missing records.
+   The only queries allowed outside `tenantQuery` are the two
+   pre-authentication lookups in `modules/auth/auth.repo.ts` (user by
+   globally unique email, refresh token by globally unique hash) and
+   reading or creating the `companies` row itself.
 5. The database backs this up: tenant tables have `UNIQUE (company_id, id)`
    and cross-table references use composite foreign keys that include
    `company_id`.
@@ -45,6 +49,16 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   internal errors; unknown errors become a generic 500.
 - 403 for an action a role can never perform; 404 for records outside the
   caller's scope.
+
+## Auth
+- Access token: HS256 JWT (15 min) with `sub`, `cid` (company), `role`,
+  sent as `Authorization: Bearer`. Only `authenticate` reads it; handlers
+  use `getAuth(req)`.
+- Refresh token: opaque, stored as a SHA-256 hash, sent only in the
+  `muster_rt` httpOnly cookie (path `/auth`). It rotates on every refresh;
+  reusing a rotated or revoked token revokes all of that user's sessions.
+- Permissions live in `src/auth/permissions.ts` and are mirrored in
+  `tests/permissions.test.ts`. Change both together, with the owner's approval.
 
 ## Database
 - Plain SQL migrations in `backend/migrations`, numbered `NNNN_name.sql`,
