@@ -7,6 +7,9 @@ export const paginationShape = {
   pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(20),
 };
 
+/** Query-string boolean. z.coerce.boolean would read "false" as true. */
+export const booleanQuery = z.enum(['true', 'false']).transform((v) => v === 'true');
+
 export interface Pagination {
   page: number;
   pageSize: number;

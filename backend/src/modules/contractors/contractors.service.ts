@@ -1,0 +1,98 @@
+import { pool, withTransaction } from '../../db/pool.ts';
+import type { AuthContext } from '../../auth/roles.ts';
+import type { Scope } from '../../auth/permissions.ts';
+import { conflict, notFound } from '../../lib/errors.ts';
+import { paginated } from '../../lib/pagination.ts';
+import { hashPassword } from '../../lib/passwords.ts';
+import { insertUser, revokeAllUserRefreshTokens } from '../auth/auth.repo.ts';
+import { deleteUser, isUniqueViolation } from '../users/users.repo.ts';
+import * as repo from './contractors.repo.ts';
+import type { CreateContractorInput, ListContractorsInput, UpdateContractorInput } from './contractors.schemas.ts';
+
+const visibility = (auth: AuthContext, scope: Scope): repo.Visibility =>
+  scope === 'own' ? { onlyUserId: auth.userId } : {};
+
+/** Notes are internal to the company: a contractor never sees their own. */
+function present(contractor: repo.Contractor, scope: Scope): Omit<repo.Contractor, 'notes'> {
+  if (scope === 'all') return contractor;
+  const { notes: _, ...visible } = contractor;
+  return visible;
+}
+
+/** Turns a duplicate email into a 409 that says which email clashed. */
+function mapDuplicate(err: unknown): unknown {
+  if (isUniqueViolation(err, repo.EMAIL_CONSTRAINT)) return conflict('A contractor with this email already exists');
+  if (isUniqueViolation(err)) return conflict('Email is already registered');
+  return err;
+}
+
+export async function list(auth: AuthContext, scope: Scope, q: ListContractorsInput) {
+  const { items, total } = await repo.list(pool, auth.companyId, q, visibility(auth, scope));
+  return paginated(
+    items.map((c) => present(c, scope)),
+    q,
+    total,
+  );
+}
+
+export async function get(auth: AuthContext, scope: Scope, id: string) {
+  const contractor = await repo.findById(pool, auth.companyId, id, visibility(auth, scope));
+  if (!contractor) throw notFound('Contractor');
+  return present(contractor, scope);
+}
+
+/** Creates a contractor, optionally with a contractor login, in one transaction. */
+export async function create(auth: AuthContext, input: CreateContractorInput) {
+  const { account, ...fields } = input;
+  const passwordHash = account ? await hashPassword(account.password) : null;
+  try {
+    return await withTransaction(async (client) => {
+      let userId: string | null = null;
+      if (account && passwordHash) {
+        const user = await insertUser(client, auth.companyId, {
+          email: account.email,
+          passwordHash,
+          role: 'contractor',
+          name: fields.name,
+        });
+        userId = user.id;
+      }
+      return repo.insert(client, auth.companyId, {
+        userId,
+        name: fields.name,
+        email: fields.email,
+        phone: fields.phone ?? null,
+        trade: fields.trade ?? null,
+        notes: fields.notes ?? null,
+      });
+    });
+  } catch (err) {
+    throw mapDuplicate(err);
+  }
+}
+
+/** Updates a contractor. Deactivating also ends all of their sessions. */
+export async function update(auth: AuthContext, id: string, input: UpdateContractorInput) {
+  try {
+    return await withTransaction(async (client) => {
+      const contractor = await repo.update(client, auth.companyId, id, input);
+      if (!contractor) throw notFound('Contractor');
+      if (input.isActive === false && contractor.userId) {
+        await revokeAllUserRefreshTokens(client, auth.companyId, contractor.userId);
+      }
+      return contractor;
+    });
+  } catch (err) {
+    throw mapDuplicate(err);
+  }
+}
+
+/** Deletes a contractor and its login. Their jobs keep no contractor. */
+export async function remove(auth: AuthContext, id: string) {
+  await withTransaction(async (client) => {
+    const deleted = await repo.remove(client, auth.companyId, id);
+    if (!deleted) throw notFound('Contractor');
+    if (deleted.user_id) await deleteUser(client, auth.companyId, deleted.user_id);
+  });
+  return { id, deleted: true as const };
+}

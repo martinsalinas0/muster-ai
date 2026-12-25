@@ -7,6 +7,8 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { customersRouter } from './modules/customers/customers.routes.ts';
+import { employeesRouter } from './modules/employees/employees.routes.ts';
+import { contractorsRouter } from './modules/contractors/contractors.routes.ts';
 
 export interface AppOptions {
   /** Overrides for tests. */
@@ -45,6 +47,8 @@ export function createApp(options: AppOptions = {}) {
   );
 
   app.use('/customers', customersRouter);
+  app.use('/employees', employeesRouter);
+  app.use('/contractors', contractorsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
