@@ -1,0 +1,85 @@
+import { pool, withTransaction } from '../../db/pool.ts';
+import type { AuthContext } from '../../auth/roles.ts';
+import type { Scope } from '../../auth/permissions.ts';
+import { conflict, notFound } from '../../lib/errors.ts';
+import { paginated } from '../../lib/pagination.ts';
+import { hashPassword } from '../../lib/passwords.ts';
+import { insertUser } from '../auth/auth.repo.ts';
+import { deleteUser, isForeignKeyViolation, isUniqueViolation } from '../users/users.repo.ts';
+import * as repo from './customers.repo.ts';
+import type { CreateCustomerInput, ListCustomersInput, UpdateCustomerInput } from './customers.schemas.ts';
+
+const visibility = (auth: AuthContext, scope: Scope): repo.Visibility =>
+  scope === 'own' ? { onlyUserId: auth.userId } : {};
+
+export async function list(auth: AuthContext, scope: Scope, q: ListCustomersInput) {
+  const { items, total } = await repo.list(pool, auth.companyId, q, visibility(auth, scope));
+  return paginated(items, q, total);
+}
+
+export async function get(auth: AuthContext, scope: Scope, id: string) {
+  const customer = await repo.findById(pool, auth.companyId, id, visibility(auth, scope));
+  if (!customer) throw notFound('Customer');
+  return customer;
+}
+
+/** Creates a customer, optionally with a customer login, in one transaction. */
+export async function create(auth: AuthContext, input: CreateCustomerInput) {
+  const { account, ...fields } = input;
+  const passwordHash = account ? await hashPassword(account.password) : null;
+  try {
+    return await withTransaction(async (client) => {
+      let userId: string | null = null;
+      if (account && passwordHash) {
+        const user = await insertUser(client, auth.companyId, {
+          email: account.email,
+          passwordHash,
+          role: 'customer',
+          name: fields.name,
+        });
+        userId = user.id;
+      }
+      return repo.insert(client, auth.companyId, {
+        userId,
+        name: fields.name,
+        email: fields.email ?? account?.email ?? null,
+        phone: fields.phone ?? null,
+        addressLine1: fields.addressLine1 ?? null,
+        addressLine2: fields.addressLine2 ?? null,
+        city: fields.city ?? null,
+        state: fields.state ?? null,
+        postalCode: fields.postalCode ?? null,
+        notes: fields.notes ?? null,
+      });
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) throw conflict('Email is already registered');
+    throw err;
+  }
+}
+
+export async function update(auth: AuthContext, id: string, input: UpdateCustomerInput) {
+  const customer = await repo.update(pool, auth.companyId, id, input);
+  if (!customer) throw notFound('Customer');
+  return customer;
+}
+
+/** Deletes a customer and its login. Refuses while the customer has jobs. */
+export async function remove(auth: AuthContext, id: string) {
+  try {
+    await withTransaction(async (client) => {
+      const existing = await repo.findById(client, auth.companyId, id);
+      if (!existing) throw notFound('Customer');
+      if (await repo.hasJobs(client, auth.companyId, id)) {
+        throw conflict('Customer has jobs and cannot be deleted');
+      }
+      const deleted = await repo.remove(client, auth.companyId, id);
+      if (deleted?.user_id) await deleteUser(client, auth.companyId, deleted.user_id);
+    });
+  } catch (err) {
+    // A job created concurrently is caught by the foreign key.
+    if (isForeignKeyViolation(err)) throw conflict('Customer has jobs and cannot be deleted');
+    throw err;
+  }
+  return { id, deleted: true as const };
+}

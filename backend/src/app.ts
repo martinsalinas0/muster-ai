@@ -6,6 +6,7 @@ import { env } from './config/env.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
+import { customersRouter } from './modules/customers/customers.routes.ts';
 
 export interface AppOptions {
   /** Overrides for tests. */
@@ -42,6 +43,8 @@ export function createApp(options: AppOptions = {}) {
       },
     }),
   );
+
+  app.use('/customers', customersRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
