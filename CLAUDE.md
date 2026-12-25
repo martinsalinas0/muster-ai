@@ -77,9 +77,14 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - UUID primary keys (`gen_random_uuid()`), `timestamptz` timestamps.
 - The seed script must refuse to run in production.
 
+## Docs
+- When an endpoint, environment variable, error code, or permission changes,
+  update `README.md` in the same commit.
+
 ## Tests
 - Tests use a separate database from `TEST_DATABASE_URL`, never the dev
-  database. The test setup refuses to run unless it differs from
+  database. Test files share it and truncate it, so never run two test runs
+  at once. The test setup refuses to run unless it differs from
   `DATABASE_URL` and its database name contains "test".
 - Cover auth flow, CRUD, validation, permissions, and cross-tenant access.
 - After each change: `npm run typecheck` and `npm test` in `/backend`.

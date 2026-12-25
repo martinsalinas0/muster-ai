@@ -19,12 +19,31 @@ npm run seed            # optional: 2 demo companies (password Password123!)
 npm run dev             # http://localhost:4000/health
 ```
 
+## Environment variables
+
+Set these in `backend/.env` (never committed). See `backend/.env.example`.
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `DATABASE_URL` | yes | | PostgreSQL connection string; use Neon's direct (non-pooled) URL for migrations |
+| `TEST_DATABASE_URL` | for tests | | Separate database whose name contains `test`; **tests erase everything in it** |
+| `JWT_ACCESS_SECRET` | yes | | Random string of at least 32 characters |
+| `CORS_ORIGINS` | in production | `http://localhost:3000` | Comma-separated browser origins allowed to call the API |
+| `NODE_ENV` | in production | `development` | Set to `production` when deployed: makes the refresh cookie HTTPS-only and blocks the seed script |
+| `PORT` | no | `4000` | Port to listen on |
+| `TRUST_PROXY` | behind a proxy | `0` | Number of reverse proxies in front of the API, so rate limits see the real client IP |
+| `ACCESS_TOKEN_TTL_SECONDS` | no | `900` | Access token lifetime |
+| `REFRESH_TOKEN_TTL_DAYS` | no | `30` | Refresh token lifetime |
+| `BCRYPT_COST` | no | `12` | Password hashing cost |
+| `AUTH_RATE_LIMIT_MAX` | no | `20` | Auth requests allowed per IP per window |
+| `AUTH_RATE_LIMIT_WINDOW_MS` | no | `900000` | Rate limit window |
+
 ## Scripts (in `backend/`)
 
 | Script | Purpose |
 |---|---|
 | `npm run dev` | Run the API with watch mode |
-| `npm run build` / `npm start` | Compile to `dist/` and run it |
+| `npm run build` / `npm start` | Compile to `dist/` and run it (`npm start` does not read `.env`; set the variables in the environment) |
 | `npm run migrate` | Apply pending SQL migrations in `migrations/` |
 | `npm run seed` | Seed demo data into an empty dev database (`-- --reset` wipes first; refuses in production) |
 | `npm run typecheck` | Type check with `tsc --noEmit` |
@@ -65,7 +84,53 @@ npm run dev             # http://localhost:4000/health
 | PATCH | /jobs/:jobId/notes/:noteId | Edit a note or change who can see it |
 | DELETE | /jobs/:jobId/notes/:noteId | Delete a note |
 
+## Responses
+
+Success: `{ success: true, data }`.
+Failure: `{ success: false, error: { code, message, details? } }`.
+JSON fields are camelCase. Unknown fields are rejected.
+
+| Status | Code | Meaning |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Input failed validation; `details` lists each `path` and `message` |
+| 400 | `INVALID_JSON`, `BAD_REQUEST` | Malformed JSON, or a value the server cannot accept |
+| 401 | `UNAUTHORIZED` | Not logged in, or wrong credentials |
+| 401 | `TOKEN_EXPIRED` | Access token expired; refresh it and retry |
+| 401 | `ACCOUNT_DISABLED` | The employee or contractor has been deactivated |
+| 403 | `FORBIDDEN` | The role can never perform this action |
+| 404 | `NOT_FOUND` | The record does not exist or is not visible to the caller |
+| 409 | `CONFLICT` | Duplicate email, or a customer that still has jobs |
+| 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB |
+| 422 | `INVALID_REFERENCE` | A job refers to a record that is not in the company |
+| 429 | `RATE_LIMITED` | Too many auth requests |
+| 500 | `INTERNAL_ERROR` | Unexpected error; details are only logged on the server |
+| 503 | `SERVICE_UNAVAILABLE` | `/health` cannot reach the database |
+
 List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, newest first.
+
+## Permissions
+
+| Action | Owner | Employee | Contractor | Customer |
+|---|---|---|---|---|
+| Customers: read | all | all | no | own record |
+| Customers: create, update | yes | yes | no | no |
+| Customers: delete | yes | no | no | no |
+| Employees: read | all | all | no | no |
+| Employees: create, update, delete | yes | no | no | no |
+| Contractors: read | all | all | own record | no |
+| Contractors: create, update, delete | yes | no | no | no |
+| Jobs: read | all | all | assigned jobs | own jobs |
+| Jobs: create, update | yes | yes | no | no |
+| Jobs: change status | yes | yes | assigned jobs | no |
+| Jobs: delete | yes | no | no | no |
+| Job notes: read | all | all | shared, on assigned jobs | shared, on own jobs |
+| Job notes: create, update | yes | yes | no | no |
+| Job notes: delete | yes | no | no | no |
+
+The source of truth is `backend/src/auth/permissions.ts`. Nobody can ever reach
+another company's data; its records return 404, as if they did not exist.
+
+## Business rules
 
 Customer and contractor `notes` are internal: owners and employees see them,
 but the field is omitted when a customer or contractor reads their own record.
@@ -85,11 +150,24 @@ all companies.
 
 Setting `isActive: false` on an employee or contractor ends their sessions and
 blocks new ones: login returns 401 `ACCOUNT_DISABLED`, and refresh returns 401
-because their refresh tokens are revoked. An access token already issued keeps working until it expires (15 minutes at most).
+because their refresh tokens are revoked. An access token already issued keeps
+working until it expires (15 minutes by default).
+
+## Authentication
 
 Auth endpoints except `/auth/me` are rate limited per IP. Authenticated
 requests send `Authorization: Bearer <accessToken>`. Browser clients must
 send credentials (`fetch(..., { credentials: 'include' })`) so the refresh
 cookie travels with `/auth/refresh` and `/auth/logout`.
 
-The full endpoint list will be completed as the API is built.
+The refresh cookie is `SameSite=Strict`, so the frontend must be served from the
+same site as the API (for example `app.example.com` and `api.example.com`).
+Refresh tokens rotate; see `frontend/README.md` for how a client must handle it.
+
+## Known limits
+
+- There is no password reset, and no way to change a login's email or password.
+- Renaming an employee, contractor, or customer does not rename their login.
+- A job can still be assigned to a deactivated employee or contractor.
+- Rate limits are kept in memory per process. Use a shared store before running
+  more than one instance.
