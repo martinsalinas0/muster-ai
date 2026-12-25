@@ -2,8 +2,10 @@ import { pool, withTransaction, type Queryable } from '../../db/pool.ts';
 import { belongsToCompany } from '../../db/tenant.ts';
 import type { AuthContext } from '../../auth/roles.ts';
 import type { Scope } from '../../auth/permissions.ts';
-import { forbidden, invalidReference, notFound, validationError } from '../../lib/errors.ts';
+import { conflict, forbidden, invalidReference, notFound, validationError } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
+import { findById as findContractor } from '../contractors/contractors.repo.ts';
+import { findById as findEmployee } from '../employees/employees.repo.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
 import * as repo from './jobs.repo.ts';
 import {
@@ -42,6 +44,22 @@ async function checkReferences(db: Queryable, companyId: string, refs: Reference
   }
 }
 
+/**
+ * Throws 409 when a deactivated contractor or employee is newly assigned.
+ * Someone deactivated later keeps the jobs they already have. Run after
+ * checkReferences, which has already ruled out missing and foreign records.
+ */
+async function checkAssignees(db: Queryable, companyId: string, refs: References, current?: repo.Job) {
+  if (refs.contractorId && refs.contractorId !== current?.contractorId) {
+    const contractor = await findContractor(db, companyId, refs.contractorId);
+    if (contractor && !contractor.isActive) throw conflict('Contractor has been deactivated');
+  }
+  if (refs.assignedEmployeeId && refs.assignedEmployeeId !== current?.assignedEmployeeId) {
+    const employee = await findEmployee(db, companyId, refs.assignedEmployeeId);
+    if (employee && !employee.isActive) throw conflict('Employee has been deactivated');
+  }
+}
+
 /** A reference deleted after the check is caught by the foreign key. */
 function mapReferenceError(err: unknown): unknown {
   if (!isForeignKeyViolation(err)) return err;
@@ -70,6 +88,7 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
   try {
     return await withTransaction(async (client) => {
       await checkReferences(client, auth.companyId, input);
+      await checkAssignees(client, auth.companyId, input);
       return repo.insert(client, auth.companyId, {
         customerId: input.customerId,
         contractorId: input.contractorId ?? null,
@@ -107,6 +126,7 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
       if (!isValidSchedule(start, end)) throw validationError([{ path: 'scheduledEnd', message: SCHEDULE_ERROR }]);
 
       await checkReferences(client, auth.companyId, input);
+      await checkAssignees(client, auth.companyId, input, job);
       const updated = await repo.update(client, auth.companyId, id, { ...input, ...completionChange(job, input) });
       if (!updated) throw notFound('Job');
       return present(auth, updated);

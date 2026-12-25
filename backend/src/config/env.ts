@@ -5,6 +5,13 @@ export { resolveTestDatabaseUrl };
 
 const nodeEnv = z.enum(['development', 'test', 'production']);
 
+// A variable left empty in .env counts as not set.
+const optionalString = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => v || undefined);
+
 const schema = z.object({
   NODE_ENV: nodeEnv.default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -18,10 +25,13 @@ const schema = z.object({
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  RESEND_API_KEY: optionalString,
+  EMAIL_FROM: optionalString,
+  APP_URL: optionalString.pipe(z.url({ protocol: /^https?$/, error: 'Must be an http or https URL' }).optional()),
 });
 
-function load() {
-  const parsed = schema.safeParse(process.env);
+export function loadEnv(vars: NodeJS.ProcessEnv) {
+  const parsed = schema.safeParse(vars);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid environment configuration:\n${issues}`);
@@ -34,6 +44,18 @@ function load() {
   } else {
     if (!e.DATABASE_URL) throw new Error('Invalid environment configuration:\n  DATABASE_URL: required');
     databaseUrl = e.DATABASE_URL;
+  }
+
+  // Password reset depends on these, so production must not start without them.
+  const required: (keyof typeof e)[] =
+    e.NODE_ENV === 'production'
+      ? ['RESEND_API_KEY', 'EMAIL_FROM', 'APP_URL']
+      : e.NODE_ENV === 'development' && e.RESEND_API_KEY
+        ? ['EMAIL_FROM']
+        : [];
+  const missing = required.filter((key) => !e[key]);
+  if (missing.length > 0) {
+    throw new Error(`Invalid environment configuration:\n${missing.map((key) => `  ${key}: required`).join('\n')}`);
   }
 
   return {
@@ -50,8 +72,12 @@ function load() {
     authRateLimitMax: e.AUTH_RATE_LIMIT_MAX,
     authRateLimitWindowMs: e.AUTH_RATE_LIMIT_WINDOW_MS,
     trustProxy: e.TRUST_PROXY,
+    resendApiKey: e.RESEND_API_KEY,
+    emailFrom: e.EMAIL_FROM,
+    /** Address of the frontend, without a trailing slash. */
+    appUrl: (e.APP_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
   } as const;
 }
 
-export const env = load();
+export const env = loadEnv(process.env);
 export type Env = typeof env;

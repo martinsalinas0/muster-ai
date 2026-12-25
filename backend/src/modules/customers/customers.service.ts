@@ -5,7 +5,7 @@ import { conflict, notFound } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { hashPassword } from '../../lib/passwords.ts';
 import { insertUser } from '../auth/auth.repo.ts';
-import { deleteUser, isForeignKeyViolation, isUniqueViolation } from '../users/users.repo.ts';
+import { deleteUser, isForeignKeyViolation, isUniqueViolation, renameUser } from '../users/users.repo.ts';
 import * as repo from './customers.repo.ts';
 import type { CreateCustomerInput, ListCustomersInput, UpdateCustomerInput } from './customers.schemas.ts';
 
@@ -70,9 +70,12 @@ export async function create(auth: AuthContext, input: CreateCustomerInput) {
 }
 
 export async function update(auth: AuthContext, id: string, input: UpdateCustomerInput) {
-  const customer = await repo.update(pool, auth.companyId, id, input);
-  if (!customer) throw notFound('Customer');
-  return customer;
+  return withTransaction(async (client) => {
+    const customer = await repo.update(client, auth.companyId, id, input);
+    if (!customer) throw notFound('Customer');
+    if (input.name && customer.userId) await renameUser(client, auth.companyId, customer.userId, input.name);
+    return customer;
+  });
 }
 
 /** Deletes a customer and its login. Refuses while the customer has jobs. */

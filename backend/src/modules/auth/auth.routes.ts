@@ -4,7 +4,14 @@ import { created, ok } from '../../lib/http.ts';
 import { parse } from '../../lib/validation.ts';
 import { authenticate, getAuth } from '../../middleware/authenticate.ts';
 import { authRateLimiter } from '../../middleware/rate-limit.ts';
-import { loginSchema, registerSchema } from './auth.schemas.ts';
+import {
+  changeEmailSchema,
+  changePasswordSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from './auth.schemas.ts';
 import * as service from './auth.service.ts';
 
 export const REFRESH_COOKIE = 'muster_rt';
@@ -62,6 +69,30 @@ export function authRouter(options: { rateLimit: { limit: number; windowMs: numb
     await service.logout(readRefreshCookie(req.cookies));
     clearRefreshCookie(res);
     ok(res, { loggedOut: true });
+  });
+
+  router.post('/forgot-password', limiter, (req, res) => {
+    service.forgotPassword(parse(forgotPasswordSchema, req.body).email);
+    ok(res, { message: 'If that email has a login, a reset link is on its way' });
+  });
+
+  router.post('/reset-password', limiter, async (req, res) => {
+    await service.resetPassword(parse(resetPasswordSchema, req.body));
+    ok(res, { passwordChanged: true });
+  });
+
+  router.post('/change-password', limiter, authenticate, async (req, res) => {
+    const input = parse(changePasswordSchema, req.body);
+    const { refreshToken, ...session } = await service.changePassword(getAuth(req), input);
+    setRefreshCookie(res, refreshToken);
+    ok(res, session);
+  });
+
+  router.post('/change-email', limiter, authenticate, async (req, res) => {
+    const input = parse(changeEmailSchema, req.body);
+    const { refreshToken, ...session } = await service.changeEmail(getAuth(req), input);
+    setRefreshCookie(res, refreshToken);
+    ok(res, session);
   });
 
   router.get('/me', authenticate, async (req, res) => {

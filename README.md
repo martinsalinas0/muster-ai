@@ -29,6 +29,9 @@ Set these in `backend/.env` (never committed). See `backend/.env.example`.
 | `TEST_DATABASE_URL` | for tests | | Separate database whose name contains `test`; **tests erase everything in it** |
 | `JWT_ACCESS_SECRET` | yes | | Random string of at least 32 characters |
 | `CORS_ORIGINS` | in production | `http://localhost:3000` | Comma-separated browser origins allowed to call the API |
+| `APP_URL` | in production | `http://localhost:3000` | Address of the frontend, used in password reset links |
+| `RESEND_API_KEY` | in production | | Resend API key; without one, development prints emails to the terminal |
+| `EMAIL_FROM` | with a Resend key | | Sender, for example `Muster <no-reply@example.com>`, on a domain verified in Resend |
 | `NODE_ENV` | in production | `development` | Set to `production` when deployed: makes the refresh cookie HTTPS-only and blocks the seed script |
 | `PORT` | no | `4000` | Port to listen on |
 | `TRUST_PROXY` | behind a proxy | `0` | Number of reverse proxies in front of the API, so rate limits see the real client IP |
@@ -58,7 +61,14 @@ Set these in `backend/.env` (never committed). See `backend/.env.example`.
 | POST | /auth/login | Log in; returns an access token and sets the refresh cookie |
 | POST | /auth/refresh | Rotate the refresh cookie and return a new access token |
 | POST | /auth/logout | Revoke the refresh token and clear the cookie |
+| POST | /auth/forgot-password | Email a reset link (`email`); always gives the same answer |
+| POST | /auth/reset-password | Set a new password with the `token` from a reset link (`token`, `password`) |
+| POST | /auth/change-password | Change your own password (`currentPassword`, `newPassword`); returns a new session |
+| POST | /auth/change-email | Change your own login email (`currentPassword`, `email`); returns a new session |
 | GET | /auth/me | Current user, company, and linked employee/contractor/customer profile |
+| POST | /users/:id/reset-link | Email a person a reset link; `:id` is the `userId` on their record |
+| PATCH | /users/:id/email | Correct a person's login email (`email`) |
+| PUT | /users/:id/password | Set a new password for a person (`password`) |
 | GET | /customers | List customers (`page`, `pageSize` up to 100, `search`) |
 | POST | /customers | Create a customer; optional `account: { email, password }` creates a customer login |
 | GET | /customers/:id | Get a customer |
@@ -94,16 +104,19 @@ JSON fields are camelCase. Unknown fields are rejected.
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | Input failed validation; `details` lists each `path` and `message` |
 | 400 | `INVALID_JSON`, `BAD_REQUEST` | Malformed JSON, or a value the server cannot accept |
+| 400 | `INVALID_PASSWORD` | The current password given for a login change is wrong |
+| 400 | `INVALID_RESET_TOKEN` | The reset link is invalid, used, replaced, or expired |
 | 401 | `UNAUTHORIZED` | Not logged in, or wrong credentials |
 | 401 | `TOKEN_EXPIRED` | Access token expired; refresh it and retry |
 | 401 | `ACCOUNT_DISABLED` | The employee or contractor has been deactivated |
 | 403 | `FORBIDDEN` | The role can never perform this action |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to the caller |
-| 409 | `CONFLICT` | Duplicate email, or a customer that still has jobs |
+| 409 | `CONFLICT` | Duplicate email, a customer that still has jobs, or a deactivated person |
 | 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB |
 | 422 | `INVALID_REFERENCE` | A job refers to a record that is not in the company |
-| 429 | `RATE_LIMITED` | Too many auth requests |
+| 429 | `RATE_LIMITED` | Too many auth requests, or reset links to one person |
 | 500 | `INTERNAL_ERROR` | Unexpected error; details are only logged on the server |
+| 502 | `EMAIL_FAILED` | An owner's reset link could not be emailed |
 | 503 | `SERVICE_UNAVAILABLE` | `/health` cannot reach the database |
 
 List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, newest first.
@@ -126,6 +139,8 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Job notes: read | all | all | shared, on assigned jobs | shared, on own jobs |
 | Job notes: create, update | yes | yes | no | no |
 | Job notes: delete | yes | no | no | no |
+| Own login: change password, email | yes | yes | yes | yes |
+| Other people's logins: send link, set email or password | yes, except owners | no | no | no |
 
 The source of truth is `backend/src/auth/permissions.ts`. Nobody can ever reach
 another company's data; its records return 404, as if they did not exist.
@@ -151,7 +166,12 @@ all companies.
 Setting `isActive: false` on an employee or contractor ends their sessions and
 blocks new ones: login returns 401 `ACCOUNT_DISABLED`, and refresh returns 401
 because their refresh tokens are revoked. An access token already issued keeps
-working until it expires (15 minutes by default).
+working until it expires (15 minutes by default). Someone deactivated cannot be
+newly assigned to a job, but keeps the jobs they already have.
+
+Renaming an employee, contractor, or customer also renames their login. Their
+contact email is separate from their login email, except for employees, who
+have only the login email.
 
 ## Authentication
 
@@ -164,10 +184,22 @@ The refresh cookie is `SameSite=Strict`, so the frontend must be served from the
 same site as the API (for example `app.example.com` and `api.example.com`).
 Refresh tokens rotate; see `frontend/README.md` for how a client must handle it.
 
+### Passwords and login emails
+
+Reset links go to `APP_URL/reset-password#token=...`, work once, and expire
+after 1 hour. A new link cancels earlier ones, and each person can get at most
+3 an hour. Any change of password or login email cancels unused links and ends
+all of that person's sessions; someone changing their own gets a new session in
+the response. The person is told by email (at the old address when the email
+changes).
+
+Existing passwords can never be viewed, because only a one-way hash is stored.
+An owner can set a new one instead.
+
 ## Known limits
 
-- There is no password reset, and no way to change a login's email or password.
-- Renaming an employee, contractor, or customer does not rename their login.
-- A job can still be assigned to a deactivated employee or contractor.
+- A new login email takes effect at once, without confirming that it works.
+- A customer or contractor created without a login cannot be given one later.
+- The company name and an owner's own name cannot be changed.
 - Rate limits are kept in memory per process. Use a shared store before running
   more than one instance.

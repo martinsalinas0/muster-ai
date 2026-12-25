@@ -135,6 +135,11 @@ describe('tenant isolation enforced by the database', () => {
     expect(code).toBe(FK_VIOLATION);
   });
 
+  it('rejects a password reset token whose company does not match its user', async () => {
+    const token = { user_id: a.userId, token_hash: 'mismatch', expires_at: new Date(Date.now() + 60_000) };
+    expect(await pgErrorCode(insertRow('password_reset_tokens', { ...token, company_id: b.companyId }))).toBe(FK_VIOLATION);
+  });
+
   it("rejects a job note that references another company's job or author", async () => {
     const jobA = await insertRow('jobs', { company_id: a.companyId, customer_id: a.customerId, title: 'A' });
     const jobB = await insertRow('jobs', { company_id: b.companyId, customer_id: b.customerId, title: 'B' });

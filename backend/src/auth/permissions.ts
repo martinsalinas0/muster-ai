@@ -36,6 +36,9 @@ const PERMISSIONS = {
   'job_notes:create': { owner: 'all', employee: 'all' },
   'job_notes:update': { owner: 'all', employee: 'all' },
   'job_notes:delete': { owner: 'all' },
+
+  // Other people's logins in the company, never an owner's.
+  'users:manage_login': { owner: 'all' },
 } as const satisfies Record<string, Partial<Record<Role, Scope>>>;
 
 export type Permission = keyof typeof PERMISSIONS;

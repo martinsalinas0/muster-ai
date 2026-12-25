@@ -31,10 +31,10 @@ companies. Each company manages its customers, jobs, employees, and contractors.
    to the same company with `belongsToCompany`, inside the same transaction. Missing or foreign
    references return 422 `INVALID_REFERENCE`, identical in both cases.
 4. Another company's records return 404, exactly like missing records.
-   The only queries allowed outside `tenantQuery` are the two
+   The only queries allowed outside `tenantQuery` are the three
    pre-authentication lookups in `modules/auth/auth.repo.ts` (user by
-   globally unique email, refresh token by globally unique hash) and
-   reading or creating the `companies` row itself.
+   globally unique email, refresh token and password reset token by globally
+   unique hash) and reading or creating the `companies` row itself.
 5. The database backs this up: tenant tables have `UNIQUE (company_id, id)`
    and cross-table references use composite foreign keys that include
    `company_id`.
@@ -61,6 +61,18 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   refresh tokens. Login then returns 401 `ACCOUNT_DISABLED`, checked only
   after the password is verified. Refresh also checks it, to catch a login
   that raced with the deactivation.
+- Passwords are only stored as bcrypt hashes. Never store, log, or return one,
+  and never add a way to view an existing password.
+- Change a password or login email only through `modules/auth/credentials.ts`,
+  after `lockUser` in the same transaction. It cancels reset links and deletes
+  (not revokes) the user's refresh tokens, so an old device cannot end the new
+  session. Login and refresh take the same lock, always before the token row.
+- Password reset links are single use, last 1 hour, and are limited to 3 per
+  person per hour. `/auth/forgot-password` must answer identically, and before
+  doing any work, whether or not the email exists.
+- Owners manage other people's logins under `/users/:id`, never an owner's.
+- Send email only through `mailer` in `src/lib/email.ts`. Never put names or
+  other user-chosen text in an email. Tests never send real email.
 - Customer and contractor `notes` are internal: never return them to a
   caller with "own" scope, and never include them in search.
 - Job notes are hidden by default. Customers see only `visible_to_customer`

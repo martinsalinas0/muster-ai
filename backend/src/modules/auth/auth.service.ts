@@ -1,10 +1,21 @@
 import { env } from '../../config/env.ts';
 import { pool, withTransaction, type Queryable } from '../../db/pool.ts';
 import type { AuthContext } from '../../auth/roles.ts';
-import { accountDisabled, conflict, unauthorized } from '../../lib/errors.ts';
+import { runInBackground } from '../../lib/background.ts';
+import { mailer } from '../../lib/email.ts';
+import {
+  accountDisabled,
+  conflict,
+  invalidPassword,
+  invalidResetToken,
+  unauthorized,
+  validationError,
+} from '../../lib/errors.ts';
 import { burnPasswordCheck, hashPassword, verifyPassword } from '../../lib/passwords.ts';
-import { generateRefreshToken, hashRefreshToken, signAccessToken } from '../../lib/tokens.ts';
+import { generateRefreshToken, hashOpaqueToken, hashRefreshToken, signAccessToken } from '../../lib/tokens.ts';
+import { emailChangedEmail, passwordChangedEmail, resetLinkEmail } from './auth.emails.ts';
 import * as repo from './auth.repo.ts';
+import { applyEmail, applyPassword, issueResetToken } from './credentials.ts';
 import { isUniqueViolation } from '../users/users.repo.ts';
 
 export interface Session {
@@ -66,11 +77,18 @@ export async function login(input: { email: string; password: string }) {
   if (!(await verifyPassword(input.password, user.password_hash))) {
     throw unauthorized('Invalid email or password');
   }
-  // Checked only after the password, so a wrong guess never reveals the state.
-  if (!(await repo.isLoginActive(pool, user.company_id, user.id))) throw accountDisabled();
-  const company = await repo.findCompany(pool, user.company_id);
-  const { refreshTokenId: _, ...session } = await createSession(pool, user, null);
-  return { ...session, company };
+  return withTransaction(async (client) => {
+    const current = await repo.lockUser(client, user.company_id, user.id);
+    // The password or email may have changed while this one was being checked.
+    if (!current || current.password_hash !== user.password_hash || current.email !== user.email) {
+      throw unauthorized('Invalid email or password');
+    }
+    // Checked only after the password, so a wrong guess never reveals the state.
+    if (!(await repo.isLoginActive(client, current.company_id, current.id))) throw accountDisabled();
+    const company = await repo.findCompany(client, current.company_id);
+    const { refreshTokenId: _, ...session } = await createSession(client, current, null);
+    return { ...session, company };
+  });
 }
 
 type RefreshOutcome = { kind: 'ok'; session: Session } | { kind: 'reused' } | { kind: 'disabled' } | { kind: 'invalid' };
@@ -83,8 +101,14 @@ type RefreshOutcome = { kind: 'ok'; session: Session } | { kind: 'reused' } | { 
 export async function refresh(presented: string | undefined): Promise<Session> {
   if (!presented) throw unauthorized('Refresh token missing');
   const outcome = await withTransaction<RefreshOutcome>(async (client) => {
-    const row = await repo.findRefreshTokenForUpdate(client, hashRefreshToken(presented));
-    if (!row) return { kind: 'invalid' };
+    const hash = hashRefreshToken(presented);
+    const seen = await repo.findRefreshToken(client, hash);
+    if (!seen) return { kind: 'invalid' };
+    // Always lock the user before the token, so this cannot deadlock with a
+    // password change, then read the token again in case it just changed.
+    const user = await repo.lockUser(client, seen.company_id, seen.user_id);
+    const row = await repo.findRefreshToken(client, hash, { forUpdate: true });
+    if (!user || !row) return { kind: 'invalid' };
 
     if (row.revoked_at) {
       // Commit the revocation, then report failure outside the transaction.
@@ -96,8 +120,6 @@ export async function refresh(presented: string | undefined): Promise<Session> {
       return { kind: 'invalid' };
     }
 
-    const user = await repo.findUserById(client, row.company_id, row.user_id);
-    if (!user) return { kind: 'invalid' };
     // Deactivation revokes sessions; this catches a login that raced with it.
     if (!(await repo.isLoginActive(client, row.company_id, user.id))) {
       await repo.revokeRefreshToken(client, row.company_id, row.id);
@@ -119,9 +141,84 @@ export async function refresh(presented: string | undefined): Promise<Session> {
 export async function logout(presented: string | undefined): Promise<void> {
   if (!presented) return;
   await withTransaction(async (client) => {
-    const row = await repo.findRefreshTokenForUpdate(client, hashRefreshToken(presented));
+    const row = await repo.findRefreshToken(client, hashRefreshToken(presented), { forUpdate: true });
     if (row) await repo.revokeRefreshToken(client, row.company_id, row.id);
   });
+}
+
+/**
+ * Emails a reset link if the address has a usable login. All of it happens
+ * after the response, so neither the answer nor its timing reveals whether
+ * the address is registered.
+ */
+export function forgotPassword(email: string): void {
+  runInBackground('password reset email', async () => {
+    const seen = await repo.findUserByEmail(pool, email);
+    if (!seen) return;
+    const issued = await withTransaction(async (client) => {
+      const user = await repo.lockUser(client, seen.company_id, seen.id);
+      if (!user || user.email !== seen.email) return null;
+      if (!(await repo.isLoginActive(client, user.company_id, user.id))) return null;
+      return issueResetToken(client, user);
+    });
+    if (issued) await mailer.send(resetLinkEmail(seen.email, issued.token));
+  });
+}
+
+/** Sets a new password with a reset link's token. Does not log the user in. */
+export async function resetPassword(input: { token: string; password: string }): Promise<void> {
+  // Checked first so a made-up token does not cost a password hash.
+  const token = await repo.findUsableResetToken(pool, hashOpaqueToken(input.token));
+  if (!token) throw invalidResetToken();
+  const passwordHash = await hashPassword(input.password);
+  const user = await withTransaction(async (client) => {
+    const locked = await repo.lockUser(client, token.company_id, token.user_id);
+    if (!locked || !(await repo.consumeResetToken(client, token.company_id, token.id))) throw invalidResetToken();
+    return applyPassword(client, locked, passwordHash);
+  });
+  runInBackground('password changed notice', () => mailer.send(passwordChangedEmail(user.email, 'self')));
+}
+
+/**
+ * Verifies the caller's current password, applies a change to their login,
+ * and starts a fresh session, since the change ends all existing ones.
+ */
+async function changeOwnLogin(
+  auth: AuthContext,
+  currentPassword: string,
+  apply: (client: Queryable, user: repo.UserRow) => Promise<repo.UserRow>,
+): Promise<{ before: repo.UserRow; session: Session }> {
+  const before = await repo.findUserById(pool, auth.companyId, auth.userId);
+  if (!before) throw unauthorized('User no longer exists');
+  if (!(await verifyPassword(currentPassword, before.password_hash))) throw invalidPassword();
+  return withTransaction(async (client) => {
+    const user = await repo.lockUser(client, auth.companyId, auth.userId);
+    if (!user) throw unauthorized('User no longer exists');
+    if (user.password_hash !== before.password_hash) throw invalidPassword();
+    if (!(await repo.isLoginActive(client, user.company_id, user.id))) throw accountDisabled();
+    const updated = await apply(client, user);
+    const { refreshTokenId: _, ...session } = await createSession(client, updated, null);
+    return { before: user, session };
+  });
+}
+
+export async function changePassword(auth: AuthContext, input: { currentPassword: string; newPassword: string }) {
+  const { session } = await changeOwnLogin(auth, input.currentPassword, async (client, user) =>
+    applyPassword(client, user, await hashPassword(input.newPassword)),
+  );
+  runInBackground('password changed notice', () => mailer.send(passwordChangedEmail(session.user.email, 'self')));
+  return session;
+}
+
+export async function changeEmail(auth: AuthContext, input: { currentPassword: string; email: string }) {
+  const { before, session } = await changeOwnLogin(auth, input.currentPassword, async (client, user) => {
+    if (user.email === input.email) {
+      throw validationError([{ path: 'email', message: 'This is already your login email' }]);
+    }
+    return applyEmail(client, user, input.email);
+  });
+  runInBackground('email changed notice', () => mailer.send(emailChangedEmail(before.email, 'self')));
+  return session;
 }
 
 export async function me(auth: AuthContext) {

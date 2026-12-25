@@ -25,6 +25,17 @@ export const unauthorized = (message = 'Authentication required') =>
 
 export const accountDisabled = () => new AppError(401, 'ACCOUNT_DISABLED', 'This account has been deactivated');
 
+// 400 rather than 401: the session is fine, so a client must not try to refresh it.
+export const invalidPassword = () => new AppError(400, 'INVALID_PASSWORD', 'Current password is incorrect');
+
+export const invalidResetToken = () =>
+  new AppError(400, 'INVALID_RESET_TOKEN', 'This reset link is invalid or has expired');
+
+export const tooManyResetLinks = () =>
+  new AppError(429, 'RATE_LIMITED', 'Too many reset links were sent to this person; try again in an hour');
+
+export const emailFailed = () => new AppError(502, 'EMAIL_FAILED', 'The email could not be sent');
+
 export const forbidden = (message = 'You do not have permission to perform this action') =>
   new AppError(403, 'FORBIDDEN', message);
 

@@ -25,6 +25,7 @@ const EXPECTED: Record<Permission, Record<Role, 'all' | 'own' | null>> = {
   'job_notes:create': { owner: 'all', employee: 'all', contractor: null, customer: null },
   'job_notes:update': { owner: 'all', employee: 'all', contractor: null, customer: null },
   'job_notes:delete': { owner: 'all', employee: null, contractor: null, customer: null },
+  'users:manage_login': { owner: 'all', employee: null, contractor: null, customer: null },
 };
 
 describe('permissions table', () => {

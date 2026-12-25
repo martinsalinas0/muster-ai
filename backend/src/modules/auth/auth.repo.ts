@@ -38,9 +38,10 @@ export const toPublicUser = (u: UserRow): PublicUser => ({
 });
 
 // --- Pre-authentication lookups --------------------------------------------
-// These two queries run before the caller has a company (login by globally
-// unique email, refresh by globally unique token hash), so they cannot use
-// tenantQuery. Everything after them is scoped to the company they return.
+// These three queries run before the caller has a company (login by globally
+// unique email, refresh and password reset by globally unique token hash), so
+// they cannot use tenantQuery. Everything after them is scoped to the company
+// they return.
 
 export async function findUserByEmail(db: Queryable, email: string): Promise<UserRow | undefined> {
   const { rows } = await db.query<UserRow>(
@@ -50,10 +51,27 @@ export async function findUserByEmail(db: Queryable, email: string): Promise<Use
   return rows[0];
 }
 
-export async function findRefreshTokenForUpdate(db: Queryable, tokenHash: string): Promise<RefreshTokenRow | undefined> {
+export async function findRefreshToken(
+  db: Queryable,
+  tokenHash: string,
+  options: { forUpdate?: boolean } = {},
+): Promise<RefreshTokenRow | undefined> {
   const { rows } = await db.query<RefreshTokenRow>(
     `SELECT id, company_id, user_id, family_id, expires_at, revoked_at
-       FROM refresh_tokens WHERE token_hash = $1 FOR UPDATE`,
+       FROM refresh_tokens WHERE token_hash = $1${options.forUpdate ? ' FOR UPDATE' : ''}`,
+    [tokenHash],
+  );
+  return rows[0];
+}
+
+/** A reset token that is unused and unexpired. */
+export async function findUsableResetToken(
+  db: Queryable,
+  tokenHash: string,
+): Promise<{ id: string; company_id: string; user_id: string } | undefined> {
+  const { rows } = await db.query<{ id: string; company_id: string; user_id: string }>(
+    `SELECT id, company_id, user_id FROM password_reset_tokens
+      WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()`,
     [tokenHash],
   );
   return rows[0];
@@ -95,6 +113,97 @@ export async function findUserById(db: Queryable, companyId: string, userId: str
     [userId],
   );
   return rows[0];
+}
+
+/**
+ * Reads the user and holds their row until the transaction ends. Login,
+ * refresh, and every change of password or email take this lock first, so a
+ * session started at the same moment can never survive the change.
+ */
+export async function lockUser(db: Queryable, companyId: string, userId: string): Promise<UserRow | undefined> {
+  const { rows } = await tenantQuery<UserRow>(
+    db,
+    companyId,
+    `SELECT id, company_id, email, password_hash, role, name FROM users
+      WHERE company_id = $1 AND id = $2 FOR UPDATE`,
+    [userId],
+  );
+  return rows[0];
+}
+
+export async function setPasswordHash(db: Queryable, companyId: string, userId: string, passwordHash: string) {
+  await tenantQuery(db, companyId, 'UPDATE users SET password_hash = $3 WHERE company_id = $1 AND id = $2', [
+    userId,
+    passwordHash,
+  ]);
+}
+
+export async function setEmail(db: Queryable, companyId: string, userId: string, email: string) {
+  await tenantQuery(db, companyId, 'UPDATE users SET email = $3 WHERE company_id = $1 AND id = $2', [userId, email]);
+}
+
+// --- Password reset tokens --------------------------------------------------
+
+export async function countRecentResetTokens(db: Queryable, companyId: string, userId: string): Promise<number> {
+  const { rows } = await tenantQuery<{ n: number }>(
+    db,
+    companyId,
+    `SELECT count(*)::int AS n FROM password_reset_tokens
+      WHERE company_id = $1 AND user_id = $2 AND created_at > now() - interval '1 hour'`,
+    [userId],
+  );
+  return rows[0]!.n;
+}
+
+export async function insertResetToken(
+  db: Queryable,
+  companyId: string,
+  t: { userId: string; tokenHash: string; ttlMinutes: number },
+): Promise<string> {
+  const { rows } = await tenantQuery<{ id: string }>(
+    db,
+    companyId,
+    `INSERT INTO password_reset_tokens (company_id, user_id, token_hash, expires_at)
+     VALUES ($1, $2, $3, now() + make_interval(mins => $4)) RETURNING id`,
+    [t.userId, t.tokenHash, t.ttlMinutes],
+  );
+  return rows[0]!.id;
+}
+
+/** Marks the token used. False if it was already used, cancelled, or expired. */
+export async function consumeResetToken(db: Queryable, companyId: string, id: string): Promise<boolean> {
+  const result = await tenantQuery(
+    db,
+    companyId,
+    `UPDATE password_reset_tokens SET used_at = now()
+      WHERE company_id = $1 AND id = $2 AND used_at IS NULL AND expires_at > now()`,
+    [id],
+  );
+  return result.rowCount === 1;
+}
+
+export async function cancelResetTokens(db: Queryable, companyId: string, userId: string) {
+  await tenantQuery(
+    db,
+    companyId,
+    'UPDATE password_reset_tokens SET used_at = now() WHERE company_id = $1 AND user_id = $2 AND used_at IS NULL',
+    [userId],
+  );
+}
+
+export async function deleteResetToken(db: Queryable, companyId: string, id: string) {
+  await tenantQuery(db, companyId, 'DELETE FROM password_reset_tokens WHERE company_id = $1 AND id = $2', [id]);
+}
+
+/** Removes the user's tokens that are too old to matter for the hourly limit. */
+export async function deleteOldResetTokens(db: Queryable, companyId: string, userId: string) {
+  await tenantQuery(
+    db,
+    companyId,
+    `DELETE FROM password_reset_tokens
+      WHERE company_id = $1 AND user_id = $2 AND created_at < now() - interval '1 day'`,
+    [userId],
+  );
 }
 
 /** False if the user's linked employee or contractor record is deactivated. */
@@ -162,6 +271,15 @@ export async function revokeAllUserRefreshTokens(db: Queryable, companyId: strin
     [userId],
   );
   return r.rowCount ?? 0;
+}
+
+/**
+ * Ends every session by forgetting its tokens. Used when a login changes:
+ * a merely revoked token presented later by another device would look like
+ * theft and end the new session too.
+ */
+export async function deleteAllUserRefreshTokens(db: Queryable, companyId: string, userId: string) {
+  await tenantQuery(db, companyId, 'DELETE FROM refresh_tokens WHERE company_id = $1 AND user_id = $2', [userId]);
 }
 
 export type Profile =

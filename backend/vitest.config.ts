@@ -20,6 +20,7 @@ export default defineConfig({
       JWT_ACCESS_SECRET: 'test-only-secret-that-is-at-least-32-characters-long',
       BCRYPT_COST: '4',
       AUTH_RATE_LIMIT_MAX: '10000',
+      APP_URL: 'http://localhost:3000',
     },
   },
 });

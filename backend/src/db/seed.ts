@@ -244,6 +244,7 @@ export const TENANT_TABLES = [
   'contractors',
   'employees',
   'customers',
+  'password_reset_tokens',
   'refresh_tokens',
   'users',
   'companies',

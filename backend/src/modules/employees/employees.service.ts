@@ -4,7 +4,7 @@ import { conflict, notFound } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { hashPassword } from '../../lib/passwords.ts';
 import { insertUser, revokeAllUserRefreshTokens } from '../auth/auth.repo.ts';
-import { deleteUser, isUniqueViolation } from '../users/users.repo.ts';
+import { deleteUser, isUniqueViolation, renameUser } from '../users/users.repo.ts';
 import * as repo from './employees.repo.ts';
 import type { CreateEmployeeInput, ListEmployeesInput, UpdateEmployeeInput } from './employees.schemas.ts';
 
@@ -50,6 +50,7 @@ export async function update(auth: AuthContext, id: string, input: UpdateEmploye
     const found = await repo.update(client, auth.companyId, id, input);
     const employee = found ? await repo.findById(client, auth.companyId, id) : undefined;
     if (!employee) throw notFound('Employee');
+    if (input.name) await renameUser(client, auth.companyId, employee.userId, input.name);
     if (input.isActive === false) await revokeAllUserRefreshTokens(client, auth.companyId, employee.userId);
     return employee;
   });

@@ -21,8 +21,18 @@ export const registerSchema = z.strictObject({
   password: passwordSchema,
 });
 
-export const loginSchema = z.strictObject({
-  email: emailSchema,
-  // Do not enforce password rules on login; just bound the size.
-  password: z.string().min(1, 'Required').max(1000),
+// Do not enforce password rules on an existing password; just bound the size.
+const existingPassword = z.string().min(1, 'Required').max(1000);
+
+export const loginSchema = z.strictObject({ email: emailSchema, password: existingPassword });
+
+export const forgotPasswordSchema = z.strictObject({ email: emailSchema });
+
+export const resetPasswordSchema = z.strictObject({
+  token: z.string().min(1, 'Required').max(200),
+  password: passwordSchema,
 });
+
+export const changePasswordSchema = z.strictObject({ currentPassword: existingPassword, newPassword: passwordSchema });
+
+export const changeEmailSchema = z.strictObject({ currentPassword: existingPassword, email: emailSchema });

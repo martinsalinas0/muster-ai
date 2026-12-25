@@ -18,6 +18,18 @@ Handle it in the API client:
   or a `BroadcastChannel`) so only one tab refreshes.
 - Send cookies: `fetch(url, { credentials: 'include' })`.
 
-Backend fallback if this proves insufficient: a short grace window (around
+### Pages that emails link to
+- `/reset-password#token=...`: read the token from `location.hash`, remove it
+  from the address bar with `history.replaceState`, then send it with the new
+  password to `POST /auth/reset-password`. Afterwards, send the user to log in.
+- `/forgot-password`: asks for an email and calls `POST /auth/forgot-password`.
+  Show the same message whatever was entered.
+
+### Changing your own password or email
+`/auth/change-password` and `/auth/change-email` return a new access token and
+set a new refresh cookie. Replace the stored access token with it.
+
+### If refresh coordination is not enough
+Backend fallback for the refresh problem above: a short grace window (around
 10 seconds) in which the immediately previous token is accepted. It weakens
 reuse detection slightly, so only add it if needed.

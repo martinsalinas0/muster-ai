@@ -1,6 +1,7 @@
 import { createApp } from './app.ts';
 import { env } from './config/env.ts';
 import { pool } from './db/pool.ts';
+import { settleBackground } from './lib/background.ts';
 
 const app = createApp();
 const server = app.listen(env.port, () => {
@@ -10,7 +11,9 @@ const server = app.listen(env.port, () => {
 function shutdown(signal: string) {
   console.log(`${signal} received, shutting down`);
   server.close(() => {
-    pool.end().finally(() => process.exit(0));
+    settleBackground()
+      .then(() => pool.end())
+      .finally(() => process.exit(0));
   });
   setTimeout(() => process.exit(1), 10_000).unref();
 }

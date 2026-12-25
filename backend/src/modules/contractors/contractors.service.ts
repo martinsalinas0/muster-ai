@@ -5,7 +5,7 @@ import { conflict, notFound } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { hashPassword } from '../../lib/passwords.ts';
 import { insertUser, revokeAllUserRefreshTokens } from '../auth/auth.repo.ts';
-import { deleteUser, isUniqueViolation } from '../users/users.repo.ts';
+import { deleteUser, isUniqueViolation, renameUser } from '../users/users.repo.ts';
 import * as repo from './contractors.repo.ts';
 import type { CreateContractorInput, ListContractorsInput, UpdateContractorInput } from './contractors.schemas.ts';
 
@@ -77,6 +77,9 @@ export async function update(auth: AuthContext, id: string, input: UpdateContrac
     return await withTransaction(async (client) => {
       const contractor = await repo.update(client, auth.companyId, id, input);
       if (!contractor) throw notFound('Contractor');
+      if (input.name && contractor.userId) {
+        await renameUser(client, auth.companyId, contractor.userId, input.name);
+      }
       if (input.isActive === false && contractor.userId) {
         await revokeAllUserRefreshTokens(client, auth.companyId, contractor.userId);
       }
