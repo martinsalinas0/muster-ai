@@ -21,13 +21,20 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 1. `companyId` comes only from the verified JWT (`req.auth.companyId`).
    Never read it from the body, params, or query. Request schemas never
    accept `company_id` and use strict objects so unknown keys are rejected.
-2. Every repository function takes the db handle and then `companyId` as
-   required arguments. Every SELECT, UPDATE, and DELETE on a tenant table
-   filters by `company_id`. Every INSERT sets `company_id` from that argument.
+2. Tenant tables are only queried through `tenantQuery(db, companyId, sql, params)`
+   in `backend/src/db/tenant.ts`. `$1` is always the companyId; your own values
+   start at `$2`. It throws if companyId is missing, if a SELECT/UPDATE/DELETE
+   does not filter on `company_id = $1`, or if an INSERT does not set
+   `company_id` from `$1`. Repository functions take the db handle and then
+   `companyId` as required arguments.
 3. Before saving a job, verify its customer, contractor, and employee belong
-   to the same company, inside the same transaction. Missing or foreign
+   to the same company with `belongsToCompany`, inside the same transaction. Missing or foreign
    references return 422 `INVALID_REFERENCE`, identical in both cases.
 4. Another company's records return 404, exactly like missing records.
+   The only queries allowed outside `tenantQuery` are the two
+   pre-authentication lookups in `modules/auth/auth.repo.ts` (user by
+   globally unique email, refresh token by globally unique hash) and
+   reading or creating the `companies` row itself.
 5. The database backs this up: tenant tables have `UNIQUE (company_id, id)`
    and cross-table references use composite foreign keys that include
    `company_id`.
@@ -42,6 +49,16 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   internal errors; unknown errors become a generic 500.
 - 403 for an action a role can never perform; 404 for records outside the
   caller's scope.
+
+## Auth
+- Access token: HS256 JWT (15 min) with `sub`, `cid` (company), `role`,
+  sent as `Authorization: Bearer`. Only `authenticate` reads it; handlers
+  use `getAuth(req)`.
+- Refresh token: opaque, stored as a SHA-256 hash, sent only in the
+  `muster_rt` httpOnly cookie (path `/auth`). It rotates on every refresh;
+  reusing a rotated or revoked token revokes all of that user's sessions.
+- Permissions live in `src/auth/permissions.ts` and are mirrored in
+  `tests/permissions.test.ts`. Change both together, with the owner's approval.
 
 ## Database
 - Plain SQL migrations in `backend/migrations`, numbered `NNNN_name.sql`,

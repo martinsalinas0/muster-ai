@@ -5,8 +5,14 @@ import cookieParser from 'cookie-parser';
 import { env } from './config/env.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
+import { authRouter } from './modules/auth/auth.routes.ts';
 
-export function createApp() {
+export interface AppOptions {
+  /** Overrides for tests. */
+  authRateLimit?: { limit?: number; windowMs?: number };
+}
+
+export function createApp(options: AppOptions = {}) {
   const app = express();
 
   app.set('trust proxy', env.trustProxy);
@@ -27,6 +33,15 @@ export function createApp() {
   app.use(cookieParser());
 
   app.use('/health', healthRouter);
+  app.use(
+    '/auth',
+    authRouter({
+      rateLimit: {
+        limit: options.authRateLimit?.limit ?? env.authRateLimitMax,
+        windowMs: options.authRateLimit?.windowMs ?? env.authRateLimitWindowMs,
+      },
+    }),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);
