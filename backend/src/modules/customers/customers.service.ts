@@ -12,15 +12,26 @@ import type { CreateCustomerInput, ListCustomersInput, UpdateCustomerInput } fro
 const visibility = (auth: AuthContext, scope: Scope): repo.Visibility =>
   scope === 'own' ? { onlyUserId: auth.userId } : {};
 
+/** Notes are internal to the company: a customer never sees their own. */
+function present(customer: repo.Customer, scope: Scope): Omit<repo.Customer, 'notes'> {
+  if (scope === 'all') return customer;
+  const { notes: _, ...visible } = customer;
+  return visible;
+}
+
 export async function list(auth: AuthContext, scope: Scope, q: ListCustomersInput) {
   const { items, total } = await repo.list(pool, auth.companyId, q, visibility(auth, scope));
-  return paginated(items, q, total);
+  return paginated(
+    items.map((c) => present(c, scope)),
+    q,
+    total,
+  );
 }
 
 export async function get(auth: AuthContext, scope: Scope, id: string) {
   const customer = await repo.findById(pool, auth.companyId, id, visibility(auth, scope));
   if (!customer) throw notFound('Customer');
-  return customer;
+  return present(customer, scope);
 }
 
 /** Creates a customer, optionally with a customer login, in one transaction. */

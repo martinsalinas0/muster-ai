@@ -167,6 +167,17 @@ describe('customer validation', () => {
   });
 });
 
+describe('NUL characters', () => {
+  it('returns 400, not 500, for a NUL in a body field or in search', async () => {
+    const create = await request(app).post('/customers').set(bearer(ownerA)).send({ name: 'a\u0000b' });
+    expect(create.status).toBe(400);
+    expect(create.body.error.code).toBe('BAD_REQUEST');
+    const list = await request(app).get('/customers?search=a%00b').set(bearer(ownerA));
+    expect(list.status).toBe(400);
+    expect(list.body.error.code).toBe('BAD_REQUEST');
+  });
+});
+
 describe('customer listing', () => {
   let owner: Session;
   const names = ['Alpha Avenue', 'Bravo Boulevard', 'Charlie Court', 'Delta Drive', '100% Pure Water Co'];
@@ -247,6 +258,30 @@ describe('customer permissions', () => {
     expect((await request(app).post('/customers').set(bearer(cu)).send({ name: 'x' })).status).toBe(403);
     expect((await request(app).patch(`/customers/${cu.profileId}`).set(bearer(cu)).send({ name: 'x' })).status).toBe(403);
     expect((await request(app).delete(`/customers/${cu.profileId}`).set(bearer(cu))).status).toBe(403);
+  });
+});
+
+describe('customer notes are internal', () => {
+  it('hides notes from the customer but not from owners and employees', async () => {
+    const owner = await registerCompany('cust-notes');
+    const cu = await createUserAndLogin(owner.companyId, 'customer');
+    const emp = await createUserAndLogin(owner.companyId, 'employee');
+    const url = `/customers/${cu.profileId}`;
+    expect((await request(app).patch(url).set(bearer(owner)).send({ notes: 'Slow payer' })).status).toBe(200);
+
+    const own = await request(app).get(url).set(bearer(cu));
+    expect(own.status).toBe(200);
+    expect(own.body.data).not.toHaveProperty('notes');
+    const ownList = await request(app).get('/customers').set(bearer(cu));
+    expect(ownList.body.data.items).toHaveLength(1);
+    expect(ownList.body.data.items[0]).not.toHaveProperty('notes');
+    const me = await request(app).get('/auth/me').set(bearer(cu));
+    expect(me.body.data.profile).not.toHaveProperty('notes');
+
+    for (const s of [owner, emp]) {
+      expect((await request(app).get(url).set(bearer(s))).body.data.notes).toBe('Slow payer');
+      expect((await request(app).get('/customers').set(bearer(s))).body.data.items[0].notes).toBe('Slow payer');
+    }
   });
 });
 

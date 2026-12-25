@@ -74,7 +74,8 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
       send(res, 409, { code: 'CONFLICT', message: 'The record is referenced by or references another record' });
       return;
     }
-    if (err.code === '22P02' || err.code === '22007' || err.code === '22008') {
+    // 22021: text PostgreSQL cannot store, such as a NUL character.
+    if (err.code === '22P02' || err.code === '22007' || err.code === '22008' || err.code === '22021') {
       send(res, 400, { code: 'BAD_REQUEST', message: 'Invalid input value' });
       return;
     }

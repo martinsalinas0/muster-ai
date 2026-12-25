@@ -40,7 +40,6 @@ npm run dev             # http://localhost:4000/health
 | POST | /auth/refresh | Rotate the refresh cookie and return a new access token |
 | POST | /auth/logout | Revoke the refresh token and clear the cookie |
 | GET | /auth/me | Current user, company, and linked employee/contractor/customer profile |
-
 | GET | /customers | List customers (`page`, `pageSize` up to 100, `search`) |
 | POST | /customers | Create a customer; optional `account: { email, password }` creates a customer login |
 | GET | /customers/:id | Get a customer |
@@ -48,6 +47,9 @@ npm run dev             # http://localhost:4000/health
 | DELETE | /customers/:id | Delete a customer and its login (409 if it has jobs) |
 
 List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, newest first.
+
+Customer `notes` are internal: owners and employees see them, but the field is
+omitted when a customer reads their own record.
 
 Auth endpoints except `/auth/me` are rate limited per IP. Authenticated
 requests send `Authorization: Bearer <accessToken>`. Browser clients must
