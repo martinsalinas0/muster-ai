@@ -1,0 +1,35 @@
+# Muster
+
+Multi-tenant field service management API for home service companies.
+
+- `backend/`: Express 5 + TypeScript + PostgreSQL (Neon) API
+- `frontend/`: placeholder (Next.js later)
+
+## Setup
+
+Requirements: Node 24+, a Neon project with two databases or branches
+(dev and test).
+
+```sh
+cd backend
+npm install
+cp .env.example .env    # then fill in the values
+npm run dev             # http://localhost:4000/health
+```
+
+## Scripts (in `backend/`)
+
+| Script | Purpose |
+|---|---|
+| `npm run dev` | Run the API with watch mode |
+| `npm run build` / `npm start` | Compile to `dist/` and run it |
+| `npm run typecheck` | Type check with `tsc --noEmit` |
+| `npm test` | Run the test suite against `TEST_DATABASE_URL` |
+
+## Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| GET | /health | Liveness and database check |
+
+The full endpoint list will be completed as the API is built.

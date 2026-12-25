@@ -1,0 +1,63 @@
+# Muster: rules for working in this repo
+
+Muster is a multi-tenant field service management (FSM) app for home service
+companies. Each company manages its customers, jobs, employees, and contractors.
+
+## Scope
+- Backend only, in `/backend`. `/frontend` is a placeholder; it will be
+  Next.js, TypeScript, and Tailwind later. Keep the API clean for it.
+- Not now: Stripe payments and the RAG assistant (pgvector). Do not build
+  them, and do not make design choices that block them.
+
+## Stack
+- Node 24, Express 5, TypeScript (strict, ES modules). Node runs `.ts` files
+  directly via type stripping, so only erasable TypeScript syntax is allowed
+  (no enums, namespaces, or constructor parameter properties).
+- PostgreSQL on Neon, raw SQL with `pg`. No ORM.
+- Zod, bcryptjs, jsonwebtoken. Vitest and Supertest for tests.
+- Ask before adding any dependency that is not already in `backend/package.json`.
+
+## Tenant isolation (most important)
+1. `companyId` comes only from the verified JWT (`req.auth.companyId`).
+   Never read it from the body, params, or query. Request schemas never
+   accept `company_id` and use strict objects so unknown keys are rejected.
+2. Every repository function takes the db handle and then `companyId` as
+   required arguments. Every SELECT, UPDATE, and DELETE on a tenant table
+   filters by `company_id`. Every INSERT sets `company_id` from that argument.
+3. Before saving a job, verify its customer, contractor, and employee belong
+   to the same company, inside the same transaction. Missing or foreign
+   references return 422 `INVALID_REFERENCE`, identical in both cases.
+4. Another company's records return 404, exactly like missing records.
+5. The database backs this up: tenant tables have `UNIQUE (company_id, id)`
+   and cross-table references use composite foreign keys that include
+   `company_id`.
+6. Every new endpoint gets a cross-tenant test (read, update, delete, and
+   reference where applicable).
+
+## API conventions
+- Success: `{ success: true, data }`. Failure: `{ success: false, error: { code, message, details? } }`.
+- Lists: `data: { items, pagination: { page, pageSize, total, totalPages } }`.
+- JSON is camelCase; the database is snake_case. Repositories map between them.
+- Validate all input with Zod. The central error handler never leaks
+  internal errors; unknown errors become a generic 500.
+- 403 for an action a role can never perform; 404 for records outside the
+  caller's scope.
+
+## Database
+- Plain SQL migrations in `backend/migrations`, numbered `NNNN_name.sql`,
+  applied in order by `npm run migrate`. Never edit an applied migration;
+  add a new one.
+- UUID primary keys (`gen_random_uuid()`), `timestamptz` timestamps.
+- The seed script must refuse to run in production.
+
+## Tests
+- Tests use a separate database from `TEST_DATABASE_URL`, never the dev
+  database. The test setup refuses to run unless it differs from
+  `DATABASE_URL` and its database name contains "test".
+- Cover auth flow, CRUD, validation, permissions, and cross-tenant access.
+- After each change: `npm run typecheck` and `npm test` in `/backend`.
+
+## Working agreements
+- Never commit secrets. Only `.env.example` is committed.
+- No emojis in any files.
+- Work on a feature branch; commit after a phase passes tests and typecheck.
