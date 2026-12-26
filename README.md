@@ -28,6 +28,8 @@ npm install
 npm run dev             # http://localhost:3000
 ```
 
+To put it online, see `DEPLOY.md`.
+
 ## Environment variables
 
 Set these in `backend/.env` (never committed). See `backend/.env.example`.
@@ -38,7 +40,7 @@ Set these in `backend/.env` (never committed). See `backend/.env.example`.
 | `TEST_DATABASE_URL` | for tests | | Separate database whose name contains `test`; **tests erase everything in it** |
 | `JWT_ACCESS_SECRET` | yes | | Random string of at least 32 characters |
 | `CORS_ORIGINS` | in production | `http://localhost:3000` | Comma-separated browser origins allowed to call the API |
-| `APP_URL` | in production | `http://localhost:3000` | Address of the frontend, used in password reset links |
+| `APP_URL` | in production | `http://localhost:3000` | Address of the frontend, used in password reset links; must be `https` in production |
 | `RESEND_API_KEY` | in production | | Resend API key; without one, development prints emails to the terminal |
 | `EMAIL_FROM` | with a Resend key | | Sender, for example `Muster <no-reply@example.com>`, on a domain verified in Resend |
 | `NODE_ENV` | in production | `development` | Set to `production` when deployed: makes the refresh cookie HTTPS-only and blocks the seed script |
@@ -69,7 +71,8 @@ address of the API (default `http://localhost:4000`). Set it before building.
 
 | Method | Path | Description |
 |---|---|---|
-| GET | /health | Liveness and database check |
+| GET | /health | Check that the API and its database work |
+| GET | /health/live | Check that the API is running; does not wake the database, so hosts can poll it |
 | POST | /auth/register | Create a company and its owner; returns an access token and sets the refresh cookie |
 | POST | /auth/login | Log in; returns an access token and sets the refresh cookie |
 | POST | /auth/refresh | Rotate the refresh cookie and return a new access token |

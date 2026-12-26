@@ -113,6 +113,12 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - When an endpoint, environment variable, error code, or permission changes,
   update `README.md` in the same commit.
 
+## Going live
+- `render.yaml` and `DEPLOY.md` describe the live setup; merging into `main`
+  deploys it. Update both when a production setting changes.
+- Hosts poll `/health/live`, which must never query the database: that would
+  keep Neon awake all month and use up its allowance.
+
 ## Tests
 - Tests use a separate database from `TEST_DATABASE_URL`, never the dev
   database. Test files share it and truncate it, so never run two test runs

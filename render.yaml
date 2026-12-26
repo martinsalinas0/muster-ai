@@ -1,0 +1,56 @@
+# Runs Muster on Render (https://render.com). See DEPLOY.md.
+# Values marked `sync: false` are typed into Render, never into this file.
+
+services:
+  - type: web
+    name: muster-api
+    runtime: node
+    plan: 0.5c-512mb
+    region: virginia # Choose the one nearest the database; it cannot change later.
+    branch: main
+    rootDir: backend
+    numInstances: 1 # Rate limits are kept in memory, so never run more than one.
+    # NODE_ENV=production would leave out the build tools without --include=dev.
+    buildCommand: npm ci --include=dev && npm run build
+    preDeployCommand: npm run migrate
+    startCommand: npm start
+    healthCheckPath: /health/live
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY # Check it as described in DEPLOY.md.
+        value: "3"
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+
+  - type: web
+    name: muster-web
+    runtime: node
+    plan: 0.5c-512mb
+    region: virginia
+    branch: main
+    rootDir: frontend
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /login
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL # Built into the app: redeploy after changing it.
+        sync: false
