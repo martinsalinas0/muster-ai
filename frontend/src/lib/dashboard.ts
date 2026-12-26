@@ -22,7 +22,18 @@ export interface Dashboard {
   /** Oldest first, ending with the current month. */
   completed: { month: string; jobs: number }[];
   /** Only for owners. */
-  money?: { openCents: number; averageCents: number | null; completed: { month: string; cents: number }[] };
+  money?: {
+    invoices: {
+      unpaidCount: number;
+      unpaidCents: number;
+      overdueCount: number;
+      overdueCents: number;
+      paidThisMonthCents: number;
+    };
+    openCents: number;
+    averageCents: number | null;
+    completed: { month: string; cents: number }[];
+  };
 }
 
 /** The API needs the time zone to know when today and this month begin. */

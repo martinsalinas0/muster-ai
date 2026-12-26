@@ -1,0 +1,194 @@
+import { parsePrice, priceText } from './job-form';
+import type { Job } from './jobs';
+
+export const INVOICE_STATUSES = ['draft', 'sent', 'overdue', 'paid', 'void'] as const;
+/** What a person sees. "overdue" is a sent invoice whose due date has passed. */
+export type ShownStatus = (typeof INVOICE_STATUSES)[number];
+
+export const invoiceStatusNames: Record<ShownStatus, string> = {
+  draft: 'Draft',
+  sent: 'Unpaid',
+  overdue: 'Past due',
+  paid: 'Paid',
+  void: 'Void',
+};
+
+export interface InvoiceItem {
+  description: string;
+  quantity: number;
+  unitPriceCents: number;
+  amountCents: number;
+}
+
+/** An invoice in a list. Dates without a time look like 2027-01-31. */
+export interface Invoice {
+  id: string;
+  number: number;
+  status: Exclude<ShownStatus, 'overdue'>;
+  customerId: string;
+  customerName: string;
+  customerAddress: string | null;
+  jobId: string | null;
+  jobTitle: string | null;
+  issuedOn: string;
+  dueOn: string;
+  message: string | null;
+  /** Thousandths of a percent: 8875 is 8.875%. */
+  taxMillipercent: number;
+  subtotalCents: number;
+  taxCents: number;
+  totalCents: number;
+  sentAt: string | null;
+  paidAt: string | null;
+  voidedAt: string | null;
+}
+
+export interface FullInvoice extends Invoice {
+  items: InvoiceItem[];
+}
+
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** The day on this device, some days from now, such as 2027-01-31. */
+export function dayFromNow(days = 0, now = new Date()): string {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/** Dates in this form sort as text. */
+export const shownStatus = ({ status, dueOn }: Pick<Invoice, 'status' | 'dueOn'>, today = dayFromNow()): ShownStatus =>
+  status === 'sent' && dueOn < today ? 'overdue' : status;
+
+const dateOnly = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+/** Never shifted by the time zone, because these dates have no time. */
+export const formatDate = (date: string) => dateOnly.format(new Date(`${date}T00:00:00Z`));
+
+export const taxText = (millipercent: number) => String(millipercent / 1000);
+
+export function parseTax(text: string): number | null {
+  const typed = text.trim().replace(/\s*%$/, '');
+  if (typed === '') return 0;
+  if (!/^(\d{1,3}(\.\d{0,3})?|\.\d{1,3})$/.test(typed)) return null;
+  const millipercent = Math.round(Number(typed) * 1000);
+  return millipercent <= 100_000 ? millipercent : null;
+}
+
+export function parseQuantity(text: string): number | null {
+  const typed = text.trim();
+  if (!/^(\d{1,4}(\.\d{0,2})?|\.\d{1,2})$/.test(typed)) return null;
+  return Number(typed) || null;
+}
+
+// The API does the same sums, and its answer is the one that counts.
+const divide = (n: number, by: number) => Math.floor((n + by / 2) / by);
+const lineCents = (quantity: number, unitPriceCents: number) => divide(Math.round(quantity * 100) * unitPriceCents, 100);
+
+/** One line of the form, as typed. */
+export interface Line {
+  key: number;
+  description: string;
+  quantity: string;
+  unitPrice: string;
+}
+
+/** Null while the line is not finished. */
+export function lineTotal(line: Line): number | null {
+  const quantity = parseQuantity(line.quantity);
+  const price = parsePrice(line.unitPrice);
+  return quantity === null || 'error' in price || price.cents === null ? null : lineCents(quantity, price.cents);
+}
+
+/** The totals while typing. Unfinished lines count as nothing. */
+export function previewTotals(lines: readonly Line[], tax: string) {
+  const subtotalCents = lines.reduce((sum, line) => sum + (lineTotal(line) ?? 0), 0);
+  const taxCents = divide(subtotalCents * (parseTax(tax) ?? 0), 100_000);
+  return { subtotalCents, taxCents, totalCents: subtotalCents + taxCents };
+}
+
+/** The lines a form starts with: the invoice's, the job's price, or an empty one. */
+export function startLines(invoice?: FullInvoice, job?: Job): Line[] {
+  if (invoice) {
+    return invoice.items.map((item, key) => ({
+      key,
+      description: item.description,
+      quantity: String(item.quantity),
+      unitPrice: priceText(item.unitPriceCents),
+    }));
+  }
+  return [{ key: 0, description: job?.title ?? '', quantity: '1', unitPrice: priceText(job?.amountCents ?? null) }];
+}
+
+/** Turns the form into an API request, or into messages by field, named as the API names them. */
+export function readInvoiceForm(
+  submitted: Record<string, string>,
+  lines: readonly Line[],
+): { body: Record<string, unknown> } | { errors: Record<string, string> } {
+  const read = (name: string) => (submitted[name] ?? '').replaceAll('\r\n', '\n').trim();
+  const errors: Record<string, string> = {};
+  const customerId = read('customerId');
+  const issuedOn = read('issuedOn');
+  const dueOn = read('dueOn');
+  if (!customerId) errors.customerId = 'Choose a customer';
+  if (!issuedOn) errors.issuedOn = 'Enter a date';
+  if (!dueOn) errors.dueOn = 'Enter a date';
+  else if (issuedOn && dueOn < issuedOn) errors.dueOn = 'The due date is before the invoice date';
+
+  const taxMillipercent = parseTax(submitted.taxMillipercent ?? '');
+  if (taxMillipercent === null) errors.taxMillipercent = 'Enter a percentage like 8.25';
+
+  const items = lines.map((line, i) => {
+    const description = line.description.trim();
+    const quantity = parseQuantity(line.quantity);
+    const price = parsePrice(line.unitPrice);
+    if (!description) errors[`items.${i}.description`] = 'Describe this line';
+    if (quantity === null) errors[`items.${i}.quantity`] = 'Enter a number like 1 or 2.5';
+    if ('error' in price) errors[`items.${i}.unitPriceCents`] = price.error;
+    else if (price.cents === null) errors[`items.${i}.unitPriceCents`] = 'Enter a price';
+    return { description, quantity, unitPriceCents: 'cents' in price ? price.cents : null };
+  });
+  if (items.length === 0) errors.items = 'Add at least one line';
+
+  if (Object.keys(errors).length > 0) return { errors };
+  return {
+    body: { customerId, jobId: read('jobId') || null, issuedOn, dueOn, taxMillipercent, message: read('message') || null, items },
+  };
+}
+
+export interface InvoiceFilters {
+  search: string;
+  status: ShownStatus | '';
+  page: number;
+}
+
+/** Reads the filters from a page address, ignoring anything that makes no sense. */
+export function readInvoiceFilters(params: { get(name: string): string | null }): InvoiceFilters {
+  const page = params.get('page') ?? '';
+  const status = params.get('status') as ShownStatus | null;
+  return {
+    search: (params.get('search') ?? '').trim().slice(0, 200),
+    status: status && INVOICE_STATUSES.includes(status) ? status : '',
+    page: /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1,
+  };
+}
+
+function invoiceParams({ search, status, page }: InvoiceFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  if (search) params.set('search', search);
+  if (status) params.set('status', status);
+  if (page > 1) params.set('page', String(page));
+  return params;
+}
+
+const withQuery = (params: URLSearchParams) => (params.size > 0 ? `/invoices?${params}` : '/invoices');
+
+/** The address of the list page with these filters. */
+export const invoicesHref = (filters: Partial<InvoiceFilters>) =>
+  withQuery(invoiceParams({ search: '', status: '', page: 1, ...filters }));
+
+/** The same for the API, which needs the time zone to know what is past due. */
+export function invoicesPath(filters: InvoiceFilters, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone): string {
+  const params = invoiceParams(filters);
+  if (filters.status === 'overdue' && timeZone) params.set('timeZone', timeZone);
+  return withQuery(params);
+}

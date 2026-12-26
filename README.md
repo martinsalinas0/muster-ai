@@ -3,7 +3,7 @@
 Multi-tenant field service management app for home service companies.
 
 - `backend/`: Express 5 + TypeScript + PostgreSQL (Neon) API
-- `frontend/`: Next.js web app; so far logins, a dashboard, jobs, job notes, people, what
+- `frontend/`: Next.js web app; so far logins, a dashboard, jobs, job notes, invoices, people, what
   customers and contractors see, and account settings
 
 ## Setup
@@ -94,7 +94,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /customers/:id | Get a customer |
 | POST | /customers/:id/login | Give a login to a customer who has none (`email`, `password`) |
 | PATCH | /customers/:id | Update a customer (any subset of fields; `null` clears a field) |
-| DELETE | /customers/:id | Delete a customer and its login (409 if it has jobs) |
+| DELETE | /customers/:id | Delete a customer and its login (409 if it has jobs or invoices) |
 | GET | /employees | List employees (`page`, `pageSize`, `search`, `isActive=true\|false`) |
 | POST | /employees | Create an employee and their login (`name`, `email`, `password` required) |
 | GET | /employees/:id | Get an employee |
@@ -111,6 +111,15 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
 | DELETE | /jobs/:id | Delete a job and its notes |
+| GET | /invoices | List invoices (`page`, `pageSize`, `search` by number or customer, `status`, `customerId`, `jobId`); `status=overdue` uses `timeZone` |
+| POST | /invoices | Create a draft (`customerId`, `issuedOn`, `dueOn`, `items` required; optional `jobId`, `taxMillipercent`, `message`) |
+| GET | /invoices/:id | Get an invoice with its items |
+| PATCH | /invoices/:id | Edit a draft or an unpaid invoice; `items` replaces all lines |
+| POST | /invoices/:id/send | Mark a draft as sent, which shows it to the customer; no email is sent |
+| POST | /invoices/:id/mark-paid | Mark a sent invoice as paid |
+| POST | /invoices/:id/mark-unpaid | Undo that |
+| POST | /invoices/:id/void | Void an unpaid invoice that was sent |
+| DELETE | /invoices/:id | Delete a draft |
 | GET | /jobs/:jobId/notes | List a job's notes (`page`, `pageSize`) |
 | POST | /jobs/:jobId/notes | Add a note (`body` required; optional `visibleToCustomer`, `visibleToContractor`) |
 | PATCH | /jobs/:jobId/notes/:noteId | Edit a note or change who can see it |
@@ -133,9 +142,9 @@ JSON fields are camelCase. Unknown fields are rejected.
 | 401 | `ACCOUNT_DISABLED` | The employee or contractor has been deactivated |
 | 403 | `FORBIDDEN` | The role can never perform this action |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to the caller |
-| 409 | `CONFLICT` | Duplicate email, a customer that still has jobs, a deactivated person, or a person who already has a login |
+| 409 | `CONFLICT` | Duplicate email, a customer that still has jobs or invoices, an invoice whose status does not allow the action, a deactivated person, or a person who already has a login |
 | 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB |
-| 422 | `INVALID_REFERENCE` | A job refers to a record that is not in the company |
+| 422 | `INVALID_REFERENCE` | A job or invoice refers to a record that is not in the company, or an invoice to another customer's job |
 | 429 | `RATE_LIMITED` | Too many auth requests, or reset links to one person |
 | 500 | `INTERNAL_ERROR` | Unexpected error; details are only logged on the server |
 | 502 | `EMAIL_FAILED` | An owner's reset link could not be emailed |
@@ -162,6 +171,8 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Job notes: read | all | all | shared, on assigned jobs | shared, on own jobs |
 | Job notes: create, update | yes | yes | no | no |
 | Job notes: delete | yes | no | no | no |
+| Invoices: read | all | no | no | own, once sent |
+| Invoices: create, update, mark, void, delete drafts | yes | no | no | no |
 | Own login: change password, email | yes | yes | yes | yes |
 | Own name (others are renamed on their record) | yes | no | no | no |
 | Company name | yes | no | no | no |
@@ -192,8 +203,19 @@ only the notes marked visible to them.
 On the dashboard, a job needs attention when it is open (`new`, `scheduled`, or
 `in_progress`) and either its last scheduled day has passed or nobody is
 assigned. Money totals add up the prices of jobs, by the month they were
-completed; Muster does not track invoices or payments yet. "Today" and months
-follow the `timeZone` in the request.
+completed; `money.invoices` adds up unpaid, past due, and paid invoices. "Today",
+months, and being past due follow the `timeZone` in the request.
+
+An invoice is `draft`, `sent`, `paid`, or `void`. A draft can be edited, sent, or
+deleted. A sent one can be edited (except its customer), paid, or voided. A paid
+one is locked until it is marked as unpaid, and a void one for good. Past due is
+not a status: it is a sent invoice whose `dueOn` has passed. Numbers start at
+1001 in each company and are never reused, so a deleted draft leaves a gap.
+
+The server works out every total. A line is `quantity` (up to two decimals) times
+`unitPriceCents`; tax is worked out once, on the subtotal, from `taxMillipercent`
+(8875 is 8.875%). `issuedOn` and `dueOn` are dates without a time. Payments are
+recorded by hand; nothing is charged.
 
 Contractor emails are unique within a company. Login emails are unique across
 all companies.

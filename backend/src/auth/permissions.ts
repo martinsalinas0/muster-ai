@@ -41,6 +41,12 @@ const PERMISSIONS = {
   'job_notes:update': { owner: 'all', employee: 'all' },
   'job_notes:delete': { owner: 'all' },
 
+  // "own" here means the customer's invoices, once sent. Employees have no access.
+  'invoices:read': { owner: 'all', customer: 'own' },
+  'invoices:create': { owner: 'all' },
+  'invoices:update': { owner: 'all' },
+  'invoices:delete': { owner: 'all' },
+
   // Other people's logins in the company, never an owner's.
   'users:manage_login': { owner: 'all' },
   // Everyone else's name is kept on their employee, contractor, or customer record.

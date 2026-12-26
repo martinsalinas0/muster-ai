@@ -30,6 +30,10 @@ The value is fixed when the app is built.
 | `/jobs/new` | owner, employee | Create a job, and its customer if needed |
 | `/jobs/[id]` | logged in | One job and its notes; change its status, write notes and choose who sees them. Only owners delete. Customers and contractors get a simpler page with the notes shared with them; contractors can change the status |
 | `/jobs/[id]/edit` | owner, employee | Edit a job; only the changed fields are sent |
+| `/invoices` | owner, customer | Invoices (customers: their own, once sent), with search and a status filter |
+| `/invoices/new` | owner | Create a draft; `?job=` fills it in from a job |
+| `/invoices/[id]` | owner, customer | One invoice, ready to print. Owners mark it as sent, paid, or unpaid, void it, or delete a draft |
+| `/invoices/[id]/edit` | owner | Edit a draft or an unpaid invoice |
 | `/customers`, `/employees`, `/contractors` | owner, employee | Lists with search and pages |
 | `/customers/[id]` and so on | owner, employee | One person. Owners also manage their login, deactivate, and delete |
 | `/customers/new`, `/customers/[id]/edit` and so on | owner; employee for customers | Add or edit a person |
@@ -48,6 +52,7 @@ The value is fixed when the app is built.
 - `src/lib/use-load.ts`: loading data for a page
 - `src/lib/dashboard.ts`: the dashboard's data and month names
 - `src/lib/job-form.ts`: turns the job form into an API request (prices, times)
+- `src/lib/invoices.ts`: statuses, totals while typing, and the invoice form
 - `src/lib/notes.ts`: turns the note form into an API request; notes start internal
 - `src/lib/people.ts`: the three kinds of people, their fields, and who may manage them;
   `src/app/(app)/[kind]` has one set of pages for all three

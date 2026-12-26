@@ -5,6 +5,7 @@ import { conflict, notFound } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { hashPassword } from '../../lib/passwords.ts';
 import { insertUser } from '../auth/auth.repo.ts';
+import { customerHasInvoices } from '../invoices/invoices.repo.ts';
 import { deleteUser, isForeignKeyViolation, isUniqueViolation, renameUser } from '../users/users.repo.ts';
 import * as repo from './customers.repo.ts';
 import type { CreateCustomerInput, ListCustomersInput, UpdateCustomerInput } from './customers.schemas.ts';
@@ -78,7 +79,7 @@ export async function update(auth: AuthContext, id: string, input: UpdateCustome
   });
 }
 
-/** Deletes a customer and its login. Refuses while the customer has jobs. */
+/** Deletes a customer and its login. Refuses while the customer has jobs or invoices. */
 export async function remove(auth: AuthContext, id: string) {
   try {
     await withTransaction(async (client) => {
@@ -87,12 +88,15 @@ export async function remove(auth: AuthContext, id: string) {
       if (await repo.hasJobs(client, auth.companyId, id)) {
         throw conflict('Customer has jobs and cannot be deleted');
       }
+      if (await customerHasInvoices(client, auth.companyId, id)) {
+        throw conflict('Customer has invoices and cannot be deleted');
+      }
       const deleted = await repo.remove(client, auth.companyId, id);
       if (deleted?.user_id) await deleteUser(client, auth.companyId, deleted.user_id);
     });
   } catch (err) {
-    // A job created concurrently is caught by the foreign key.
-    if (isForeignKeyViolation(err)) throw conflict('Customer has jobs and cannot be deleted');
+    // One created concurrently is caught by the foreign key.
+    if (isForeignKeyViolation(err)) throw conflict('Customer has jobs or invoices and cannot be deleted');
     throw err;
   }
   return { id, deleted: true as const };
