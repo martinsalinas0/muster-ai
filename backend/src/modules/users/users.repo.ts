@@ -6,6 +6,24 @@ export async function deleteUser(db: Queryable, companyId: string, userId: strin
   await tenantQuery(db, companyId, 'DELETE FROM users WHERE company_id = $1 AND id = $2', [userId]);
 }
 
+/**
+ * The login emails of the people to tell when a customer answers a quote: the
+ * owners, and the active admins if the company turned that on.
+ */
+export async function quoteAnswerRecipients(db: Queryable, companyId: string): Promise<string[]> {
+  const { rows } = await tenantQuery<{ email: string }>(
+    db,
+    companyId,
+    `SELECT u.email FROM users u JOIN companies c ON c.id = u.company_id
+      WHERE u.company_id = $1
+        AND (u.role = 'owner' OR (u.role = 'admin' AND c.email_admins_on_quote_answer))
+        AND NOT EXISTS (SELECT 1 FROM employees e
+                         WHERE e.company_id = $1 AND e.user_id = u.id AND NOT e.is_active)
+      ORDER BY u.email`,
+  );
+  return rows.map((r) => r.email);
+}
+
 /** Keeps the login's name in step with its employee, contractor, or customer. */
 export async function renameUser(db: Queryable, companyId: string, userId: string, name: string): Promise<void> {
   await tenantQuery(db, companyId, 'UPDATE users SET name = $3 WHERE company_id = $1 AND id = $2', [userId, name]);

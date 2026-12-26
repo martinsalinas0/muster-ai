@@ -41,7 +41,7 @@ The value is fixed when the app is built.
 | `/customers`, `/employees`, `/contractors` | owner, admin, employee | Lists with search and pages |
 | `/customers/[id]` and so on | owner, admin, employee | One person. Owners also manage their login, deactivate, delete, and choose admins |
 | `/customers/new`, `/customers/[id]/edit` and so on | owner; admin except for employees; employee for customers | Add or edit a person |
-| `/account` | logged in | Change your own login email and password; owners also change their name, and the company's name, contact details, and logo |
+| `/account` | logged in | Change your own login email and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers |
 | `/signup` | logged out | Create a company and its owner |
 | `/login` | logged out | Log in |
 | `/forgot-password` | anyone | Ask for a reset link |

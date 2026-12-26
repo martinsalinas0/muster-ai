@@ -21,6 +21,13 @@ export interface CompanyDetails {
   logo: string | null;
 }
 
+/** What an owner can change about the company. */
+export interface CompanySettings extends CompanyDetails {
+  id: string;
+  /** Owners are always emailed when a customer answers a quote. */
+  emailAdminsOnQuoteAnswer: boolean;
+}
+
 interface SessionData {
   user: User;
   accessToken: string;
