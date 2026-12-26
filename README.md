@@ -120,7 +120,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /invoices/:id/email | Email the customer a private link (`email`); marks a draft as sent and replaces any earlier link |
 | POST | /public/invoice | See an invoice with the `token` from a private link; no login |
 | POST | /invoices/:id/send | Mark a draft as sent, which shows it to the customer; no email is sent |
-| POST | /invoices/:id/payments | Record a payment, in full or in part (`amountCents`, `receivedOn`) |
+| POST | /invoices/:id/payments | Record a payment, in full or in part (`amountCents`, `receivedOn`, `method`, optional `reference`) |
 | DELETE | /invoices/:id/payments/:paymentId | Remove a payment recorded by mistake |
 | POST | /invoices/:id/void | Void a sent invoice that has no payments |
 | DELETE | /invoices/:id | Delete a draft |
@@ -216,7 +216,15 @@ deleted. A sent one can be edited (except its customer), paid, or, without payme
 voided. It is paid once its payments reach the total; payments can come in parts
 but never add up to more than the total. A paid one is locked until a payment is
 removed, and a void one for good. `depositCents` only asks for a deposit; paying
-it is an ordinary payment. Past due is
+it is an ordinary payment.
+
+Each of the `items` has a `description`, `quantity`, `unitPriceCents`, and
+`taxable` (true unless given). Tax is worked out once, on the taxable lines
+together.
+
+A payment's `method` is `cash`, `check`, `card`, `bank_transfer`, or `other`, and
+null for payments recorded before methods existed. `reference` is a check or
+receipt number the customer also sees; card numbers are refused. Past due is
 not a status: it is a sent invoice whose `dueOn` has passed. Numbers start at
 1001 in each company and are never reused, so a deleted draft leaves a gap.
 

@@ -18,6 +18,7 @@ const itemSchema = z.strictObject({
     .max(9999.99)
     .refine((q) => Math.abs(q * 100 - Math.round(q * 100)) < 1e-6, 'At most two decimals'),
   unitPriceCents: z.number().int().min(0).max(MAX_CENTS),
+  taxable: z.boolean().default(true),
 });
 
 const items = z.array(itemSchema).min(1, 'Add at least one line').max(100);
@@ -50,9 +51,27 @@ export const updateInvoiceSchema = z
 /** Where to send an invoice. Often, but not always, the customer's contact email. */
 export const emailInvoiceSchema = z.strictObject({ email: emailSchema });
 
+export const PAYMENT_METHODS = ['cash', 'check', 'card', 'bank_transfer', 'other'] as const;
+
+/** True if the text holds what is most likely a full card number, which must never be stored. */
+function hasCardNumber(text: string): boolean {
+  return (text.match(/\d(?:[ -]?\d){12,18}/g) ?? []).some((match) => {
+    const digits = match.replace(/\D/g, '');
+    let sum = 0;
+    for (let i = 0; i < digits.length; i++) {
+      const digit = Number(digits.at(-1 - i));
+      sum += i % 2 === 0 ? digit : digit > 4 ? digit * 2 - 9 : digit * 2;
+    }
+    return sum % 10 === 0;
+  });
+}
+
 export const paymentSchema = z.strictObject({
   amountCents: z.number().int().min(1, 'Must be more than zero').max(MAX_CENTS),
   receivedOn: date,
+  method: z.enum(PAYMENT_METHODS),
+  // A check or receipt number. The customer sees it.
+  reference: optionalText(100).refine((text) => !text || !hasCardNumber(text), 'Never enter a card number here'),
 });
 
 export const paymentParams = z.strictObject({ id: reference, paymentId: reference });
@@ -69,6 +88,7 @@ export const listInvoicesSchema = z.strictObject({
 
 export type InvoiceItemInput = z.output<typeof itemSchema>;
 export type CreateInvoiceInput = z.output<typeof createInvoiceSchema>;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export type PaymentInput = z.output<typeof paymentSchema>;
 export type UpdateInvoiceInput = z.output<typeof updateInvoiceSchema>;
 export type ListInvoicesInput = z.output<typeof listInvoicesSchema>;

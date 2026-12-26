@@ -14,9 +14,10 @@ export interface Totals {
   totalCents: number;
 }
 
-/** Tax is worked out once, on the subtotal. The frontend shows the same sum while typing. */
-export function totalsOf(items: readonly { amountCents: number }[], taxMillipercent: number): Totals {
-  const subtotalCents = items.reduce((sum, item) => sum + item.amountCents, 0);
-  const taxCents = divide(subtotalCents * taxMillipercent, 100_000);
+/** Tax is worked out once, on the taxable lines together. The frontend shows the same sum while typing. */
+export function totalsOf(items: readonly { amountCents: number; taxable: boolean }[], taxMillipercent: number): Totals {
+  const sum = (lines: typeof items) => lines.reduce((total, item) => total + item.amountCents, 0);
+  const subtotalCents = sum(items);
+  const taxCents = divide(sum(items.filter((item) => item.taxable)) * taxMillipercent, 100_000);
   return { subtotalCents, taxCents, totalCents: subtotalCents + taxCents };
 }

@@ -242,8 +242,8 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
         );
         if (paid) {
           await db.query(
-            `INSERT INTO invoice_payments (company_id, invoice_id, amount_cents, received_on)
-             VALUES ($1, $2, $3, $4::timestamptz::date)`,
+            `INSERT INTO invoice_payments (company_id, invoice_id, amount_cents, received_on, method, reference)
+             VALUES ($1, $2, $3, $4::timestamptz::date, 'check', '1042')`,
             [companyId, invoiceId, j.amountCents, end],
           );
         }

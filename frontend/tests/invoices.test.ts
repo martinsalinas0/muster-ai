@@ -5,6 +5,7 @@ import {
   invoicesHref,
   invoicesPath,
   parseQuantity,
+  paymentText,
   parseTax,
   previewTotals,
   readInvoiceFilters,
@@ -17,7 +18,7 @@ import {
 } from '../src/lib/invoices';
 import type { Job } from '../src/lib/jobs';
 
-const line = { key: 0, description: ' Labor ', quantity: '2.5', unitPrice: '99.99' };
+const line = { key: 0, description: ' Labor ', quantity: '2.5', unitPrice: '99.99', taxable: true };
 const values = { customerId: 'c', jobId: 'j', issuedOn: '2027-01-01', dueOn: '2027-01-31', taxMillipercent: '8.25', message: '' };
 
 describe('dates', () => {
@@ -55,6 +56,12 @@ describe('typed numbers', () => {
   });
 });
 
+it('taxes only the lines that are taxed', () => {
+  const lines = [line, { ...line, quantity: '1', unitPrice: '100', taxable: false }];
+  expect(previewTotals(lines, '8.25')).toEqual({ subtotalCents: 34998, taxCents: 2062, totalCents: 37060 });
+  expect(previewTotals([{ ...line, taxable: false }], '8.25').taxCents).toBe(0);
+});
+
 describe('the invoice form', () => {
   it('sends what the API expects', () => {
     expect(readInvoiceForm(values, [line])).toEqual({
@@ -66,7 +73,7 @@ describe('the invoice form', () => {
         taxMillipercent: 8250,
         depositCents: null,
         message: null,
-        items: [{ description: 'Labor', quantity: 2.5, unitPriceCents: 9999 }],
+        items: [{ description: 'Labor', quantity: 2.5, unitPriceCents: 9999, taxable: true }],
       },
     });
   });
@@ -74,7 +81,7 @@ describe('the invoice form', () => {
   it('names each problem by its field', () => {
     const read = readInvoiceForm({ ...values, customerId: '', dueOn: '2026-01-01', taxMillipercent: 'x' }, [
       line,
-      { key: 1, description: '', quantity: '0', unitPrice: '' },
+      { key: 1, description: '', quantity: '0', unitPrice: '', taxable: true },
     ]);
     expect(Object.keys('errors' in read ? read.errors : {})).toEqual([
       'customerId',
@@ -94,20 +101,30 @@ describe('the invoice form', () => {
 
   it('starts from a job, or from the invoice being edited', () => {
     expect(startLines(undefined, { title: 'Leak', amountCents: 2000 } as Job)).toEqual([
-      { key: 0, description: 'Leak', quantity: '1', unitPrice: '20.00' },
+      { key: 0, description: 'Leak', quantity: '1', unitPrice: '20.00', taxable: true },
     ]);
-    const items = [{ description: 'Labor', quantity: 2.5, unitPriceCents: 9999, amountCents: 24998 }];
+    const items = [{ description: 'Labor', quantity: 2.5, unitPriceCents: 9999, taxable: true, amountCents: 24998 }];
     expect(startLines({ items } as FullInvoice)).toEqual([{ ...line, description: 'Labor' }]);
   });
 });
 
 describe('the payment form', () => {
   it('takes part of what is owed, but not more', () => {
-    const read = (amountCents: string, receivedOn = '2027-01-05') => readPaymentForm({ amountCents, receivedOn }, 5000);
-    expect(read('20')).toEqual({ body: { amountCents: 2000, receivedOn: '2027-01-05' } });
+    const read = (amountCents: string, receivedOn = '2027-01-05', method = 'check') =>
+      readPaymentForm({ amountCents, receivedOn, method, reference: ' 1042 ' }, 5000);
+    expect(read('20')).toEqual({
+      body: { amountCents: 2000, receivedOn: '2027-01-05', method: 'check', reference: '1042' },
+    });
+    expect(read('20', '2027-01-05', '')).toHaveProperty('errors.method');
     for (const bad of ['', '0', '50.01', '-1']) expect(read(bad), bad).toHaveProperty('errors.amountCents');
     expect(read('20', '')).toHaveProperty('errors.receivedOn');
   });
+});
+
+it('says how something was paid', () => {
+  expect(paymentText({ method: 'check', reference: '1042' })).toBe('Check 1042');
+  expect(paymentText({ method: 'bank_transfer', reference: null })).toBe('Bank transfer');
+  expect(paymentText({ method: null, reference: null })).toBe('');
 });
 
 describe('filters', () => {

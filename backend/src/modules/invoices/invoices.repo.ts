@@ -2,7 +2,7 @@ import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
-import type { InvoiceStatus, ListInvoicesInput, PaymentInput } from './invoices.schemas.ts';
+import type { InvoiceStatus, ListInvoicesInput, PaymentInput, PaymentMethod } from './invoices.schemas.ts';
 import type { Totals } from './invoices.totals.ts';
 
 const FIRST_NUMBER = 1001;
@@ -11,11 +11,17 @@ export interface InvoiceItem {
   description: string;
   quantity: number;
   unitPriceCents: number;
+  taxable: boolean;
   amountCents: number;
 }
 
-export interface Payment extends PaymentInput {
+export interface Payment {
   id: string;
+  amountCents: number;
+  receivedOn: string;
+  /** Null if it was recorded before methods existed. */
+  method: PaymentMethod | null;
+  reference: string | null;
 }
 
 export interface Invoice extends Totals {
@@ -121,7 +127,8 @@ export async function listItems(db: Queryable, companyId: string, invoiceId: str
   const { rows } = await tenantQuery<InvoiceItem>(
     db,
     companyId,
-    `SELECT description, quantity::float8 AS quantity, unit_price_cents AS "unitPriceCents", amount_cents AS "amountCents"
+    `SELECT description, quantity::float8 AS quantity, unit_price_cents AS "unitPriceCents", taxable,
+            amount_cents AS "amountCents"
      FROM invoice_items WHERE company_id = $1 AND invoice_id = $2 ORDER BY position`,
     [invoiceId],
   );
@@ -188,16 +195,17 @@ export async function replaceItems(db: Queryable, companyId: string, invoiceId: 
   await tenantQuery(
     db,
     companyId,
-    `INSERT INTO invoice_items (company_id, invoice_id, position, description, quantity, unit_price_cents, amount_cents)
-     SELECT $1, $2, position, description, quantity, price, amount
-     FROM unnest($3::text[], $4::numeric[], $5::int[], $6::int[])
-       WITH ORDINALITY AS t(description, quantity, price, amount, position)`,
+    `INSERT INTO invoice_items (company_id, invoice_id, position, description, quantity, unit_price_cents, amount_cents, taxable)
+     SELECT $1, $2, position, description, quantity, price, amount, taxable
+     FROM unnest($3::text[], $4::numeric[], $5::int[], $6::int[], $7::boolean[])
+       WITH ORDINALITY AS t(description, quantity, price, amount, taxable, position)`,
     [
       invoiceId,
       items.map((i) => i.description),
       items.map((i) => i.quantity),
       items.map((i) => i.unitPriceCents),
       items.map((i) => i.amountCents),
+      items.map((i) => i.taxable),
     ],
   );
 }
@@ -220,7 +228,7 @@ export async function listPayments(db: Queryable, companyId: string, invoiceId: 
   const { rows } = await tenantQuery<Payment>(
     db,
     companyId,
-    `SELECT id, amount_cents AS "amountCents", received_on::text AS "receivedOn"
+    `SELECT id, amount_cents AS "amountCents", received_on::text AS "receivedOn", method, reference
      FROM invoice_payments WHERE company_id = $1 AND invoice_id = $2 ORDER BY received_on, created_at, id`,
     [invoiceId],
   );
@@ -231,8 +239,9 @@ export async function insertPayment(db: Queryable, companyId: string, invoiceId:
   await tenantQuery(
     db,
     companyId,
-    'INSERT INTO invoice_payments (company_id, invoice_id, amount_cents, received_on) VALUES ($1, $2, $3, $4)',
-    [invoiceId, p.amountCents, p.receivedOn],
+    `INSERT INTO invoice_payments (company_id, invoice_id, amount_cents, received_on, method, reference)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [invoiceId, p.amountCents, p.receivedOn, p.method, p.reference ?? null],
   );
 }
 
