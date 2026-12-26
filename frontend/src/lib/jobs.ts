@@ -39,7 +39,8 @@ export type SharedJob = Omit<Job, StaffField> & Partial<Pick<Job, StaffField>> &
 type StaffField = 'amountCents' | 'customerName' | 'contractorName' | 'assignedEmployeeName';
 
 /** Who does the job, or an empty string. */
-export const workersOf = (job: SharedJob) => [job.assignedEmployeeName, job.contractorName].filter(Boolean).join(', ');
+export const workersOf = (job: Pick<SharedJob, 'assignedEmployeeName' | 'contractorName'>) =>
+  [job.assignedEmployeeName, job.contractorName].filter(Boolean).join(', ');
 
 export interface Page<T> {
   items: T[];

@@ -4,6 +4,8 @@ import { ROLES, type Role } from '../src/auth/roles.ts';
 
 // The approved permissions table, written out independently of the code.
 const EXPECTED: Record<Permission, Record<Role, 'all' | 'own' | null>> = {
+  'dashboard:read': { owner: 'all', employee: 'all', contractor: null, customer: null },
+  'dashboard:read_money': { owner: 'all', employee: null, contractor: null, customer: null },
   'customers:read': { owner: 'all', employee: 'all', contractor: null, customer: 'own' },
   'customers:create': { owner: 'all', employee: 'all', contractor: null, customer: null },
   'customers:update': { owner: 'all', employee: 'all', contractor: null, customer: null },

@@ -3,7 +3,7 @@
 Multi-tenant field service management app for home service companies.
 
 - `backend/`: Express 5 + TypeScript + PostgreSQL (Neon) API
-- `frontend/`: Next.js web app; so far logins, jobs, job notes, people, what
+- `frontend/`: Next.js web app; so far logins, a dashboard, jobs, job notes, people, what
   customers and contractors see, and account settings
 
 ## Setup
@@ -88,6 +88,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /users/:id/reset-link | Email a person a reset link |
 | PATCH | /users/:id/email | Correct a person's login email (`email`) |
 | PUT | /users/:id/password | Set a new password for a person (`password`) |
+| GET | /dashboard | The company at a glance: job counts, today's jobs, jobs needing attention, completed jobs per month, people, and for owners `money` (`timeZone`, such as `America/Chicago`, default `UTC`) |
 | GET | /customers | List customers (`page`, `pageSize` up to 100, `search`) |
 | POST | /customers | Create a customer; optional `account: { email, password }` creates a customer login |
 | GET | /customers/:id | Get a customer |
@@ -146,6 +147,7 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 
 | Action | Owner | Employee | Contractor | Customer |
 |---|---|---|---|---|
+| Dashboard | yes | yes, without money totals | no | no |
 | Customers: read | all | all | no | own record |
 | Customers: create, update | yes | yes | no | no |
 | Customers: delete | yes | no | no | no |
@@ -186,6 +188,12 @@ contractor gets `customerName` and `customerPhone`; a customer gets
 `contractorName` and `assignedEmployeeName`. Customers and contractors can read
 a job's `description`, so internal remarks belong in notes. Job notes are internal until shared: a customer or contractor sees
 only the notes marked visible to them.
+
+On the dashboard, a job needs attention when it is open (`new`, `scheduled`, or
+`in_progress`) and either its last scheduled day has passed or nobody is
+assigned. Money totals add up the prices of jobs, by the month they were
+completed; Muster does not track invoices or payments yet. "Today" and months
+follow the `timeZone` in the request.
 
 Contractor emails are unique within a company. Login emails are unique across
 all companies.

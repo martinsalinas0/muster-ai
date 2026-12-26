@@ -10,6 +10,7 @@ import { customersRouter } from './modules/customers/customers.routes.ts';
 import { employeesRouter } from './modules/employees/employees.routes.ts';
 import { contractorsRouter } from './modules/contractors/contractors.routes.ts';
 import { jobsRouter } from './modules/jobs/jobs.routes.ts';
+import { dashboardRouter } from './modules/dashboard/dashboard.routes.ts';
 import { usersRouter } from './modules/users/users.routes.ts';
 
 export interface AppOptions {
@@ -49,6 +50,7 @@ export function createApp(options: AppOptions = {}) {
     }),
   );
 
+  app.use('/dashboard', dashboardRouter);
   app.use('/customers', customersRouter);
   app.use('/employees', employeesRouter);
   app.use('/contractors', contractorsRouter);

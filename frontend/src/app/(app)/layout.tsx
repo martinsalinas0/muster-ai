@@ -12,6 +12,7 @@ import { useSession } from '@/lib/session';
 const outline = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
 const menu = [
+  { href: '/', label: 'Home', staffOnly: true },
   { href: '/jobs', label: 'Jobs', staffOnly: false },
   ...Object.entries(KINDS).map(([kind, { title }]) => ({ href: `/${kind}`, label: title, staffOnly: true })),
 ];
@@ -47,7 +48,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 {menu
                   .filter(({ staffOnly }) => !staffOnly || isStaff(state.user))
                   .map(({ href, label }) => {
-                    const here = pathname === href || pathname.startsWith(`${href}/`);
+                    const here = pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
                     return (
                       <Link
                         key={href}
