@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Detail, None } from '@/components/detail';
-import { UserOnly } from '@/components/gate';
+import { UserOnly, isManager } from '@/components/gate';
 import { StatusBadge } from '@/components/status-badge';
 import { linkClass } from '@/components/ui';
 import { formatDay, formatMoney, formatSchedule, type Job } from '@/lib/jobs';
@@ -62,7 +62,7 @@ function Details({ loaded }: { loaded: Job }) {
       <p className="mt-2 max-w-prose text-lg break-words whitespace-pre-line">
         {job.description ?? <span className="text-stone-600">None</span>}
       </p>
-      <UserOnly>{({ user }) => user.role === 'owner' && <JobInvoices jobId={job.id} />}</UserOnly>
+      <UserOnly>{({ user }) => isManager(user) && <JobInvoices jobId={job.id} />}</UserOnly>
       <JobNotes job={job} />
     </>
   );

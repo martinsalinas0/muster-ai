@@ -230,9 +230,9 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
           db,
           `INSERT INTO invoices
              (company_id, number, customer_id, job_id, status, issued_on, due_on,
-              subtotal_cents, tax_cents, total_cents, sent_at, paid_at)
-           VALUES ($1, $2, $3, $4, $5, $6::timestamptz::date, $6::timestamptz::date + 5, $7, 0, $7, $6, $8) RETURNING id`,
-          [companyId, invoiceNumber, customerIds[j.customer], jobId, paid ? 'paid' : 'sent', end, j.amountCents, paid ? end : null],
+              subtotal_cents, tax_cents, total_cents, paid_cents, sent_at, paid_at)
+           VALUES ($1, $2, $3, $4, $5, $6::timestamptz::date, $6::timestamptz::date + 5, $7, 0, $7, $9, $6, $8) RETURNING id`,
+          [companyId, invoiceNumber, customerIds[j.customer], jobId, paid ? 'paid' : 'sent', end, j.amountCents, paid ? end : null, paid ? j.amountCents : 0],
         );
         await db.query(
           `INSERT INTO invoice_items
@@ -240,6 +240,13 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
            VALUES ($1, $2, 1, $3, 1, $4, $4)`,
           [companyId, invoiceId, j.title, j.amountCents],
         );
+        if (paid) {
+          await db.query(
+            `INSERT INTO invoice_payments (company_id, invoice_id, amount_cents, received_on)
+             VALUES ($1, $2, $3, $4::timestamptz::date)`,
+            [companyId, invoiceId, j.amountCents, end],
+          );
+        }
       }
       for (const n of j.notes ?? []) {
         await db.query(
@@ -259,9 +266,11 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
 }
 
 export const TENANT_TABLES = [
+  'invoice_payments',
   'invoice_items',
   'invoices',
   'invoice_counters',
+  'customer_emails',
   'job_notes',
   'jobs',
   'contractors',

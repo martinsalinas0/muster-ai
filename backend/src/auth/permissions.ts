@@ -10,42 +10,44 @@ import type { Role } from './roles.ts';
 export type Scope = 'all' | 'own';
 
 const PERMISSIONS = {
-  'dashboard:read': { owner: 'all', employee: 'all' },
+  'dashboard:read': { owner: 'all', admin: 'all', employee: 'all' },
   // Company-wide totals. Employees still see the price of each job.
-  'dashboard:read_money': { owner: 'all' },
+  'dashboard:read_money': { owner: 'all', admin: 'all' },
 
-  'customers:read': { owner: 'all', employee: 'all', customer: 'own' },
-  'customers:create': { owner: 'all', employee: 'all' },
-  'customers:update': { owner: 'all', employee: 'all' },
-  'customers:delete': { owner: 'all' },
+  'customers:read': { owner: 'all', admin: 'all', employee: 'all', customer: 'own' },
+  'customers:create': { owner: 'all', admin: 'all', employee: 'all' },
+  'customers:update': { owner: 'all', admin: 'all', employee: 'all' },
+  'customers:delete': { owner: 'all', admin: 'all' },
 
-  'employees:read': { owner: 'all', employee: 'all' },
+  'employees:read': { owner: 'all', admin: 'all', employee: 'all' },
   'employees:create': { owner: 'all' },
   'employees:update': { owner: 'all' },
   'employees:delete': { owner: 'all' },
+  // Makes an employee an admin, or an employee again.
+  'employees:set_role': { owner: 'all' },
 
-  'contractors:read': { owner: 'all', employee: 'all', contractor: 'own' },
-  'contractors:create': { owner: 'all' },
-  'contractors:update': { owner: 'all' },
-  'contractors:delete': { owner: 'all' },
+  'contractors:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  'contractors:create': { owner: 'all', admin: 'all' },
+  'contractors:update': { owner: 'all', admin: 'all' },
+  'contractors:delete': { owner: 'all', admin: 'all' },
 
-  'jobs:read': { owner: 'all', employee: 'all', contractor: 'own', customer: 'own' },
-  'jobs:create': { owner: 'all', employee: 'all' },
-  'jobs:update': { owner: 'all', employee: 'all' },
-  'jobs:update_status': { owner: 'all', employee: 'all', contractor: 'own' },
-  'jobs:delete': { owner: 'all' },
+  'jobs:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: 'own' },
+  'jobs:create': { owner: 'all', admin: 'all', employee: 'all' },
+  'jobs:update': { owner: 'all', admin: 'all', employee: 'all' },
+  'jobs:update_status': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  'jobs:delete': { owner: 'all', admin: 'all' },
 
   // "own" here means notes shared with the caller, on their own jobs.
-  'job_notes:read': { owner: 'all', employee: 'all', contractor: 'own', customer: 'own' },
-  'job_notes:create': { owner: 'all', employee: 'all' },
-  'job_notes:update': { owner: 'all', employee: 'all' },
-  'job_notes:delete': { owner: 'all' },
+  'job_notes:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: 'own' },
+  'job_notes:create': { owner: 'all', admin: 'all', employee: 'all' },
+  'job_notes:update': { owner: 'all', admin: 'all', employee: 'all' },
+  'job_notes:delete': { owner: 'all', admin: 'all' },
 
   // "own" here means the customer's invoices, once sent. Employees have no access.
-  'invoices:read': { owner: 'all', customer: 'own' },
-  'invoices:create': { owner: 'all' },
-  'invoices:update': { owner: 'all' },
-  'invoices:delete': { owner: 'all' },
+  'invoices:read': { owner: 'all', admin: 'all', customer: 'own' },
+  'invoices:create': { owner: 'all', admin: 'all' },
+  'invoices:update': { owner: 'all', admin: 'all' },
+  'invoices:delete': { owner: 'all', admin: 'all' },
 
   // Other people's logins in the company, never an owner's.
   'users:manage_login': { owner: 'all' },

@@ -249,9 +249,3 @@ export async function renameSelf(auth: AuthContext, name: string) {
   if (!user) throw unauthorized('User no longer exists');
   return repo.toPublicUser(user);
 }
-
-export async function renameCompany(auth: AuthContext, name: string) {
-  const company = await repo.renameCompany(pool, auth.companyId, name);
-  if (!company) throw unauthorized('Company no longer exists');
-  return company;
-}

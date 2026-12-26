@@ -138,6 +138,10 @@ export async function setPasswordHash(db: Queryable, companyId: string, userId: 
   ]);
 }
 
+export async function setRole(db: Queryable, companyId: string, userId: string, role: Role) {
+  await tenantQuery(db, companyId, 'UPDATE users SET role = $3 WHERE company_id = $1 AND id = $2', [userId, role]);
+}
+
 export async function setEmail(db: Queryable, companyId: string, userId: string, email: string) {
   await tenantQuery(db, companyId, 'UPDATE users SET email = $3 WHERE company_id = $1 AND id = $2', [userId, email]);
 }
@@ -224,14 +228,6 @@ export async function findCompany(db: Queryable, companyId: string): Promise<{ i
   const { rows } = await db.query<{ id: string; name: string }>('SELECT id, name FROM companies WHERE id = $1', [
     companyId,
   ]);
-  return rows[0];
-}
-
-export async function renameCompany(db: Queryable, companyId: string, name: string) {
-  const { rows } = await db.query<{ id: string; name: string }>(
-    'UPDATE companies SET name = $2 WHERE id = $1 RETURNING id, name',
-    [companyId, name],
-  );
   return rows[0];
 }
 
@@ -333,7 +329,7 @@ export type Profile =
   | null;
 
 export async function findProfile(db: Queryable, companyId: string, userId: string, role: Role): Promise<Profile> {
-  if (role === 'employee') {
+  if (role === 'employee' || role === 'admin') {
     const { rows } = await tenantQuery(
       db,
       companyId,

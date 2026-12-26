@@ -16,6 +16,8 @@ export function messageFor(err: unknown): string {
       return 'Something you chose no longer exists. Choose again.';
     case 'INVALID_PASSWORD':
       return 'Your current password is not right.';
+    case 'EMAIL_FAILED':
+      return 'The email could not be sent. Check the address and try again.';
     case 'INTERNAL_ERROR':
       return 'Something went wrong on our side. Try again.';
     default:

@@ -9,7 +9,7 @@ import { messageFor } from '@/lib/messages';
 import { useLoad } from '@/lib/use-load';
 import { InvoiceRows } from '../../invoices/invoices-list';
 
-/** The job's invoices and a way to make one. For owners only. */
+/** The job's invoices and a way to make one. For owners and admins. */
 export function JobInvoices({ jobId }: { jobId: string }) {
   const { data, error, reload } = useLoad<Page<Invoice>>(`/invoices?jobId=${jobId}&pageSize=100`);
   return (

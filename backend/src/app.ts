@@ -12,6 +12,7 @@ import { contractorsRouter } from './modules/contractors/contractors.routes.ts';
 import { jobsRouter } from './modules/jobs/jobs.routes.ts';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.ts';
 import { invoicesRouter } from './modules/invoices/invoices.routes.ts';
+import { publicRouter } from './modules/public/public.routes.ts';
 import { usersRouter } from './modules/users/users.routes.ts';
 
 export interface AppOptions {
@@ -58,6 +59,13 @@ export function createApp(options: AppOptions = {}) {
   app.use('/jobs', jobsRouter);
   app.use('/invoices', invoicesRouter);
   app.use('/users', usersRouter);
+  app.use(
+    '/public',
+    publicRouter({
+      limit: options.authRateLimit?.refreshLimit ?? env.refreshRateLimitMax,
+      windowMs: options.authRateLimit?.windowMs ?? env.authRateLimitWindowMs,
+    }),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

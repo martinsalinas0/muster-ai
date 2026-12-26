@@ -83,12 +83,13 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /auth/change-email | Change your own login email (`currentPassword`, `email`); returns a new session |
 | GET | /auth/me | Current user, company, and linked employee/contractor/customer profile |
 | PATCH | /auth/me | Change your own name (`name`); owners only, others are renamed on their record |
-| PATCH | /auth/company | Change the company's name (`name`); owners only |
+| GET | /auth/company | The company's name, address, phone, email, and logo; owners only |
+| PATCH | /auth/company | Change any of them (`name`, `address`, `phone`, `email`, `logo`); owners only |
 | GET | /users/:id | A person's login email and role; `:id` is the `userId` on their record |
 | POST | /users/:id/reset-link | Email a person a reset link |
 | PATCH | /users/:id/email | Correct a person's login email (`email`) |
 | PUT | /users/:id/password | Set a new password for a person (`password`) |
-| GET | /dashboard | The company at a glance: job counts, today's jobs, jobs needing attention, completed jobs per month, people, and for owners `money` (`timeZone`, such as `America/Chicago`, default `UTC`) |
+| GET | /dashboard | The company at a glance: job counts, today's jobs, jobs needing attention, completed jobs per month, people, and for owners and admins `money` (`timeZone`, such as `America/Chicago`, default `UTC`) |
 | GET | /customers | List customers (`page`, `pageSize` up to 100, `search`) |
 | POST | /customers | Create a customer; optional `account: { email, password }` creates a customer login |
 | GET | /customers/:id | Get a customer |
@@ -99,6 +100,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /employees | Create an employee and their login (`name`, `email`, `password` required) |
 | GET | /employees/:id | Get an employee |
 | PATCH | /employees/:id | Update `name`, `phone`, `jobTitle`, or `isActive` |
+| PUT | /employees/:id/role | Make an employee an admin, or an employee again (`role`: `admin` or `employee`); ends their sessions |
 | DELETE | /employees/:id | Delete an employee and their login; their jobs become unassigned |
 | GET | /contractors | List contractors (`page`, `pageSize`, `search`, `isActive=true\|false`) |
 | POST | /contractors | Create a contractor (`name`, `email` required); optional `account: { email, password }` creates a contractor login |
@@ -112,13 +114,15 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
 | DELETE | /jobs/:id | Delete a job and its notes |
 | GET | /invoices | List invoices (`page`, `pageSize`, `search` by number or customer, `status`, `customerId`, `jobId`); `status=overdue` uses `timeZone` |
-| POST | /invoices | Create a draft (`customerId`, `issuedOn`, `dueOn`, `items` required; optional `jobId`, `taxMillipercent`, `message`) |
+| POST | /invoices | Create a draft (`customerId`, `issuedOn`, `dueOn`, `items` required; optional `jobId`, `taxMillipercent`, `depositCents`, `message`) |
 | GET | /invoices/:id | Get an invoice with its items |
 | PATCH | /invoices/:id | Edit a draft or an unpaid invoice; `items` replaces all lines |
+| POST | /invoices/:id/email | Email the customer a private link (`email`); marks a draft as sent and replaces any earlier link |
+| POST | /public/invoice | See an invoice with the `token` from a private link; no login |
 | POST | /invoices/:id/send | Mark a draft as sent, which shows it to the customer; no email is sent |
-| POST | /invoices/:id/mark-paid | Mark a sent invoice as paid |
-| POST | /invoices/:id/mark-unpaid | Undo that |
-| POST | /invoices/:id/void | Void an unpaid invoice that was sent |
+| POST | /invoices/:id/payments | Record a payment, in full or in part (`amountCents`, `receivedOn`) |
+| DELETE | /invoices/:id/payments/:paymentId | Remove a payment recorded by mistake |
+| POST | /invoices/:id/void | Void a sent invoice that has no payments |
 | DELETE | /invoices/:id | Delete a draft |
 | GET | /jobs/:jobId/notes | List a job's notes (`page`, `pageSize`) |
 | POST | /jobs/:jobId/notes | Add a note (`body` required; optional `visibleToCustomer`, `visibleToContractor`) |
@@ -145,38 +149,39 @@ JSON fields are camelCase. Unknown fields are rejected.
 | 409 | `CONFLICT` | Duplicate email, a customer that still has jobs or invoices, an invoice whose status does not allow the action, a deactivated person, or a person who already has a login |
 | 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB |
 | 422 | `INVALID_REFERENCE` | A job or invoice refers to a record that is not in the company, or an invoice to another customer's job |
-| 429 | `RATE_LIMITED` | Too many auth requests, or reset links to one person |
+| 429 | `RATE_LIMITED` | Too many auth requests, reset links to one person, or emails to customers |
 | 500 | `INTERNAL_ERROR` | Unexpected error; details are only logged on the server |
-| 502 | `EMAIL_FAILED` | An owner's reset link could not be emailed |
+| 502 | `EMAIL_FAILED` | A reset link or an invoice could not be emailed |
 | 503 | `SERVICE_UNAVAILABLE` | `/health` cannot reach the database |
 
 List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, newest first.
 
 ## Permissions
 
-| Action | Owner | Employee | Contractor | Customer |
-|---|---|---|---|---|
-| Dashboard | yes | yes, without money totals | no | no |
-| Customers: read | all | all | no | own record |
-| Customers: create, update | yes | yes | no | no |
-| Customers: delete | yes | no | no | no |
-| Employees: read | all | all | no | no |
-| Employees: create, update, delete | yes | no | no | no |
-| Contractors: read | all | all | own record | no |
-| Contractors: create, update, delete | yes | no | no | no |
-| Jobs: read | all | all | assigned jobs | own jobs |
-| Jobs: create, update | yes | yes | no | no |
-| Jobs: change status | yes | yes | assigned jobs | no |
-| Jobs: delete | yes | no | no | no |
-| Job notes: read | all | all | shared, on assigned jobs | shared, on own jobs |
-| Job notes: create, update | yes | yes | no | no |
-| Job notes: delete | yes | no | no | no |
-| Invoices: read | all | no | no | own, once sent |
-| Invoices: create, update, mark, void, delete drafts | yes | no | no | no |
-| Own login: change password, email | yes | yes | yes | yes |
-| Own name (others are renamed on their record) | yes | no | no | no |
-| Company name | yes | no | no | no |
-| Other people's logins: view, give, send link, set email or password | yes, except owners | no | no | no |
+| Action | Owner | Admin | Employee | Contractor | Customer |
+|---|---|---|---|---|---|
+| Dashboard | yes | yes | yes, without money totals | no | no |
+| Customers: read | all | all | all | no | own record |
+| Customers: create, update | yes | yes | yes | no | no |
+| Customers: delete | yes | yes | no | no | no |
+| Employees: read | all | all | all | no | no |
+| Employees: create, update, delete | yes | no | no | no | no |
+| Employees: choose admins | yes | no | no | no | no |
+| Contractors: read | all | all | all | own record | no |
+| Contractors: create, update, delete | yes | yes | no | no | no |
+| Jobs: read | all | all | all | assigned jobs | own jobs |
+| Jobs: create, update | yes | yes | yes | no | no |
+| Jobs: change status | yes | yes | yes | assigned jobs | no |
+| Jobs: delete | yes | yes | no | no | no |
+| Job notes: read | all | all | all | shared, on assigned jobs | shared, on own jobs |
+| Job notes: create, update | yes | yes | yes | no | no |
+| Job notes: delete | yes | yes | no | no | no |
+| Invoices: read | all | all | no | no | own, once sent |
+| Invoices: create, update, send, record payments, void, delete drafts | yes | yes | no | no | no |
+| Own login: change password, email | yes | yes | yes | yes | yes |
+| Own name (others are renamed on their record) | yes | no | no | no | no |
+| Company name, details, and logo | yes | no | no | no | no |
+| Other people's logins: view, give, send link, set email or password | yes, except owners | no | no | no | no |
 
 The source of truth is `backend/src/auth/permissions.ts`. Nobody can ever reach
 another company's data; its records return 404, as if they did not exist.
@@ -203,12 +208,15 @@ only the notes marked visible to them.
 On the dashboard, a job needs attention when it is open (`new`, `scheduled`, or
 `in_progress`) and either its last scheduled day has passed or nobody is
 assigned. Money totals add up the prices of jobs, by the month they were
-completed; `money.invoices` adds up unpaid, past due, and paid invoices. "Today",
+completed; `money.invoices` adds up what is still owed, what is past due, and payments received this month. "Today",
 months, and being past due follow the `timeZone` in the request.
 
 An invoice is `draft`, `sent`, `paid`, or `void`. A draft can be edited, sent, or
-deleted. A sent one can be edited (except its customer), paid, or voided. A paid
-one is locked until it is marked as unpaid, and a void one for good. Past due is
+deleted. A sent one can be edited (except its customer), paid, or, without payments,
+voided. It is paid once its payments reach the total; payments can come in parts
+but never add up to more than the total. A paid one is locked until a payment is
+removed, and a void one for good. `depositCents` only asks for a deposit; paying
+it is an ordinary payment. Past due is
 not a status: it is a sent invoice whose `dueOn` has passed. Numbers start at
 1001 in each company and are never reused, so a deleted draft leaves a gap.
 
@@ -216,6 +224,16 @@ The server works out every total. A line is `quantity` (up to two decimals) time
 `unitPriceCents`; tax is worked out once, on the subtotal, from `taxMillipercent`
 (8875 is 8.875%). `issuedOn` and `dueOn` are dates without a time. Payments are
 recorded by hand; nothing is charged.
+
+Every invoice comes with its `company`: the name, address, phone, email, and logo
+it has now. `logo` is a PNG data URL of at most 90,000 characters and 1000 pixels a
+side; the frontend shrinks larger pictures first.
+
+An emailed invoice has a private link to `APP_URL/invoice#token=...` that works
+without a login. Only its hash is stored. A new email replaces the link, and
+voiding the invoice turns it off. The email holds the number, the amounts, and a
+cleaned company name, never other typed text. A company can send 50 emails to
+customers a day, and 5 for one invoice.
 
 Contractor emails are unique within a company. Login emails are unique across
 all companies.
@@ -225,6 +243,10 @@ blocks new ones: login returns 401 `ACCOUNT_DISABLED`, and refresh returns 401
 because their refresh tokens are revoked. An access token already issued keeps
 working until it expires (15 minutes by default). Someone deactivated cannot be
 newly assigned to a job, but keeps the jobs they already have.
+
+An admin is an employee whose login has the role `admin`. They keep their employee
+record, can be assigned to jobs, and can be deactivated. Like deactivation, a
+change of role reaches an access token already issued only when it expires.
 
 Renaming an employee, contractor, or customer also renames their login. Their
 contact email is separate from their login email, except for employees, who

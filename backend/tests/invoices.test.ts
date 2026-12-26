@@ -6,7 +6,8 @@ import { app, bearer, createUserAndLogin, registerCompany, type Session } from '
 import { insertRow, pgErrorCode } from './setup/sql.ts';
 
 const MISSING = '00000000-0000-4000-8000-000000000000';
-const ACTIONS = ['send', 'mark-paid', 'mark-unpaid', 'void'] as const;
+const ACTIONS = ['send', 'void'] as const;
+type Step = (typeof ACTIONS)[number] | 'pay';
 type Member = Session & { profileId: string | null };
 
 let owner: Session;
@@ -42,12 +43,16 @@ const draft = (changes: Record<string, unknown> = {}) => ({
   ...changes,
 });
 
-async function make(changes: Record<string, unknown> = {}, ...actions: (typeof ACTIONS)[number][]) {
+const pay = (id: string, amountCents: number, s = owner) =>
+  call(s, 'post', `/${id}/payments`, { amountCents, receivedOn: '2027-01-15' });
+
+async function make(changes: Record<string, unknown> = {}, ...actions: Step[]) {
   const res = await call(owner, 'post', '', draft(changes));
   if (res.status !== 201) throw new Error(`create failed: ${res.status} ${JSON.stringify(res.body)}`);
   for (const action of actions) {
-    const done = await call(owner, 'post', `/${res.body.data.id}/${action}`);
-    if (done.status !== 200) throw new Error(`${action} failed: ${JSON.stringify(done.body)}`);
+    const { id, totalCents } = res.body.data;
+    const done = action === 'pay' ? await pay(id, totalCents) : await call(owner, 'post', `/${id}/${action}`);
+    if (done.status >= 300) throw new Error(`${action} failed: ${JSON.stringify(done.body)}`);
   }
   return res.body.data;
 }
@@ -179,7 +184,7 @@ describe('editing', () => {
     const { id } = await make({}, 'send');
     expect((await call(owner, 'patch', `/${id}`, { dueOn: '2027-02-15' })).body.data.dueOn).toBe('2027-02-15');
     expect((await call(owner, 'patch', `/${id}`, { customerId: neighborId })).status).toBe(409);
-    for (const actions of [['send', 'mark-paid'], ['send', 'void']] as const) {
+    for (const actions of [['send', 'pay'], ['send', 'void']] as const) {
       const locked = await make({}, ...actions);
       expect((await call(owner, 'patch', `/${locked.id}`, { message: 'x' })).status).toBe(409);
       expect((await read(locked.id)).message).toBeNull();
@@ -189,10 +194,10 @@ describe('editing', () => {
 
 describe('sending, paying, voiding, and deleting', () => {
   it('allows only the steps that make sense', async () => {
-    const paths: { reach: (typeof ACTIONS)[number][]; allowed: Record<string, string> }[] = [
+    const paths: { reach: Step[]; allowed: Record<string, string> }[] = [
       { reach: [], allowed: { send: 'sent' } },
-      { reach: ['send'], allowed: { 'mark-paid': 'paid', void: 'void' } },
-      { reach: ['send', 'mark-paid'], allowed: { 'mark-unpaid': 'sent' } },
+      { reach: ['send'], allowed: { void: 'void' } },
+      { reach: ['send', 'pay'], allowed: {} },
       { reach: ['send', 'void'], allowed: {} },
     ];
     for (const { reach, allowed } of paths) {
@@ -206,20 +211,60 @@ describe('sending, paying, voiding, and deleting', () => {
     }
   });
 
-  it('records when it was sent and paid, and forgets the payment when undone', async () => {
-    const { id } = await make({}, 'send', 'mark-paid');
-    const paid = await read(id);
-    expect(paid.sentAt).toBeTruthy();
-    expect(paid.paidAt).toBeTruthy();
-    const undone = (await call(owner, 'post', `/${id}/mark-unpaid`)).body.data;
-    expect(undone).toMatchObject({ status: 'sent', paidAt: null, sentAt: paid.sentAt });
+  it('is paid once its payments add up, and unpaid again when one is removed', async () => {
+    const { id, totalCents } = await make({ depositCents: 5000 }, 'send');
+    const part = await pay(id, 5000);
+    expect(part.status).toBe(201);
+    expect(part.body.data).toMatchObject({ status: 'sent', paidCents: 5000, depositCents: 5000, paidAt: null });
+    expect(part.body.data.payments).toEqual([{ id: expect.any(String), amountCents: 5000, receivedOn: '2027-01-15' }]);
+
+    expect((await pay(id, totalCents - 5000 + 1)).status).toBe(400);
+    const full = (await pay(id, totalCents - 5000)).body.data;
+    expect(full).toMatchObject({ status: 'paid', paidCents: totalCents });
+    expect(full.paidAt).toBeTruthy();
+    expect((await pay(id, 1)).status).toBe(400);
+
+    const undone = await call(owner, 'delete', `/${id}/payments/${full.payments[1].id}`);
+    expect(undone.body.data).toMatchObject({ status: 'sent', paidCents: 5000, paidAt: null });
+    expect((await call(owner, 'delete', `/${id}/payments/${full.payments[1].id}`)).status).toBe(404);
+  });
+
+  it('never takes more than is owed when two payments arrive at once', async () => {
+    const { id, totalCents } = await make({}, 'send');
+    const results = await Promise.all([pay(id, totalCents), pay(id, totalCents)]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 400]);
+    expect((await read(id)).paidCents).toBe(totalCents);
+  });
+
+  it('keeps payments, total, and deposit consistent', async () => {
+    const line = (unitPriceCents: number) => ({ items: [{ description: 'x', quantity: 1, unitPriceCents }] });
+    const { id } = await make(line(10_000), 'send');
+    await pay(id, 6000);
+    expect((await call(owner, 'post', `/${id}/void`)).status).toBe(409);
+    expect((await call(owner, 'patch', `/${id}`, line(5999))).status).toBe(409);
+    expect((await call(owner, 'patch', `/${id}`, { depositCents: 10_001 })).status).toBe(400);
+    expect((await call(owner, 'patch', `/${id}`, line(6000))).body.data.status).toBe('paid');
+
+    expect((await call(owner, 'post', '', draft({ depositCents: 99_999_999 }))).status).toBe(400);
+    expect((await make(line(0), 'send')).id).toBeTruthy();
+    const nothing = await make(line(0), 'send');
+    expect((await read(nothing.id)).status).toBe('paid');
+  });
+
+  it('refuses payments on drafts and void invoices, and bad ones', async () => {
+    expect((await pay((await make()).id, 1)).status).toBe(409);
+    expect((await pay((await make({}, 'send', 'void')).id, 1)).status).toBe(409);
+    const { id } = await make({}, 'send');
+    for (const body of [{ amountCents: 0 }, { amountCents: 1.5 }, { amountCents: 1, receivedOn: 'x' }, {}]) {
+      expect((await call(owner, 'post', `/${id}/payments`, { receivedOn: '2027-01-15', ...body })).status).toBe(400);
+    }
   });
 
   it('deletes drafts only', async () => {
     const { id } = await make();
     expect((await call(owner, 'delete', `/${id}`)).body.data).toEqual({ id, deleted: true });
     expect((await call(owner, 'get', `/${id}`)).status).toBe(404);
-    for (const actions of [['send'], ['send', 'mark-paid'], ['send', 'void']] as const) {
+    for (const actions of [['send'], ['send', 'pay'], ['send', 'void']] as const) {
       const kept = await make({}, ...actions);
       expect((await call(owner, 'delete', `/${kept.id}`)).status).toBe(409);
       expect((await call(owner, 'get', `/${kept.id}`)).status).toBe(200);
@@ -267,6 +312,7 @@ describe('who may do what', () => {
       expect((await call(who, 'post', '', draft())).status).toBe(403);
       expect((await call(who, 'patch', `/${id}`, { message: 'x' })).status).toBe(403);
       for (const action of ACTIONS) expect((await call(who, 'post', `/${id}/${action}`)).status).toBe(403);
+      expect((await pay(id, 1, who)).status).toBe(403);
       expect((await call(who, 'delete', `/${id}`)).status).toBe(403);
     }
     expect((await request(app).get('/invoices')).status).toBe(401);
@@ -291,7 +337,7 @@ describe('who may do what', () => {
 
     expect((await call(customer, 'post', '', draft())).status).toBe(403);
     expect((await call(customer, 'patch', `/${theirs.id}`, { message: 'x' })).status).toBe(403);
-    expect((await call(customer, 'post', `/${theirs.id}/mark-paid`)).status).toBe(403);
+    expect((await pay(theirs.id, 1, customer)).status).toBe(403);
     expect((await call(customer, 'delete', `/${theirs.id}`)).status).toBe(403);
   });
 
@@ -312,6 +358,13 @@ describe('another company', () => {
     expect((await call(other, 'patch', `/${id}`, { message: 'x' })).status).toBe(404);
     for (const action of ACTIONS) expect((await call(other, 'post', `/${id}/${action}`)).status).toBe(404);
     expect((await call(other, 'delete', `/${id}`)).status).toBe(404);
+    const paid = await make({}, 'send', 'pay');
+    const { payments } = await read(paid.id);
+    expect((await pay(paid.id, 1, other)).status).toBe(404);
+    expect((await call(other, 'delete', `/${paid.id}/payments/${payments[0].id}`)).status).toBe(404);
+    // Nor through an invoice of the right company but the wrong number.
+    expect((await call(owner, 'delete', `/${id}/payments/${payments[0].id}`)).status).toBe(404);
+    expect((await read(paid.id)).status).toBe('paid');
     expect(await read(id)).toMatchObject({ status: 'draft', message: null });
     const list = await call(other, 'get', `?customerId=${customer.profileId}`);
     expect(list.body.data.pagination.total).toBe(0);
@@ -324,6 +377,8 @@ describe('another company', () => {
     expect(await pgErrorCode(insertRow('invoices', { ...mine, customer_id: otherCustomerId }))).toBe('23503');
     expect(await pgErrorCode(insertRow('invoices', { ...mine, job_id: otherJobId }))).toBe('23503');
     const { id } = await make();
+    const payment = { invoice_id: id, company_id: other.companyId, amount_cents: 1, received_on: '2027-01-01' };
+    expect(await pgErrorCode(insertRow('invoice_payments', payment))).toBe('23503');
     const item = { invoice_id: id, position: 9, description: 'x', quantity: 1, unit_price_cents: 1, amount_cents: 1 };
     expect(await pgErrorCode(insertRow('invoice_items', { ...item, company_id: other.companyId }))).toBe('23503');
   });

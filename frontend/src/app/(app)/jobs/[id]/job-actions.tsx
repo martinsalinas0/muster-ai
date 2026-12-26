@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ConfirmDelete } from '@/components/confirm';
+import { isManager } from '@/components/gate';
 import { Button, buttonClass } from '@/components/ui';
 import type { Job } from '@/lib/jobs';
 import { useSession } from '@/lib/session';
@@ -22,7 +23,7 @@ export function JobActions({ job, onChanged }: { job: Job; onChanged: (job: Job)
         <Link href={`${path}/edit`} className={buttonClass('secondary')}>
           Edit
         </Link>
-        {state.status === 'user' && state.user.role === 'owner' && !confirming && (
+        {state.status === 'user' && isManager(state.user) && !confirming && (
           <Button kind="secondary" inline onClick={() => setConfirming(true)}>
             Delete
           </Button>

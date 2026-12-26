@@ -5,7 +5,10 @@ import { ApiError } from './api';
 import { messageFor } from './messages';
 
 /** Runs a form's submit, blocking double submits and collecting its errors. */
-export function useForm(submit: (values: Record<string, string>) => Promise<void>) {
+export function useForm(
+  submit: (values: Record<string, string>) => Promise<void>,
+  options: { message?: (err: unknown) => string } = {},
+) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -31,7 +34,7 @@ export function useForm(submit: (values: Record<string, string>) => Promise<void
     pending,
     onSubmit,
     code: error instanceof ApiError ? error.code : null,
-    message: error ? messageFor(error) : null,
+    message: error ? (options.message ?? messageFor)(error) : null,
     fields: error instanceof ApiError ? error.fields : {},
   };
 }

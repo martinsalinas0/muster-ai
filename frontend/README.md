@@ -25,22 +25,23 @@ The value is fixed when the app is built.
 
 | Path | Who | Purpose |
 |---|---|---|
-| `/` | logged in | Home: the dashboard for owners and employees (only owners see money totals); sends customers and contractors to `/jobs` |
+| `/` | logged in | Home: the dashboard for owners and employees (only owners and admins see money totals); sends customers and contractors to `/jobs` |
 | `/jobs` | logged in | Jobs (customers and contractors: their own), with search, a status filter, and pages, all kept in the address |
-| `/jobs/new` | owner, employee | Create a job, and its customer if needed |
-| `/jobs/[id]` | logged in | One job and its notes; change its status, write notes and choose who sees them. Only owners delete. Customers and contractors get a simpler page with the notes shared with them; contractors can change the status |
-| `/jobs/[id]/edit` | owner, employee | Edit a job; only the changed fields are sent |
-| `/invoices` | owner, customer | Invoices (customers: their own, once sent), with search and a status filter |
-| `/invoices/new` | owner | Create a draft; `?job=` fills it in from a job |
-| `/invoices/[id]` | owner, customer | One invoice, ready to print. Owners mark it as sent, paid, or unpaid, void it, or delete a draft |
-| `/invoices/[id]/edit` | owner | Edit a draft or an unpaid invoice |
-| `/customers`, `/employees`, `/contractors` | owner, employee | Lists with search and pages |
-| `/customers/[id]` and so on | owner, employee | One person. Owners also manage their login, deactivate, and delete |
-| `/customers/new`, `/customers/[id]/edit` and so on | owner; employee for customers | Add or edit a person |
-| `/account` | logged in | Change your own login email and password; owners also change their name and the company's |
+| `/jobs/new` | owner, admin, employee | Create a job, and its customer if needed |
+| `/jobs/[id]` | logged in | One job and its notes; change its status, write notes and choose who sees them. Only owners and admins delete. Customers and contractors get a simpler page with the notes shared with them; contractors can change the status |
+| `/jobs/[id]/edit` | owner, admin, employee | Edit a job; only the changed fields are sent |
+| `/invoices` | owner, admin, customer | Invoices (customers: their own, once sent), with search and a status filter |
+| `/invoices/new` | owner, admin | Create a draft; `?job=` fills it in from a job |
+| `/invoices/[id]` | owner, admin, customer | One invoice, ready to print. Owners and admins email it, record payments, void it, or delete a draft |
+| `/invoices/[id]/edit` | owner, admin | Edit a draft or an unpaid invoice |
+| `/customers`, `/employees`, `/contractors` | owner, admin, employee | Lists with search and pages |
+| `/customers/[id]` and so on | owner, admin, employee | One person. Owners also manage their login, deactivate, delete, and choose admins |
+| `/customers/new`, `/customers/[id]/edit` and so on | owner; admin except for employees; employee for customers | Add or edit a person |
+| `/account` | logged in | Change your own login email and password; owners also change their name, and the company's name, contact details, and logo |
 | `/signup` | logged out | Create a company and its owner |
 | `/login` | logged out | Log in |
 | `/forgot-password` | anyone | Ask for a reset link |
+| `/invoice#token=...` | anyone with a link | One invoice, opened from an email |
 | `/reset-password#token=...` | anyone with a link | Choose a new password |
 
 ## Where things are
@@ -53,6 +54,7 @@ The value is fixed when the app is built.
 - `src/lib/dashboard.ts`: the dashboard's data and month names
 - `src/lib/job-form.ts`: turns the job form into an API request (prices, times)
 - `src/lib/invoices.ts`: statuses, totals while typing, and the invoice form
+- `src/lib/logo.ts`: shrinks a chosen picture to a small PNG in the browser
 - `src/lib/notes.ts`: turns the note form into an API request; notes start internal
 - `src/lib/people.ts`: the three kinds of people, their fields, and who may manage them;
   `src/app/(app)/[kind]` has one set of pages for all three

@@ -102,11 +102,13 @@ describe('GET /dashboard', () => {
         total_cents,
         ...values,
       });
-    await add(1, 100, { status: 'sent' });
+    const pay = (invoice_id: string, amount_cents: number, received_on: Date) =>
+      insertRow('invoice_payments', { company_id: owner.companyId, invoice_id, amount_cents, received_on });
+    await pay(await add(1, 150, { status: 'sent', paid_cents: 50 }), 50, midMonth(0));
     await add(2, 2_000_000_000, { status: 'sent', due_on: noon(2) });
     await add(3, 2_000_000_000, { status: 'sent', due_on: noon(2) });
-    await add(4, 30, { status: 'paid', paid_at: midMonth(0) });
-    await add(5, 50, { status: 'paid', paid_at: midMonth(1) });
+    await pay(await add(4, 30, { status: 'paid', paid_at: midMonth(0), paid_cents: 30 }), 30, midMonth(0));
+    await pay(await add(5, 50, { status: 'paid', paid_at: midMonth(0), paid_cents: 50 }), 50, midMonth(1));
     await add(6, 70, { status: 'draft' });
     await add(7, 90, { status: 'void', voided_at: noon(0) });
     expect((await get(owner)).body.data.money.invoices).toEqual({
@@ -114,7 +116,7 @@ describe('GET /dashboard', () => {
       unpaidCents: 4_000_000_100,
       overdueCount: 1,
       overdueCents: 100,
-      paidThisMonthCents: 30,
+      paidThisMonthCents: 80,
     });
   });
 

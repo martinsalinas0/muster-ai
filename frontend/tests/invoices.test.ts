@@ -9,6 +9,7 @@ import {
   previewTotals,
   readInvoiceFilters,
   readInvoiceForm,
+  readPaymentForm,
   shownStatus,
   startLines,
   taxText,
@@ -63,6 +64,7 @@ describe('the invoice form', () => {
         issuedOn: '2027-01-01',
         dueOn: '2027-01-31',
         taxMillipercent: 8250,
+        depositCents: null,
         message: null,
         items: [{ description: 'Labor', quantity: 2.5, unitPriceCents: 9999 }],
       },
@@ -84,12 +86,27 @@ describe('the invoice form', () => {
     ]);
   });
 
+  it('checks the deposit against the total', () => {
+    const deposit = (depositCents: string) => readInvoiceForm({ ...values, depositCents }, [line]);
+    expect(deposit('270.60')).toMatchObject({ body: { depositCents: 27060 } });
+    for (const bad of ['270.61', '0', 'x']) expect(deposit(bad), bad).toHaveProperty('errors.depositCents');
+  });
+
   it('starts from a job, or from the invoice being edited', () => {
     expect(startLines(undefined, { title: 'Leak', amountCents: 2000 } as Job)).toEqual([
       { key: 0, description: 'Leak', quantity: '1', unitPrice: '20.00' },
     ]);
     const items = [{ description: 'Labor', quantity: 2.5, unitPriceCents: 9999, amountCents: 24998 }];
     expect(startLines({ items } as FullInvoice)).toEqual([{ ...line, description: 'Labor' }]);
+  });
+});
+
+describe('the payment form', () => {
+  it('takes part of what is owed, but not more', () => {
+    const read = (amountCents: string, receivedOn = '2027-01-05') => readPaymentForm({ amountCents, receivedOn }, 5000);
+    expect(read('20')).toEqual({ body: { amountCents: 2000, receivedOn: '2027-01-05' } });
+    for (const bad of ['', '0', '50.01', '-1']) expect(read(bad), bad).toHaveProperty('errors.amountCents');
+    expect(read('20', '')).toHaveProperty('errors.receivedOn');
   });
 });
 

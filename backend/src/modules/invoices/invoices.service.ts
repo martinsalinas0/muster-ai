@@ -2,16 +2,22 @@ import type { AuthContext } from '../../auth/roles.ts';
 import type { Scope } from '../../auth/permissions.ts';
 import { pool, withTransaction, type Queryable } from '../../db/pool.ts';
 import { belongsToCompany } from '../../db/tenant.ts';
-import { conflict, invalidReference, notFound, validationError } from '../../lib/errors.ts';
+import { forgetCustomerEmail, recordCustomerEmail } from '../../lib/customer-emails.ts';
+import { mailer } from '../../lib/email.ts';
+import { conflict, emailFailed, invalidReference, notFound, validationError } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
+import { generateOpaqueToken } from '../../lib/tokens.ts';
+import { findDetails } from '../company/company.repo.ts';
 import { findById as findJob } from '../jobs/jobs.repo.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
+import { invoiceEmail } from './invoices.emails.ts';
 import * as repo from './invoices.repo.ts';
 import type {
   CreateInvoiceInput,
   InvoiceItemInput,
   InvoiceStatus,
   ListInvoicesInput,
+  PaymentInput,
   UpdateInvoiceInput,
 } from './invoices.schemas.ts';
 import { MAX_CENTS, lineCents, totalsOf } from './invoices.totals.ts';
@@ -19,19 +25,45 @@ import { MAX_CENTS, lineCents, totalsOf } from './invoices.totals.ts';
 const visibility = (auth: AuthContext, scope: Scope): repo.Visibility =>
   scope === 'own' ? { ownUserId: auth.userId } : {};
 
+/** A customer is not told which address their invoice was emailed to. */
+function present<T extends repo.Invoice>(invoice: T, scope: Scope) {
+  if (scope === 'all') return invoice;
+  const { customerEmail: _, emailedAt: _at, emailedTo: _to, ...visible } = invoice;
+  return visible;
+}
+
 async function load(db: Queryable, companyId: string, id: string, vis: repo.Visibility = {}) {
   const invoice = await repo.findById(db, companyId, id, vis);
   if (!invoice) throw notFound('Invoice');
-  return { ...invoice, items: await repo.listItems(db, companyId, id) };
+  const company = (await findDetails(db, companyId))!;
+  const items = await repo.listItems(db, companyId, id);
+  return { ...invoice, company, items, payments: await repo.listPayments(db, companyId, id) };
 }
 
 export async function list(auth: AuthContext, scope: Scope, q: ListInvoicesInput) {
   const { items, total } = await repo.list(pool, auth.companyId, q, visibility(auth, scope));
-  return paginated(items, q, total);
+  return paginated(
+    items.map((i) => present(i, scope)),
+    q,
+    total,
+  );
 }
 
-export const get = (auth: AuthContext, scope: Scope, id: string) =>
-  load(pool, auth.companyId, id, visibility(auth, scope));
+export const get = async (auth: AuthContext, scope: Scope, id: string) =>
+  present(await load(pool, auth.companyId, id, visibility(auth, scope)), scope);
+
+/** What the holder of a private link sees: the invoice itself, without any ids. */
+export async function getForLink(companyId: string, id: string) {
+  const invoice = await load(pool, companyId, id);
+  const { number, customerName, customerAddress, jobTitle, issuedOn, dueOn, message, taxMillipercent, items } = invoice;
+  const { company, subtotalCents, taxCents, totalCents, paidCents, depositCents, status } = invoice;
+  return {
+    company,
+    ...{ number, status, customerName, customerAddress, jobTitle, issuedOn, dueOn, message, taxMillipercent, items },
+    ...{ subtotalCents, taxCents, totalCents, paidCents, depositCents },
+    payments: invoice.payments.map(({ id: _, ...payment }) => payment),
+  };
+}
 
 const priced = (items: readonly InvoiceItemInput[]): repo.InvoiceItem[] =>
   items.map((item) => ({ ...item, amountCents: lineCents(item.quantity, item.unitPriceCents) }));
@@ -40,6 +72,12 @@ function checkedTotals(items: readonly repo.InvoiceItem[], taxMillipercent: numb
   const totals = totalsOf(items, taxMillipercent);
   if (totals.totalCents > MAX_CENTS) throw validationError([{ path: 'items', message: 'The total is too large' }]);
   return totals;
+}
+
+function checkDeposit(depositCents: number | null, totalCents: number) {
+  if (depositCents !== null && depositCents > totalCents) {
+    throw validationError([{ path: 'depositCents', message: 'The deposit is more than the total' }]);
+  }
 }
 
 function checkDates(issuedOn: string, dueOn: string) {
@@ -68,6 +106,7 @@ export async function create({ companyId }: AuthContext, input: CreateInvoiceInp
   const items = priced(input.items);
   const taxMillipercent = input.taxMillipercent ?? 0;
   const totals = checkedTotals(items, taxMillipercent);
+  checkDeposit(input.depositCents ?? null, totals.totalCents);
   try {
     return await withTransaction(async (client) => {
       if (!(await belongsToCompany(client, companyId, 'customers', input.customerId))) {
@@ -81,6 +120,7 @@ export async function create({ companyId }: AuthContext, input: CreateInvoiceInp
         dueOn: input.dueOn,
         message: input.message ?? null,
         taxMillipercent,
+        depositCents: input.depositCents ?? null,
         ...totals,
       });
       await repo.replaceItems(client, companyId, id, items);
@@ -103,7 +143,7 @@ export async function update({ companyId }: AuthContext, id: string, input: Upda
   try {
     return await withTransaction(async (client) => {
       const invoice = await lock(client, companyId, id);
-      if (invoice.status === 'paid') throw conflict('A paid invoice cannot be edited. Mark it as unpaid first');
+      if (invoice.status === 'paid') throw conflict('A paid invoice cannot be edited. Remove a payment first');
       if (invoice.status === 'void') throw conflict('A void invoice cannot be edited');
 
       const { items: newItems, ...changes } = input;
@@ -118,8 +158,11 @@ export async function update({ companyId }: AuthContext, id: string, input: Upda
 
       const items = newItems ? priced(newItems) : await repo.listItems(client, companyId, id);
       const totals = checkedTotals(items, input.taxMillipercent ?? invoice.taxMillipercent);
+      checkDeposit(input.depositCents === undefined ? invoice.depositCents : input.depositCents, totals.totalCents);
+      if (totals.totalCents < invoice.paidCents) throw conflict('The total cannot be less than what was already paid');
       await repo.update(client, companyId, id, { ...changes, ...totals });
       if (newItems) await repo.replaceItems(client, companyId, id, items);
+      await repo.settle(client, companyId, id);
       return load(client, companyId, id);
     });
   } catch (err) {
@@ -129,13 +172,7 @@ export async function update({ companyId }: AuthContext, id: string, input: Upda
 
 const ACTIONS = {
   send: { from: 'draft', to: 'sent', refusal: 'Only a draft can be marked as sent' },
-  'mark-paid': { from: 'sent', to: 'paid', refusal: 'Only an unpaid invoice that was sent can be marked as paid' },
-  'mark-unpaid': { from: 'paid', to: 'sent', refusal: 'Only a paid invoice can be marked as unpaid' },
-  void: {
-    from: 'sent',
-    to: 'void',
-    refusal: 'Only an unpaid invoice that was sent can be voided. Delete a draft instead, or mark a paid one as unpaid first',
-  },
+  void: { from: 'sent', to: 'void', refusal: 'Only an unpaid invoice that was sent can be voided' },
 } as const satisfies Record<string, { from: InvoiceStatus; to: InvoiceStatus; refusal: string }>;
 
 export type InvoiceAction = keyof typeof ACTIONS;
@@ -145,8 +182,68 @@ export function act({ companyId }: AuthContext, id: string, action: InvoiceActio
   const { from, to, refusal } = ACTIONS[action];
   return withTransaction(async (client) => {
     const invoice = await lock(client, companyId, id);
+    if (to === 'void' && invoice.paidCents > 0) throw conflict('Remove its payments before voiding this invoice');
     if (invoice.status !== from) throw conflict(refusal);
     await repo.setStatus(client, companyId, id, to);
+    // An invoice for nothing is paid as soon as it is sent.
+    await repo.settle(client, companyId, id);
+    return load(client, companyId, id);
+  });
+}
+
+/** Records money received by hand. The invoice becomes paid once nothing is owed. */
+export function addPayment({ companyId }: AuthContext, id: string, payment: PaymentInput) {
+  return withTransaction(async (client) => {
+    const invoice = await lock(client, companyId, id);
+    if (invoice.status === 'draft') throw conflict('Send the invoice before recording a payment');
+    if (invoice.status === 'void') throw conflict('A void invoice cannot be paid');
+    if (payment.amountCents > invoice.totalCents - invoice.paidCents) {
+      throw validationError([{ path: 'amountCents', message: 'This is more than what is still owed' }]);
+    }
+    await repo.insertPayment(client, companyId, id, payment);
+    await repo.settle(client, companyId, id);
+    return load(client, companyId, id);
+  });
+}
+
+/** Removes a payment recorded by mistake, which can make a paid invoice unpaid again. */
+export function removePayment({ companyId }: AuthContext, id: string, paymentId: string) {
+  return withTransaction(async (client) => {
+    await lock(client, companyId, id);
+    if (!(await repo.removePayment(client, companyId, id, paymentId))) throw notFound('Payment');
+    await repo.settle(client, companyId, id);
+    return load(client, companyId, id);
+  });
+}
+
+/**
+ * Emails the customer a private link, which replaces any earlier one. A draft
+ * becomes sent, but only once the email has left.
+ */
+export async function email({ companyId }: AuthContext, id: string, to: string) {
+  const { token, hash } = generateOpaqueToken();
+  const { invoice, previous, noteId, company } = await withTransaction(async (client) => {
+    const invoice = await lock(client, companyId, id);
+    if (invoice.status === 'void') throw conflict('A void invoice cannot be emailed');
+    const noteId = await recordCustomerEmail(client, companyId, id);
+    const previous = await repo.setLink(client, companyId, id, hash);
+    return { invoice, previous, noteId, company: await findDetails(client, companyId) };
+  });
+  try {
+    await mailer.send(invoiceEmail(to, company!.name, invoice, token));
+  } catch (err) {
+    console.error('Could not email an invoice', err);
+    await repo.restoreLink(pool, companyId, id, hash, previous);
+    await forgetCustomerEmail(pool, companyId, noteId);
+    throw emailFailed();
+  }
+  return withTransaction(async (client) => {
+    const { status } = await lock(client, companyId, id);
+    if (status === 'draft') {
+      await repo.setStatus(client, companyId, id, 'sent');
+      await repo.settle(client, companyId, id);
+    }
+    await repo.markEmailed(client, companyId, id, to);
     return load(client, companyId, id);
   });
 }

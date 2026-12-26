@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { paginationShape } from '../../lib/pagination.ts';
 import { nonEmpty, optionalText, timeZoneQuery } from '../../lib/validation.ts';
+import { emailSchema } from '../auth/auth.schemas.ts';
 import { MAX_CENTS } from './invoices.totals.ts';
 
 export const INVOICE_STATUSES = ['draft', 'sent', 'paid', 'void'] as const;
@@ -24,6 +25,7 @@ const optionalFields = {
   jobId: reference.nullable().optional(),
   message: optionalText(2000),
   taxMillipercent: z.number().int().min(0).max(100_000).optional(),
+  depositCents: z.number().int().min(1).max(MAX_CENTS).nullable().optional(),
 };
 
 export const createInvoiceSchema = z.strictObject({
@@ -45,6 +47,16 @@ export const updateInvoiceSchema = z
   })
   .refine(nonEmpty, 'At least one field is required');
 
+/** Where to send an invoice. Often, but not always, the customer's contact email. */
+export const emailInvoiceSchema = z.strictObject({ email: emailSchema });
+
+export const paymentSchema = z.strictObject({
+  amountCents: z.number().int().min(1, 'Must be more than zero').max(MAX_CENTS),
+  receivedOn: date,
+});
+
+export const paymentParams = z.strictObject({ id: reference, paymentId: reference });
+
 export const listInvoicesSchema = z.strictObject({
   ...paginationShape,
   search: z.string().trim().min(1).max(200).optional(),
@@ -57,5 +69,6 @@ export const listInvoicesSchema = z.strictObject({
 
 export type InvoiceItemInput = z.output<typeof itemSchema>;
 export type CreateInvoiceInput = z.output<typeof createInvoiceSchema>;
+export type PaymentInput = z.output<typeof paymentSchema>;
 export type UpdateInvoiceInput = z.output<typeof updateInvoiceSchema>;
 export type ListInvoicesInput = z.output<typeof listInvoicesSchema>;

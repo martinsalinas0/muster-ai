@@ -3,7 +3,7 @@ import type { AuthContext } from '../../auth/roles.ts';
 import { conflict, notFound } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { hashPassword } from '../../lib/passwords.ts';
-import { insertUser, revokeAllUserRefreshTokens } from '../auth/auth.repo.ts';
+import { deleteAllUserRefreshTokens, insertUser, lockUser, revokeAllUserRefreshTokens, setRole as setUserRole } from '../auth/auth.repo.ts';
 import { deleteUser, isUniqueViolation, renameUser } from '../users/users.repo.ts';
 import * as repo from './employees.repo.ts';
 import type { CreateEmployeeInput, ListEmployeesInput, UpdateEmployeeInput } from './employees.schemas.ts';
@@ -53,6 +53,25 @@ export async function update(auth: AuthContext, id: string, input: UpdateEmploye
     if (input.name) await renameUser(client, auth.companyId, employee.userId, input.name);
     if (input.isActive === false) await revokeAllUserRefreshTokens(client, auth.companyId, employee.userId);
     return employee;
+  });
+}
+
+/**
+ * Makes an employee an admin, or an employee again. Ends their sessions, so
+ * they log in with the new rights. An access token already issued keeps the
+ * old ones until it expires.
+ */
+export async function setRole(auth: AuthContext, id: string, role: repo.EmployeeRole) {
+  return withTransaction(async (client) => {
+    const employee = await repo.findById(client, auth.companyId, id);
+    if (!employee) throw notFound('Employee');
+    const user = await lockUser(client, auth.companyId, employee.userId);
+    if (!user) throw notFound('Employee');
+    if (user.role !== role) {
+      await setUserRole(client, auth.companyId, user.id, role);
+      await deleteAllUserRefreshTokens(client, auth.companyId, user.id);
+    }
+    return { ...employee, role };
   });
 }
 

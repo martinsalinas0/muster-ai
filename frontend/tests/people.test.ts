@@ -69,6 +69,8 @@ describe('list filters', () => {
 it('lets employees manage customers only', () => {
   const as = (role: User['role']) => ({ role }) as User;
   expect(canManage(as('owner'), 'employees')).toBe(true);
+  expect(canManage(as('admin'), 'contractors')).toBe(true);
+  expect(canManage(as('admin'), 'employees')).toBe(false);
   expect(canManage(as('employee'), 'customers')).toBe(true);
   expect(canManage(as('employee'), 'employees')).toBe(false);
   expect(canManage(as('employee'), 'contractors')).toBe(false);

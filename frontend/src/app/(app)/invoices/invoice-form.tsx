@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Detail } from '@/components/detail';
+import { TotalRow } from '@/components/invoice-view';
 import { PersonPicker } from '@/components/person-picker';
 import { Button, Field, FormError, Notice, TextArea, buttonClass, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -17,6 +18,7 @@ import {
   type FullInvoice,
   type Line,
 } from '@/lib/invoices';
+import { priceText } from '@/lib/job-form';
 import { formatMoney, type Job } from '@/lib/jobs';
 import type { Person } from '@/lib/people';
 import { useForm } from '@/lib/use-form';
@@ -202,6 +204,15 @@ export function InvoiceForm({ invoice, job }: { invoice?: FullInvoice; job?: Job
             <TotalRow label="Total" cents={totals.totalCents} strong />
           </dl>
         </div>
+        <Field
+          label="Deposit to ask for"
+          name="depositCents"
+          inputMode="decimal"
+          autoComplete="off"
+          defaultValue={priceText(invoice?.depositCents ?? null)}
+          hint="In dollars, before the work starts. Leave empty for none."
+          error={form.fields.depositCents}
+        />
         <TextArea
           label="Message to the customer"
           name="message"
@@ -222,15 +233,6 @@ export function InvoiceForm({ invoice, job }: { invoice?: FullInvoice; job?: Job
           </Link>
         </div>
       </form>
-    </div>
-  );
-}
-
-export function TotalRow({ label, cents, strong }: { label: string; cents: number; strong?: boolean }) {
-  return (
-    <div className={`flex justify-between gap-6 ${strong ? 'border-t-2 border-charcoal pt-1 text-xl font-bold' : ''}`}>
-      <dt>{label}</dt>
-      <dd className="tabular-nums">{formatMoney(cents)}</dd>
     </div>
   );
 }

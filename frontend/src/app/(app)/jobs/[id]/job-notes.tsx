@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmDelete } from '@/components/confirm';
-import { Problem, Waiting } from '@/components/gate';
+import { Problem, Waiting, isManager } from '@/components/gate';
 import { Button, Checkbox, FormError, TextArea, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { formatTime, type Job, type Page } from '@/lib/jobs';
@@ -152,7 +152,7 @@ function Note({ note, path, hasContractor, onSaved, onDeleted }: NoteProps) {
               <button type="button" className={textButton} onClick={() => setMode('edit')}>
                 Edit
               </button>
-              {state.status === 'user' && state.user.role === 'owner' && (
+              {state.status === 'user' && isManager(state.user) && (
                 <button type="button" className={textButton} onClick={() => setMode('delete')}>
                   Delete
                 </button>

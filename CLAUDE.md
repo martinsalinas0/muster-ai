@@ -39,7 +39,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
    The only queries allowed outside `tenantQuery` are the three
    pre-authentication lookups in `modules/auth/auth.repo.ts` (user by
    globally unique email, refresh token and password reset token by globally
-   unique hash) and reading, creating, or renaming the
+   unique hash), the private link lookups in `modules/public/public.repo.ts`
+   (by globally unique hash), and reading, creating, or changing the
    `companies` row itself.
 5. The database backs this up: tenant tables have `UNIQUE (company_id, id)`
    and cross-table references use composite foreign keys that include
@@ -82,7 +83,9 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Owners manage other people's logins under `/users/:id`, never an owner's. A
   customer or contractor without a login gets one at `/<people>/:id/login`.
 - Send email only through `mailer` in `src/lib/email.ts`. Never put names or
-  other user-chosen text in an email. Tests never send real email.
+  other user-chosen text in an email. One exception: emails to customers name the
+  company, through `safeCompanyName`, and count towards the limits in
+  `src/lib/customer-emails.ts`. Tests never send real email.
 - Customer and contractor `notes` are internal: never return them to a
   caller with "own" scope, and never include them in search.
 - Job notes are hidden by default. Customers see only `visible_to_customer`
@@ -91,9 +94,13 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Never return a job's `amountCents` to a contractor. About the people on their
   own jobs, a contractor gets only the customer's name and phone, and a customer
   only the names of the assigned employee and contractor.
-- Invoices are for owners. Customers see only their own, never a draft; employees
+- An admin is an employee with the role `admin`: everything an owner can do except
+  employees, other people's logins, the company's settings, and choosing admins.
+- Invoices are for owners and admins. Customers see only their own, never a draft; employees
   and contractors none. Only drafts can be deleted; a sent invoice is voided. The
   server works out all totals and numbers; never accept them from a request.
+- A private link shows one invoice without a login. Store only the hash, take the
+  token from the request body, and return no ids or internal fields.
 - Permissions live in `src/auth/permissions.ts` and are mirrored in
   `tests/permissions.test.ts`. Change both together, with the owner's approval.
 

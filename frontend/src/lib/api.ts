@@ -3,12 +3,22 @@ export interface User {
   companyId: string;
   email: string;
   name: string;
-  role: 'owner' | 'employee' | 'contractor' | 'customer';
+  role: 'owner' | 'admin' | 'employee' | 'contractor' | 'customer';
 }
 
 export interface Company {
   id: string;
   name: string;
+}
+
+/** How a company appears on its invoices. */
+export interface CompanyDetails {
+  name: string;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  /** A PNG as a data URL. */
+  logo: string | null;
 }
 
 interface SessionData {
@@ -196,6 +206,8 @@ export function createApi(options: ApiOptions) {
       changeLogin('/auth/change-password', input),
     changeEmail: (input: { currentPassword: string; email: string }) => changeLogin('/auth/change-email', input),
     me: () => request<{ user: User; company: Company }>('GET', '/auth/me'),
+    /** Opens a private link from an email. Needs no login. */
+    openLink: <T>(what: 'invoice' | 'quote', token: string) => send<T>('POST', `/public/${what}`, { token }),
     forgotPassword: (email: string) => send('POST', '/auth/forgot-password', { email }),
     resetPassword: (input: { token: string; password: string }) => send('POST', '/auth/reset-password', input),
   };

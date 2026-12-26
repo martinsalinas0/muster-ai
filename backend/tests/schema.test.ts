@@ -204,7 +204,7 @@ describe('constraints', () => {
     ).toBe(CHECK_VIOLATION);
     expect(
       await pgErrorCode(
-        insertRow('users', { company_id: a.companyId, email: 'r@alpha.test', password_hash: 'x', role: 'admin', name: 'x' }),
+        insertRow('users', { company_id: a.companyId, email: 'r@alpha.test', password_hash: 'x', role: 'superuser', name: 'x' }),
       ),
     ).toBe(CHECK_VIOLATION);
   });
