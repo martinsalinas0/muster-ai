@@ -259,6 +259,24 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
     }
 
     await db.query('INSERT INTO invoice_counters (company_id, last_number) VALUES ($1, $2)', [companyId, invoiceNumber]);
+
+    // One quote waiting for an answer.
+    const quoteId = await insertId(
+      db,
+      `INSERT INTO quotes
+         (company_id, number, customer_id, title, status, issued_on, expires_on,
+          subtotal_cents, tax_cents, total_cents, sent_at)
+       VALUES ($1, 1001, $2, 'Yearly maintenance visit', 'sent', now()::date, now()::date + 30, 24000, 0, 24000, now())
+       RETURNING id`,
+      [companyId, customerIds[0]],
+    );
+    await db.query(
+      `INSERT INTO quote_items
+         (company_id, quote_id, position, description, quantity, unit_price_cents, amount_cents)
+       VALUES ($1, $2, 1, 'Labor', 2, 12000, 24000)`,
+      [companyId, quoteId],
+    );
+    await db.query('INSERT INTO quote_counters (company_id, last_number) VALUES ($1, 1001)', [companyId]);
     summary.companies.push({ id: companyId, name: c.name, ownerEmail: c.owner.email });
   }
 
@@ -266,6 +284,9 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
 }
 
 export const TENANT_TABLES = [
+  'quote_items',
+  'quotes',
+  'quote_counters',
   'invoice_payments',
   'invoice_items',
   'invoices',

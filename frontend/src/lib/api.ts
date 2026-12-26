@@ -208,6 +208,9 @@ export function createApi(options: ApiOptions) {
     me: () => request<{ user: User; company: Company }>('GET', '/auth/me'),
     /** Opens a private link from an email. Needs no login. */
     openLink: <T>(what: 'invoice' | 'quote', token: string) => send<T>('POST', `/public/${what}`, { token }),
+    /** Answers a quote through its private link. The revision is the version the person has seen. */
+    answerLink: <T>(answer: 'accept' | 'decline', token: string, revision: number) =>
+      send<T>('POST', `/public/quote/${answer}`, { token, revision }),
     forgotPassword: (email: string) => send('POST', '/auth/forgot-password', { email }),
     resetPassword: (input: { token: string; password: string }) => send('POST', '/auth/reset-password', input),
   };

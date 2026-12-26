@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { formatDate, paymentText, taxText, type InvoiceDocument } from '@/lib/invoices';
-import { formatDay, formatMoney } from '@/lib/jobs';
+import { formatDay } from '@/lib/jobs';
 import { Detail } from './detail';
 import { CompanyLines, Logo } from './company-lines';
 import { InvoiceBadge } from './invoice-badge';
+import { LineTable, TotalRow } from './line-table';
 
 interface Props {
   invoice: InvoiceDocument;
@@ -14,13 +15,9 @@ interface Props {
   children?: ReactNode;
 }
 
-const columns =
-  'grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 sm:grid-cols-[minmax(0,1fr)_5rem_7rem_8rem] print:grid-cols-[minmax(0,1fr)_5rem_7rem_8rem]';
-
 /** An invoice as everyone sees it, on screen and on paper. */
 export function InvoiceView({ invoice, customer, job, children }: Props) {
   const deposit = Math.max(0, (invoice.depositCents ?? 0) - invoice.paidCents);
-  const mixedTax = invoice.taxMillipercent > 0 && invoice.items.some((item) => !item.taxable);
   return (
     <>
       <Logo company={invoice.company} />
@@ -41,28 +38,7 @@ export function InvoiceView({ invoice, customer, job, children }: Props) {
         {invoice.voidedAt && <Detail label="Voided">{formatDay(invoice.voidedAt)}</Detail>}
       </dl>
 
-      <div aria-hidden className={`mt-8 border-b-2 border-charcoal pb-2 font-semibold ${columns}`}>
-        <span>Description</span>
-        <span className="hidden text-right sm:block print:block">Quantity</span>
-        <span className="hidden text-right sm:block print:block">Price each</span>
-        <span className="text-right">Amount</span>
-      </div>
-      <ul>
-        {invoice.items.map((item, i) => (
-          <li key={i} className={`border-b border-stone-300 py-3 ${columns}`}>
-            <span className="min-w-0 break-words">
-              {item.description}
-              {mixedTax && !item.taxable && <span className="block text-stone-600">Not taxed</span>}
-              <span className="block text-stone-600 sm:hidden print:hidden">
-                {item.quantity} at {formatMoney(item.unitPriceCents)}
-              </span>
-            </span>
-            <span className="hidden text-right tabular-nums sm:block print:block">{item.quantity}</span>
-            <span className="hidden text-right tabular-nums sm:block print:block">{formatMoney(item.unitPriceCents)}</span>
-            <span className="text-right font-semibold tabular-nums">{formatMoney(item.amountCents)}</span>
-          </li>
-        ))}
-      </ul>
+      <LineTable items={invoice.items} taxMillipercent={invoice.taxMillipercent} />
       <dl className="mt-4 ml-auto max-w-xs space-y-1 text-lg">
         {invoice.taxCents > 0 && (
           <>
@@ -81,17 +57,5 @@ export function InvoiceView({ invoice, customer, job, children }: Props) {
       </dl>
       {invoice.message && <p className="mt-8 max-w-prose text-lg break-words whitespace-pre-line">{invoice.message}</p>}
     </>
-  );
-}
-
-export function TotalRow({ label, note, cents, strong }: { label: string; note?: string; cents: number; strong?: boolean }) {
-  return (
-    <div className={`flex justify-between gap-6 ${strong ? 'border-t-2 border-charcoal pt-1 text-xl font-bold' : ''}`}>
-      <dt className="min-w-0 break-words">
-        {label}
-        {note && <span className="block text-base text-stone-600">{note}</span>}
-      </dt>
-      <dd className="tabular-nums">{formatMoney(cents)}</dd>
-    </div>
   );
 }

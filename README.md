@@ -3,7 +3,7 @@
 Multi-tenant field service management app for home service companies.
 
 - `backend/`: Express 5 + TypeScript + PostgreSQL (Neon) API
-- `frontend/`: Next.js web app; so far logins, a dashboard, jobs, job notes, invoices, people, what
+- `frontend/`: Next.js web app; so far logins, a dashboard, jobs, job notes, quotes, invoices, people, what
   customers and contractors see, and account settings
 
 ## Setup
@@ -95,7 +95,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /customers/:id | Get a customer |
 | POST | /customers/:id/login | Give a login to a customer who has none (`email`, `password`) |
 | PATCH | /customers/:id | Update a customer (any subset of fields; `null` clears a field) |
-| DELETE | /customers/:id | Delete a customer and its login (409 if it has jobs or invoices) |
+| DELETE | /customers/:id | Delete a customer and its login (409 if it has jobs, invoices, or quotes) |
 | GET | /employees | List employees (`page`, `pageSize`, `search`, `isActive=true\|false`) |
 | POST | /employees | Create an employee and their login (`name`, `email`, `password` required) |
 | GET | /employees/:id | Get an employee |
@@ -124,6 +124,17 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | DELETE | /invoices/:id/payments/:paymentId | Remove a payment recorded by mistake |
 | POST | /invoices/:id/void | Void a sent invoice that has no payments |
 | DELETE | /invoices/:id | Delete a draft |
+| GET | /quotes | List quotes (`page`, `pageSize`, `search` by number, title, or customer, `status`, `customerId`, `jobId`); `status=expired` uses `timeZone` |
+| POST | /quotes | Create a draft (`customerId`, `title`, `issuedOn`, `expiresOn`, `items` required; optional `taxMillipercent`, `depositCents`, `message`) |
+| GET | /quotes/:id | Get a quote with its items |
+| PATCH | /quotes/:id | Edit a quote that is not accepted; `items` replaces all lines, and a declined quote becomes a draft again |
+| POST | /quotes/:id/email | Email the customer a private link (`email`); marks a draft as sent and replaces any earlier link |
+| POST | /quotes/:id/send | Mark a draft as sent, which shows it to the customer; no email is sent |
+| POST | /quotes/:id/accept | Accept a sent quote and create its job (`revision`) |
+| POST | /quotes/:id/decline | Decline a sent quote (`revision`) |
+| DELETE | /quotes/:id | Delete a draft |
+| POST | /public/quote | See a quote with the `token` from a private link; no login |
+| POST | /public/quote/accept, /public/quote/decline | Answer it (`token`, `revision`); no login |
 | GET | /jobs/:jobId/notes | List a job's notes (`page`, `pageSize`) |
 | POST | /jobs/:jobId/notes | Add a note (`body` required; optional `visibleToCustomer`, `visibleToContractor`) |
 | PATCH | /jobs/:jobId/notes/:noteId | Edit a note or change who can see it |
@@ -146,12 +157,12 @@ JSON fields are camelCase. Unknown fields are rejected.
 | 401 | `ACCOUNT_DISABLED` | The employee or contractor has been deactivated |
 | 403 | `FORBIDDEN` | The role can never perform this action |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to the caller |
-| 409 | `CONFLICT` | Duplicate email, a customer that still has jobs or invoices, an invoice whose status does not allow the action, a deactivated person, or a person who already has a login |
+| 409 | `CONFLICT` | Duplicate email, a customer that still has jobs, invoices, or quotes, an invoice or quote whose status does not allow the action, a quote that expired or changed since it was read, a deactivated person, or a person who already has a login |
 | 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB |
-| 422 | `INVALID_REFERENCE` | A job or invoice refers to a record that is not in the company, or an invoice to another customer's job |
+| 422 | `INVALID_REFERENCE` | A job, invoice, or quote refers to a record that is not in the company, or an invoice to another customer's job |
 | 429 | `RATE_LIMITED` | Too many auth requests, reset links to one person, or emails to customers |
 | 500 | `INTERNAL_ERROR` | Unexpected error; details are only logged on the server |
-| 502 | `EMAIL_FAILED` | A reset link or an invoice could not be emailed |
+| 502 | `EMAIL_FAILED` | A reset link, invoice, or quote could not be emailed |
 | 503 | `SERVICE_UNAVAILABLE` | `/health` cannot reach the database |
 
 List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, newest first.
@@ -178,6 +189,9 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Job notes: delete | yes | yes | no | no | no |
 | Invoices: read | all | all | no | no | own, once sent |
 | Invoices: create, update, send, record payments, void, delete drafts | yes | yes | no | no | no |
+| Quotes: read | all | all | no | no | own, once sent |
+| Quotes: create, update, send, delete drafts | yes | yes | no | no | no |
+| Quotes: accept, decline | yes | yes | no | no | own, once sent |
 | Own login: change password, email | yes | yes | yes | yes | yes |
 | Own name (others are renamed on their record) | yes | no | no | no | no |
 | Company name, details, and logo | yes | no | no | no | no |
@@ -242,6 +256,22 @@ without a login. Only its hash is stored. A new email replaces the link, and
 voiding the invoice turns it off. The email holds the number, the amounts, and a
 cleaned company name, never other typed text. A company can send 50 emails to
 customers a day, and 5 for one invoice.
+
+A quote is `draft`, `sent`, `accepted`, or `declined`. Its lines, tax, deposit,
+numbers, private link, and email limits work as for invoices. Accepting it creates
+a `new` job in the same step, with the quote's `title`, its total as the price, the
+customer's address, and the lines without prices as the description, which
+contractors on the job can read. `answeredBy` says whether the customer answered
+or the company did for them. An accepted quote is locked. Editing a declined one
+makes it a draft again and turns its link off.
+
+Every edit raises a quote's `revision`. An answer must name the revision the
+person saw, so nobody accepts a price that has changed since; otherwise it gets
+409. Expired is not a status: it is a sent quote whose `expiresOn` has passed. The
+customer can then no longer accept it, but the company can. The server does not
+know the customer's time zone, so it waits until that day is over everywhere.
+Nobody is emailed when a quote is answered; the new job shows up on the dashboard
+as needing attention, because nobody is assigned to it yet.
 
 Contractor emails are unique within a company. Login emails are unique across
 all companies.
