@@ -38,20 +38,23 @@ export function UserOnly({ children }: { children: (session: { user: User; compa
   return children(state);
 }
 
-export const isStaff = (user: User) => user.role === 'owner' || user.role === 'employee';
+/** Trusted with money and with deleting records. */
+export const isManager = (user: User) => user.role === 'owner' || user.role === 'admin';
 
-/** For pages only owners and employees use. */
+export const isStaff = (user: User) => isManager(user) || user.role === 'employee';
+
+/** For pages only owners, admins, and employees use. */
 export function StaffOnly({ children }: { children: ReactNode }) {
   return <UserOnly>{({ user }) => (isStaff(user) ? children : <Redirect to="/" />)}</UserOnly>;
 }
 
 /** For pages that create or change invoices. */
-export function OwnerOnly({ children }: { children: ReactNode }) {
-  return <UserOnly>{({ user }) => (user.role === 'owner' ? children : <Redirect to="/" />)}</UserOnly>;
+export function ManagerOnly({ children }: { children: ReactNode }) {
+  return <UserOnly>{({ user }) => (isManager(user) ? children : <Redirect to="/" />)}</UserOnly>;
 }
 
-/** Owners see all invoices, and customers their own. */
-export const seesInvoices = (user: User) => user.role === 'owner' || user.role === 'customer';
+/** Owners and admins see all invoices, and customers their own. */
+export const seesInvoices = (user: User) => isManager(user) || user.role === 'customer';
 
 export function InvoiceReaders({ children }: { children: ReactNode }) {
   return <UserOnly>{({ user }) => (seesInvoices(user) ? children : <Redirect to="/" />)}</UserOnly>;

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Confirm, ConfirmDelete } from '@/components/confirm';
 import { Detail, None } from '@/components/detail';
-import { UserOnly } from '@/components/gate';
+import { UserOnly, isManager } from '@/components/gate';
 import { PhoneLink } from '@/components/phone-link';
 import { Button, FormError, buttonClass, linkClass } from '@/components/ui';
 import { WithRecord } from '@/components/with-record';
@@ -14,6 +14,7 @@ import { formatDay } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { KINDS, addressOf, canManage, type Kind, type Person } from '@/lib/people';
 import { InactiveBadge } from '../inactive-badge';
+import { AdminSwitch } from './admin-switch';
 import { PersonLogin } from './person-login';
 
 export function PersonDetails({ kind, id }: { kind: Kind; id: string }) {
@@ -45,7 +46,7 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
           {person.isActive === false && <InactiveBadge />}
           <h1 className="mt-2 text-4xl break-words">{person.name}</h1>
           {canManage(user, kind) && (
-            <Actions kind={kind} person={person} isOwner={user.role === 'owner'} onChanged={setPerson} />
+            <Actions kind={kind} person={person} canDelete={isManager(user)} onChanged={setPerson} />
           )}
           <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2">
             <Detail label="Phone">
@@ -66,6 +67,7 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
             </Detail>
             {kind === 'customers' && <Detail label="Address">{address || <None>None</None>}</Detail>}
             {kind === 'employees' && <Detail label="Job title">{person.jobTitle ?? <None>None</None>}</Detail>}
+            {kind === 'employees' && <Detail label="Access">{person.role === 'admin' ? 'Admin' : 'Employee'}</Detail>}
             {kind === 'contractors' && <Detail label="Trade">{person.trade ?? <None>None</None>}</Detail>}
             {person.createdAt && <Detail label="Added">{formatDay(person.createdAt)}</Detail>}
           </dl>
@@ -78,6 +80,7 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
               </p>
             </>
           )}
+          {user.role === 'owner' && kind === 'employees' && <AdminSwitch person={person} onChanged={setPerson} />}
           {user.role === 'owner' && <PersonLogin kind={kind} person={person} onChanged={setPerson} />}
         </>
       )}
@@ -88,11 +91,11 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
 interface ActionsProps {
   kind: Kind;
   person: Person;
-  isOwner: boolean;
+  canDelete: boolean;
   onChanged: (person: Person) => void;
 }
 
-function Actions({ kind, person, isOwner, onChanged }: ActionsProps) {
+function Actions({ kind, person, canDelete, onChanged }: ActionsProps) {
   const router = useRouter();
   const { one, canDeactivate, deleting } = KINDS[kind];
   const status = useRef<HTMLParagraphElement>(null);
@@ -143,7 +146,7 @@ function Actions({ kind, person, isOwner, onChanged }: ActionsProps) {
             Deactivate
           </Button>
         )}
-        {isOwner && asking !== 'delete' && (
+        {canDelete && asking !== 'delete' && (
           <Button kind="secondary" inline onClick={() => ask('delete')}>
             Delete
           </Button>

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { FormEvent } from 'react';
-import { Problem, UserOnly, Waiting } from '@/components/gate';
+import { Problem, UserOnly, Waiting, isManager } from '@/components/gate';
 import { InvoiceBadge } from '@/components/invoice-badge';
 import { Pager, SearchButton, filterClass } from '@/components/list';
 import { buttonClass, linkClass } from '@/components/ui';
@@ -24,12 +24,12 @@ import { useLoad } from '@/lib/use-load';
 export function InvoicesList() {
   return (
     <UserOnly>
-      {({ user, company }) => <List isOwner={user.role === 'owner'} companyName={company.name} />}
+      {({ user, company }) => <List manages={isManager(user)} companyName={company.name} />}
     </UserOnly>
   );
 }
 
-function List({ isOwner, companyName }: { isOwner: boolean; companyName: string }) {
+function List({ manages, companyName }: { manages: boolean; companyName: string }) {
   const router = useRouter();
   const filters = readInvoiceFilters(useSearchParams());
   const { data, error, loading, reload } = useLoad<Page<Invoice>>(invoicesPath(filters));
@@ -43,8 +43,8 @@ function List({ isOwner, companyName }: { isOwner: boolean; companyName: string 
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <h1 className="min-w-0 text-4xl break-words">{isOwner ? 'Invoices' : `Your invoices from ${companyName}`}</h1>
-        {isOwner && (
+        <h1 className="min-w-0 text-4xl break-words">{manages ? 'Invoices' : `Your invoices from ${companyName}`}</h1>
+        {manages && (
           <Link href="/invoices/new" className={`shrink-0 ${buttonClass()}`}>
             New invoice
           </Link>
@@ -60,8 +60,8 @@ function List({ isOwner, companyName }: { isOwner: boolean; companyName: string 
         <input
           type="search"
           name="search"
-          aria-label={isOwner ? 'Search by number or customer' : 'Search by number'}
-          placeholder={isOwner ? 'Number or customer' : 'Number'}
+          aria-label={manages ? 'Search by number or customer' : 'Search by number'}
+          placeholder={manages ? 'Number or customer' : 'Number'}
           maxLength={200}
           defaultValue={filters.search}
           className={filterClass}
@@ -74,7 +74,7 @@ function List({ isOwner, companyName }: { isOwner: boolean; companyName: string 
           className={filterClass}
         >
           <option value="">All statuses</option>
-          {INVOICE_STATUSES.filter((s) => isOwner || s !== 'draft').map((s) => (
+          {INVOICE_STATUSES.filter((s) => manages || s !== 'draft').map((s) => (
             <option key={s} value={s}>
               {invoiceStatusNames[s]}
             </option>
@@ -88,14 +88,14 @@ function List({ isOwner, companyName }: { isOwner: boolean; companyName: string 
         <Waiting />
       ) : (
         <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
-          <Results data={data} filters={filters} isOwner={isOwner} />
+          <Results data={data} filters={filters} manages={manages} />
         </div>
       )}
     </>
   );
 }
 
-function Results({ data, filters, isOwner }: { data: Page<Invoice>; filters: InvoiceFilters; isOwner: boolean }) {
+function Results({ data, filters, manages }: { data: Page<Invoice>; filters: InvoiceFilters; manages: boolean }) {
   const { page, total, totalPages } = data.pagination;
   if (total === 0) {
     const filtered = filters.search !== '' || filters.status !== '';
@@ -113,7 +113,7 @@ function Results({ data, filters, isOwner }: { data: Page<Invoice>; filters: Inv
         ) : (
           <p>
             No invoices yet.{' '}
-            {isOwner && (
+            {manages && (
               <Link href="/invoices/new" className={linkClass}>
                 Create the first one
               </Link>
@@ -129,7 +129,7 @@ function Results({ data, filters, isOwner }: { data: Page<Invoice>; filters: Inv
         {total} {total === 1 ? 'invoice' : 'invoices'}
         {totalPages > 1 && `, page ${page} of ${totalPages}`}
       </p>
-      <InvoiceRows invoices={data.items} showCustomer={isOwner} />
+      <InvoiceRows invoices={data.items} showCustomer={manages} />
       <Pager data={data} href={(to) => invoicesHref({ ...filters, page: to })} />
     </>
   );

@@ -3,7 +3,7 @@ export interface User {
   companyId: string;
   email: string;
   name: string;
-  role: 'owner' | 'employee' | 'contractor' | 'customer';
+  role: 'owner' | 'admin' | 'employee' | 'contractor' | 'customer';
 }
 
 export interface Company {

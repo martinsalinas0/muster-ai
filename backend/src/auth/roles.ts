@@ -1,4 +1,4 @@
-export const ROLES = ['owner', 'employee', 'contractor', 'customer'] as const;
+export const ROLES = ['owner', 'admin', 'employee', 'contractor', 'customer'] as const;
 export type Role = (typeof ROLES)[number];
 
 export function isRole(value: unknown): value is Role {

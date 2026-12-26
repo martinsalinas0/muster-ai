@@ -26,6 +26,8 @@ export const listEmployeesSchema = z.strictObject({
   isActive: booleanQuery.optional(),
 });
 
+export const setRoleSchema = z.strictObject({ role: z.enum(['employee', 'admin']) });
+
 export type CreateEmployeeInput = z.output<typeof createEmployeeSchema>;
 export type UpdateEmployeeInput = z.output<typeof updateEmployeeSchema>;
 export type ListEmployeesInput = z.output<typeof listEmployeesSchema>;

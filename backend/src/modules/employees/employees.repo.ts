@@ -4,11 +4,15 @@ import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
 import type { ListEmployeesInput, UpdateEmployeeInput } from './employees.schemas.ts';
 
+/** An admin is an employee with more rights. Kept on the login. */
+export type EmployeeRole = 'employee' | 'admin';
+
 interface EmployeeRow {
   id: string;
   user_id: string;
   name: string;
   email: string;
+  role: EmployeeRole;
   phone: string | null;
   job_title: string | null;
   is_active: boolean;
@@ -22,6 +26,7 @@ export interface Employee {
   name: string;
   /** The login email, stored on the linked user. */
   email: string;
+  role: EmployeeRole;
   phone: string | null;
   jobTitle: string | null;
   isActive: boolean;
@@ -29,7 +34,7 @@ export interface Employee {
   updatedAt: Date;
 }
 
-const COLUMNS = `e.id, e.user_id, e.name, u.email, e.phone, e.job_title, e.is_active, e.created_at, e.updated_at`;
+const COLUMNS = `e.id, e.user_id, e.name, u.email, u.role, e.phone, e.job_title, e.is_active, e.created_at, e.updated_at`;
 const FROM = 'employees e JOIN users u ON u.company_id = e.company_id AND u.id = e.user_id';
 
 const UPDATABLE: Record<string, string> = {
@@ -44,6 +49,7 @@ const toEmployee = (r: EmployeeRow): Employee => ({
   userId: r.user_id,
   name: r.name,
   email: r.email,
+  role: r.role,
   phone: r.phone,
   jobTitle: r.job_title,
   isActive: r.is_active,

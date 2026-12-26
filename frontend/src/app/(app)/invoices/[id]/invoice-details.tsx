@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Detail } from '@/components/detail';
-import { UserOnly } from '@/components/gate';
+import { UserOnly, isManager } from '@/components/gate';
 import { InvoiceBadge } from '@/components/invoice-badge';
 import { linkClass } from '@/components/ui';
 import { formatDate, taxText, type FullInvoice } from '@/lib/invoices';
@@ -33,11 +33,11 @@ function Details({ loaded }: { loaded: FullInvoice }) {
           <h1 className="mt-2 text-4xl">Invoice #{invoice.number}</h1>
           <p className="mt-1 text-lg break-words">From {company.name}</p>
           <div className="mt-5 print:hidden">
-            {user.role === 'owner' ? <InvoiceActions invoice={invoice} onChanged={setInvoice} /> : <PrintButton />}
+            {isManager(user) ? <InvoiceActions invoice={invoice} onChanged={setInvoice} /> : <PrintButton />}
           </div>
           <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2 print:grid-cols-2">
             <Detail label="Bill to">
-              {user.role === 'owner' ? (
+              {isManager(user) ? (
                 <Link href={`/customers/${invoice.customerId}`} className={linkClass}>
                   {invoice.customerName}
                 </Link>

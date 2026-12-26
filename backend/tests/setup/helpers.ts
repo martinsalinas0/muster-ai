@@ -71,12 +71,12 @@ export async function createUserAndLogin(
   );
   const userId = rows[0]!.id;
   let profileId: string | null = null;
-  if (role === 'employee') {
+  if (role === 'employee' || role === 'admin') {
     profileId = (
       await pool.query(`INSERT INTO employees (company_id, user_id, name) VALUES ($1, $2, $3) RETURNING id`, [
         companyId,
         userId,
-        'Test employee',
+        `Test ${role}`,
       ])
     ).rows[0].id;
   } else if (role === 'contractor') {

@@ -88,7 +88,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /users/:id/reset-link | Email a person a reset link |
 | PATCH | /users/:id/email | Correct a person's login email (`email`) |
 | PUT | /users/:id/password | Set a new password for a person (`password`) |
-| GET | /dashboard | The company at a glance: job counts, today's jobs, jobs needing attention, completed jobs per month, people, and for owners `money` (`timeZone`, such as `America/Chicago`, default `UTC`) |
+| GET | /dashboard | The company at a glance: job counts, today's jobs, jobs needing attention, completed jobs per month, people, and for owners and admins `money` (`timeZone`, such as `America/Chicago`, default `UTC`) |
 | GET | /customers | List customers (`page`, `pageSize` up to 100, `search`) |
 | POST | /customers | Create a customer; optional `account: { email, password }` creates a customer login |
 | GET | /customers/:id | Get a customer |
@@ -99,6 +99,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /employees | Create an employee and their login (`name`, `email`, `password` required) |
 | GET | /employees/:id | Get an employee |
 | PATCH | /employees/:id | Update `name`, `phone`, `jobTitle`, or `isActive` |
+| PUT | /employees/:id/role | Make an employee an admin, or an employee again (`role`: `admin` or `employee`); ends their sessions |
 | DELETE | /employees/:id | Delete an employee and their login; their jobs become unassigned |
 | GET | /contractors | List contractors (`page`, `pageSize`, `search`, `isActive=true\|false`) |
 | POST | /contractors | Create a contractor (`name`, `email` required); optional `account: { email, password }` creates a contractor login |
@@ -154,29 +155,30 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 
 ## Permissions
 
-| Action | Owner | Employee | Contractor | Customer |
-|---|---|---|---|---|
-| Dashboard | yes | yes, without money totals | no | no |
-| Customers: read | all | all | no | own record |
-| Customers: create, update | yes | yes | no | no |
-| Customers: delete | yes | no | no | no |
-| Employees: read | all | all | no | no |
-| Employees: create, update, delete | yes | no | no | no |
-| Contractors: read | all | all | own record | no |
-| Contractors: create, update, delete | yes | no | no | no |
-| Jobs: read | all | all | assigned jobs | own jobs |
-| Jobs: create, update | yes | yes | no | no |
-| Jobs: change status | yes | yes | assigned jobs | no |
-| Jobs: delete | yes | no | no | no |
-| Job notes: read | all | all | shared, on assigned jobs | shared, on own jobs |
-| Job notes: create, update | yes | yes | no | no |
-| Job notes: delete | yes | no | no | no |
-| Invoices: read | all | no | no | own, once sent |
-| Invoices: create, update, mark, void, delete drafts | yes | no | no | no |
-| Own login: change password, email | yes | yes | yes | yes |
-| Own name (others are renamed on their record) | yes | no | no | no |
-| Company name | yes | no | no | no |
-| Other people's logins: view, give, send link, set email or password | yes, except owners | no | no | no |
+| Action | Owner | Admin | Employee | Contractor | Customer |
+|---|---|---|---|---|---|
+| Dashboard | yes | yes | yes, without money totals | no | no |
+| Customers: read | all | all | all | no | own record |
+| Customers: create, update | yes | yes | yes | no | no |
+| Customers: delete | yes | yes | no | no | no |
+| Employees: read | all | all | all | no | no |
+| Employees: create, update, delete | yes | no | no | no | no |
+| Employees: choose admins | yes | no | no | no | no |
+| Contractors: read | all | all | all | own record | no |
+| Contractors: create, update, delete | yes | yes | no | no | no |
+| Jobs: read | all | all | all | assigned jobs | own jobs |
+| Jobs: create, update | yes | yes | yes | no | no |
+| Jobs: change status | yes | yes | yes | assigned jobs | no |
+| Jobs: delete | yes | yes | no | no | no |
+| Job notes: read | all | all | all | shared, on assigned jobs | shared, on own jobs |
+| Job notes: create, update | yes | yes | yes | no | no |
+| Job notes: delete | yes | yes | no | no | no |
+| Invoices: read | all | all | no | no | own, once sent |
+| Invoices: create, update, mark, void, delete drafts | yes | yes | no | no | no |
+| Own login: change password, email | yes | yes | yes | yes | yes |
+| Own name (others are renamed on their record) | yes | no | no | no | no |
+| Company name | yes | no | no | no | no |
+| Other people's logins: view, give, send link, set email or password | yes, except owners | no | no | no | no |
 
 The source of truth is `backend/src/auth/permissions.ts`. Nobody can ever reach
 another company's data; its records return 404, as if they did not exist.
@@ -225,6 +227,10 @@ blocks new ones: login returns 401 `ACCOUNT_DISABLED`, and refresh returns 401
 because their refresh tokens are revoked. An access token already issued keeps
 working until it expires (15 minutes by default). Someone deactivated cannot be
 newly assigned to a job, but keeps the jobs they already have.
+
+An admin is an employee whose login has the role `admin`. They keep their employee
+record, can be assigned to jobs, and can be deactivated. Like deactivation, a
+change of role reaches an access token already issued only when it expires.
 
 Renaming an employee, contractor, or customer also renames their login. Their
 contact email is separate from their login email, except for employees, who

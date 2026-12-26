@@ -12,6 +12,8 @@ export interface Person {
   /** How to reach them; for employees, also their login email. */
   email?: string | null;
   phone?: string | null;
+  /** Employees only. An admin also handles money and can delete records. */
+  role?: 'employee' | 'admin';
   jobTitle?: string | null;
   trade?: string | null;
   addressLine1?: string | null;
@@ -24,7 +26,7 @@ export interface Person {
   createdAt?: string;
 }
 
-type TextField = Exclude<keyof Person, 'id' | 'userId' | 'isActive' | 'createdAt'>;
+type TextField = Exclude<keyof Person, 'id' | 'userId' | 'role' | 'isActive' | 'createdAt'>;
 
 interface FieldInfo {
   name: TextField;
@@ -89,7 +91,9 @@ export const isKind = (text: string): text is Kind => Object.hasOwn(KINDS, text)
 
 /** Who sees the add and edit pages. The API enforces the same rule. */
 export const canManage = (user: User, kind: Kind) =>
-  user.role === 'owner' || (user.role === 'employee' && kind === 'customers');
+  user.role === 'owner' ||
+  (user.role === 'admin' && kind !== 'employees') ||
+  (user.role === 'employee' && kind === 'customers');
 
 /** Tells apart people with the same name. */
 export const personDetail = (p: Person) => p.jobTitle || p.trade || p.phone || p.email || null;

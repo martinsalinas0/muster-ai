@@ -119,7 +119,7 @@ function Results({ kind, data, filters }: { kind: Kind; data: Page<Person>; filt
       </p>
       <ul aria-label={title} className="mt-3 border-t-2 border-stone-200">
         {data.items.map((person) => {
-          const role = person.jobTitle || person.trade;
+          const role = [person.jobTitle || person.trade, person.role === 'admin' && 'Admin'].filter(Boolean).join(', ');
           return (
             <li key={person.id} className="border-b border-stone-300">
               <Link

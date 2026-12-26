@@ -51,6 +51,7 @@ describe('employees CRUD (owner)', () => {
       userId: expect.any(String),
       name: 'Priya Natarajan',
       email,
+      role: 'employee',
       phone: null,
       jobTitle: 'Dispatcher',
       isActive: true,

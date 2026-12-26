@@ -91,7 +91,9 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Never return a job's `amountCents` to a contractor. About the people on their
   own jobs, a contractor gets only the customer's name and phone, and a customer
   only the names of the assigned employee and contractor.
-- Invoices are for owners. Customers see only their own, never a draft; employees
+- An admin is an employee with the role `admin`: everything an owner can do except
+  employees, other people's logins, the company's settings, and choosing admins.
+- Invoices are for owners and admins. Customers see only their own, never a draft; employees
   and contractors none. Only drafts can be deleted; a sent invoice is voided. The
   server works out all totals and numbers; never accept them from a request.
 - Permissions live in `src/auth/permissions.ts` and are mirrored in
