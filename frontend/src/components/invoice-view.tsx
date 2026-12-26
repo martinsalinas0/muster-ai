@@ -20,6 +20,7 @@ const columns =
 /** An invoice as everyone sees it, on screen and on paper. */
 export function InvoiceView({ invoice, customer, job, children }: Props) {
   const deposit = Math.max(0, (invoice.depositCents ?? 0) - invoice.paidCents);
+  const mixedTax = invoice.taxMillipercent > 0 && invoice.items.some((item) => !item.taxable);
   return (
     <>
       <Logo company={invoice.company} />
@@ -51,6 +52,7 @@ export function InvoiceView({ invoice, customer, job, children }: Props) {
           <li key={i} className={`border-b border-stone-300 py-3 ${columns}`}>
             <span className="min-w-0 break-words">
               {item.description}
+              {mixedTax && !item.taxable && <span className="block text-stone-600">Not taxed</span>}
               <span className="block text-stone-600 sm:hidden print:hidden">
                 {item.quantity} at {formatMoney(item.unitPriceCents)}
               </span>

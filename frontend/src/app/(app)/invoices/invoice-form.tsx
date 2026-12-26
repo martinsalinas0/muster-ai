@@ -6,11 +6,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Detail } from '@/components/detail';
 import { TotalRow } from '@/components/invoice-view';
 import { PersonPicker } from '@/components/person-picker';
-import { Button, Field, FormError, Notice, TextArea, buttonClass, linkClass } from '@/components/ui';
+import { Button, Checkbox, Field, FormError, Notice, TextArea, buttonClass, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import {
   dayFromNow,
   lineTotal,
+  parseTax,
   previewTotals,
   readInvoiceForm,
   startLines,
@@ -61,8 +62,9 @@ export function InvoiceForm({ invoice, job }: { invoice?: FullInvoice; job?: Job
   const change = (key: number, changes: Partial<Line>) =>
     setLines(lines.map((line) => (line.key === key ? { ...line, ...changes } : line)));
   const addLine = () =>
-    setLines([...lines, { key: Math.max(-1, ...lines.map((l) => l.key)) + 1, description: '', quantity: '1', unitPrice: '' }]);
+    setLines([...lines, { key: Math.max(-1, ...lines.map((l) => l.key)) + 1, description: '', quantity: '1', unitPrice: '', taxable: true }]);
   const totals = previewTotals(lines, tax);
+  const hasTax = parseTax(tax) !== 0;
 
   return (
     <div className="max-w-3xl">
@@ -158,6 +160,14 @@ export function InvoiceForm({ invoice, job }: { invoice?: FullInvoice; job?: Job
                       error={form.fields[`items.${i}.unitPriceCents`]}
                     />
                   </div>
+                  {hasTax && (
+                    <Checkbox
+                      label="Tax this line"
+                      name={`items.${i}.taxable`}
+                      checked={line.taxable}
+                      onChange={(e) => change(line.key, { taxable: e.target.checked })}
+                    />
+                  )}
                   <div className="flex items-center justify-between gap-3">
                     {lines.length > 1 ? (
                       <button
@@ -195,7 +205,7 @@ export function InvoiceForm({ invoice, job }: { invoice?: FullInvoice; job?: Job
             autoComplete="off"
             value={tax}
             onChange={(e) => setTax(e.target.value)}
-            hint="Applies to every line. Use 0 for no tax."
+            hint="Use 0 for no tax. With a rate, you can choose which lines are taxed."
             error={form.fields.taxMillipercent}
           />
           <dl className="space-y-1 self-end text-lg">

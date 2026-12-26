@@ -65,7 +65,7 @@ describe('totals', () => {
     expect(lineCents(1.15, 100)).toBe(115);
     expect(lineCents(0.01, 49)).toBe(0);
     expect(lineCents(0.01, 50)).toBe(1);
-    expect(totalsOf([{ amountCents: 24998 }, { amountCents: 2 }], 8875)).toEqual({
+    expect(totalsOf([{ amountCents: 24998, taxable: true }, { amountCents: 2, taxable: true }], 8875)).toEqual({
       subtotalCents: 25000,
       taxCents: 2219,
       totalCents: 27219,
@@ -193,6 +193,21 @@ describe('editing', () => {
 });
 
 describe('sending, paying, voiding, and deleting', () => {
+  it('taxes only the taxable lines, and keeps the choice when the rate changes', async () => {
+    const line = { quantity: 1, unitPriceCents: 10_000 };
+    const items = [
+      { ...line, description: 'Part' },
+      { ...line, description: 'Labor', taxable: false },
+    ];
+    const made = await call(owner, 'post', '', draft({ items, taxMillipercent: 8250 }));
+    expect(made.body.data).toMatchObject({ subtotalCents: 20_000, taxCents: 825, totalCents: 20_825 });
+    expect(made.body.data.items.map((i: { taxable: boolean }) => i.taxable)).toEqual([true, false]);
+    const changed = await call(owner, 'patch', `/${made.body.data.id}`, { taxMillipercent: 10_000 });
+    expect(changed.body.data).toMatchObject({ taxCents: 1000, totalCents: 21_000 });
+    const bad = await call(owner, 'post', '', draft({ items: [{ ...items[0], taxable: 'no' }] }));
+    expect(bad.status).toBe(400);
+  });
+
   it('allows only the steps that make sense', async () => {
     const paths: { reach: Step[]; allowed: Record<string, string> }[] = [
       { reach: [], allowed: { send: 'sent' } },

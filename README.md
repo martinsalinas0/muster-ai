@@ -218,6 +218,10 @@ but never add up to more than the total. A paid one is locked until a payment is
 removed, and a void one for good. `depositCents` only asks for a deposit; paying
 it is an ordinary payment.
 
+Each of the `items` has a `description`, `quantity`, `unitPriceCents`, and
+`taxable` (true unless given). Tax is worked out once, on the taxable lines
+together.
+
 A payment's `method` is `cash`, `check`, `card`, `bank_transfer`, or `other`, and
 null for payments recorded before methods existed. `reference` is a check or
 receipt number the customer also sees; card numbers are refused. Past due is

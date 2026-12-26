@@ -18,6 +18,7 @@ const itemSchema = z.strictObject({
     .max(9999.99)
     .refine((q) => Math.abs(q * 100 - Math.round(q * 100)) < 1e-6, 'At most two decimals'),
   unitPriceCents: z.number().int().min(0).max(MAX_CENTS),
+  taxable: z.boolean().default(true),
 });
 
 const items = z.array(itemSchema).min(1, 'Add at least one line').max(100);

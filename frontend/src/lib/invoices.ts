@@ -18,6 +18,7 @@ export interface InvoiceItem {
   description: string;
   quantity: number;
   unitPriceCents: number;
+  taxable: boolean;
   amountCents: number;
 }
 
@@ -129,6 +130,7 @@ export interface Line {
   description: string;
   quantity: string;
   unitPrice: string;
+  taxable: boolean;
 }
 
 /** Null while the line is not finished. */
@@ -140,8 +142,9 @@ export function lineTotal(line: Line): number | null {
 
 /** The totals while typing. Unfinished lines count as nothing. */
 export function previewTotals(lines: readonly Line[], tax: string) {
-  const subtotalCents = lines.reduce((sum, line) => sum + (lineTotal(line) ?? 0), 0);
-  const taxCents = divide(subtotalCents * (parseTax(tax) ?? 0), 100_000);
+  const sum = (some: readonly Line[]) => some.reduce((total, line) => total + (lineTotal(line) ?? 0), 0);
+  const subtotalCents = sum(lines);
+  const taxCents = divide(sum(lines.filter((line) => line.taxable)) * (parseTax(tax) ?? 0), 100_000);
   return { subtotalCents, taxCents, totalCents: subtotalCents + taxCents };
 }
 
@@ -153,9 +156,10 @@ export function startLines(invoice?: FullInvoice, job?: Job): Line[] {
       description: item.description,
       quantity: String(item.quantity),
       unitPrice: priceText(item.unitPriceCents),
+      taxable: item.taxable,
     }));
   }
-  return [{ key: 0, description: job?.title ?? '', quantity: '1', unitPrice: priceText(job?.amountCents ?? null) }];
+  return [{ key: 0, description: job?.title ?? '', quantity: '1', unitPrice: priceText(job?.amountCents ?? null), taxable: true }];
 }
 
 /** Turns the form into an API request, or into messages by field, named as the API names them. */
@@ -191,7 +195,7 @@ export function readInvoiceForm(
     if (quantity === null) errors[`items.${i}.quantity`] = 'Enter a number like 1 or 2.5';
     if ('error' in price) errors[`items.${i}.unitPriceCents`] = price.error;
     else if (price.cents === null) errors[`items.${i}.unitPriceCents`] = 'Enter a price';
-    return { description, quantity, unitPriceCents: 'cents' in price ? price.cents : null };
+    return { description, quantity, unitPriceCents: 'cents' in price ? price.cents : null, taxable: line.taxable };
   });
   if (items.length === 0) errors.items = 'Add at least one line';
 
