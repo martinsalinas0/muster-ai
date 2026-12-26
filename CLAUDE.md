@@ -113,8 +113,9 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   never put a token in browser storage, a URL, or a log.
 - Any call that changes the refresh cookie runs under the lock in `api.ts`.
 - Pages may hide what a role cannot do, but the API enforces it.
-- Reuse the components in `src/components`. Look: charcoal header, white pages,
-  orange buttons with dark text. Every page must work at phone width.
+- Reuse the components in `src/components`. Look: charcoal header and side menu, white
+  pages, orange buttons with dark text. Every page must work at phone width.
+- Staff get the side menu (`src/lib/menu.ts`); customers and contractors a top menu.
 
 ## Database
 - Plain SQL migrations in `backend/migrations`, numbered `NNNN_name.sql`,

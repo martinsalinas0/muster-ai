@@ -69,7 +69,13 @@ The value is fixed when the app is built.
 - `src/components/with-record.tsx`: loads one record or says it is missing
 - `src/components/person-picker.tsx`: search box to choose a person
 - `src/components/ui.tsx`: buttons, fields, and messages
-- `src/app/(app)/layout.tsx`: header and menu of every logged-in page
+- `src/lib/roles.ts`: what each role counts as (`isStaff`, `isManager`, `seesInvoices`)
+- `src/lib/menu.ts`: the side menu's categories and links for each role, and which one is current
+- `src/components/side-menu.tsx`: the side menu for owners, admins, and employees. It collapses
+  to icons, and slides in from a Menu button on small screens. The browser remembers, in
+  `localStorage`, only whether it is collapsed and which categories are open
+- `src/app/(app)/layout.tsx`: frame of every logged-in page: the side menu for staff, and a
+  menu across the top for customers and contractors
 
 ## Sessions
 

@@ -1,0 +1,102 @@
+import type { User } from './api';
+import { INVOICE_STATUSES, invoiceStatusNames, invoicesHref } from './invoices';
+import { JOB_STATUSES, jobQuery, statusNames } from './jobs';
+import { KINDS } from './people';
+import { QUOTE_STATUSES, quoteStatusNames, quotesHref } from './quotes';
+import { seesInvoices } from './roles';
+
+export interface MenuLink {
+  href: string;
+  label: string;
+}
+
+export interface Category extends MenuLink {
+  id: 'home' | 'jobs' | 'quotes' | 'invoices' | 'people';
+  /** Empty when the category is a plain link. */
+  links: MenuLink[];
+  /** The links show one list by status, instead of each being its own section. */
+  byStatus?: boolean;
+}
+
+/** The side menu for owners, admins, and employees. */
+export function staffMenu(user: User): Category[] {
+  const jobs: Category = {
+    id: 'jobs',
+    label: 'Jobs',
+    href: '/jobs',
+    byStatus: true,
+    links: [
+      { href: '/jobs', label: 'All' },
+      ...JOB_STATUSES.map((status) => ({
+        href: `/jobs${jobQuery({ search: '', status, page: 1 })}`,
+        label: statusNames[status],
+      })),
+    ],
+  };
+  const money: Category[] = [
+    {
+      id: 'quotes',
+      label: 'Quotes',
+      href: '/quotes',
+      byStatus: true,
+      links: [
+        { href: '/quotes', label: 'All' },
+        ...QUOTE_STATUSES.map((status) => ({ href: quotesHref({ status }), label: quoteStatusNames[status] })),
+      ],
+    },
+    {
+      id: 'invoices',
+      label: 'Invoices',
+      href: '/invoices',
+      byStatus: true,
+      links: [
+        { href: '/invoices', label: 'All' },
+        ...INVOICE_STATUSES.map((status) => ({ href: invoicesHref({ status }), label: invoiceStatusNames[status] })),
+      ],
+    },
+  ];
+  return [
+    { id: 'home', label: 'Home', href: '/', links: [] },
+    jobs,
+    ...(seesInvoices(user) ? money : []),
+    {
+      id: 'people',
+      label: 'People',
+      href: '/customers',
+      links: Object.entries(KINDS).map(([kind, { title }]) => ({ href: `/${kind}`, label: title })),
+    },
+  ];
+}
+
+const within = (pathname: string, href: string) =>
+  pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
+
+/** The category a page belongs to. */
+export const currentCategory = (menu: Category[], pathname: string) =>
+  menu.find(({ href, links }) => [href, ...links.map((link) => link.href)].some((each) => within(pathname, each)));
+
+/** The link to highlight inside a category. A single job, quote, or invoice has none. */
+export function currentLink({ href, links, byStatus }: Category, pathname: string, status: string | null) {
+  if (!byStatus) return links.find((link) => within(pathname, link.href));
+  if (pathname !== href) return undefined;
+  // Like the list itself, a status that does not exist shows everything.
+  return links.find((link) => link.href === `${href}?status=${status}`) ?? links[0];
+}
+
+/** What the browser remembers about the menu. Nothing private belongs here. */
+export interface MenuState {
+  collapsed: boolean;
+  open: string[];
+}
+
+export function readMenuState(saved: string | null): MenuState {
+  try {
+    const { collapsed, open } = JSON.parse(saved ?? '{}');
+    return {
+      collapsed: collapsed === true,
+      open: Array.isArray(open) ? open.filter((id) => typeof id === 'string') : [],
+    };
+  } catch {
+    return { collapsed: false, open: [] };
+  }
+}
