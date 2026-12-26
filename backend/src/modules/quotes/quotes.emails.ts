@@ -14,6 +14,7 @@ export function quoteEmail(
   return {
     to,
     subject: `Quote #${quote.number} from ${company}`,
+    linkText: 'View quote',
     text: [
       `${company} sent you quote #${quote.number}.`,
       [
@@ -21,7 +22,7 @@ export function quoteEmail(
         ...(quote.depositCents ? [`Deposit to start: ${moneyText(quote.depositCents)}`] : []),
         `Valid until: ${dateText(quote.expiresOn)}`,
       ].join('\n'),
-      `See it, and accept or decline it, here:\n${privateLink('quote', token)}`,
+      `To review the quote and accept or decline it, click here:\n${privateLink('quote', token)}`,
       ...closingLines(company, 'quote'),
     ].join('\n\n'),
   };

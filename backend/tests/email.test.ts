@@ -25,7 +25,7 @@ describe('sendViaResend', () => {
       to: ['pat@example.test'],
       subject: 'Hello',
       text: 'secret-link',
-      html: emailHtml('secret-link'),
+      html: emailHtml({ text: 'secret-link' }),
     });
   });
 
@@ -41,22 +41,22 @@ describe('emailHtml', () => {
 
   it('turns the link of every kind of email into a hyperlink', () => {
     const quote = { id: 'q1', number: 1001, totalCents: 500, depositCents: null, expiresOn: '2027-01-31' };
-    expect(hrefs(emailHtml(quoteEmail('a@b.test', 'Co', quote, 'tok').text, APP))).toEqual([
-      [`${APP}/quote#token=tok`, 'See it, and accept or decline it, here'],
-    ]);
-    expect(hrefs(emailHtml(quoteAnsweredEmail('a@b.test', quote, 'accepted').text, APP))).toEqual([
+    expect(emailHtml(quoteEmail('a@b.test', 'Co', quote, 'tok'), APP)).toContain(
+      `<p>To review the quote and accept or decline it, click here: <a href="${APP}/quote#token=tok">View quote</a></p>`,
+    );
+    expect(hrefs(emailHtml(quoteAnsweredEmail('a@b.test', quote, 'accepted'), APP))).toEqual([
       [`${APP}/quotes/q1`, 'See it here'],
     ]);
-    expect(hrefs(emailHtml(resetLinkEmail('a@b.test', 'tok').text, APP))).toEqual([
+    expect(hrefs(emailHtml(resetLinkEmail('a@b.test', 'tok'), APP))).toEqual([
       [`${APP}/reset-password#token=tok`, 'Choose a new password here'],
     ]);
   });
 
   it('keeps line breaks, escapes text, and links nowhere else', () => {
-    expect(emailHtml('Total: $5\nDue: today', APP)).toContain('<p>Total: $5<br>Due: today</p>');
-    expect(emailHtml('Smith & <b>"Sons"</b>', APP)).toContain('Smith &amp; &lt;b&gt;&quot;Sons&quot;&lt;/b&gt;');
+    expect(emailHtml({ text: 'Total: $5\nDue: today' }, APP)).toContain('<p>Total: $5<br>Due: today</p>');
+    expect(emailHtml({ text: 'Smith & <b>"Sons"</b>' }, APP)).toContain('Smith &amp; &lt;b&gt;&quot;Sons&quot;&lt;/b&gt;');
     for (const url of ['https://evil.test/x', `${APP}.evil.test/x`, 'javascript:alert(1)']) {
-      expect(emailHtml(`See it here:\n${url}`, APP)).not.toContain('<a ');
+      expect(emailHtml({ text: `See it here:\n${url}` }, APP)).not.toContain('<a ');
     }
   });
 });
