@@ -21,11 +21,27 @@ export interface InvoiceItem {
   amountCents: number;
 }
 
+export const paymentMethodNames = {
+  cash: 'Cash',
+  check: 'Check',
+  card: 'Card',
+  bank_transfer: 'Bank transfer',
+  other: 'Other',
+};
+
 export interface Payment {
   id: string;
   amountCents: number;
   receivedOn: string;
+  /** Null if it was recorded before methods existed. */
+  method: keyof typeof paymentMethodNames | null;
+  /** A check or receipt number. */
+  reference: string | null;
 }
+
+/** How it was paid, such as "Check 1042". Empty if nobody recorded it. */
+export const paymentText = ({ method, reference }: Pick<Payment, 'method' | 'reference'>) =>
+  [method && paymentMethodNames[method], reference].filter(Boolean).join(' ');
 
 /** An invoice in a list. Dates without a time look like 2027-01-31. */
 export interface Invoice {
@@ -207,7 +223,10 @@ export function readPaymentForm(
   else if (amountCents > owedCents) errors.amountCents = 'This is more than what is still owed';
   const receivedOn = submitted.receivedOn ?? '';
   if (!receivedOn) errors.receivedOn = 'Enter a date';
-  return Object.keys(errors).length > 0 ? { errors } : { body: { amountCents, receivedOn } };
+  const method = submitted.method ?? '';
+  if (!method) errors.method = 'Choose how it was paid';
+  const reference = (submitted.reference ?? '').trim() || null;
+  return Object.keys(errors).length > 0 ? { errors } : { body: { amountCents, receivedOn, method, reference } };
 }
 
 export interface InvoiceFilters {

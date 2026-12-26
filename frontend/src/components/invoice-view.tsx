@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { formatDate, taxText, type InvoiceDocument } from '@/lib/invoices';
+import { formatDate, paymentText, taxText, type InvoiceDocument } from '@/lib/invoices';
 import { formatDay, formatMoney } from '@/lib/jobs';
 import { Detail } from './detail';
 import { CompanyLines, Logo } from './company-lines';
@@ -70,7 +70,7 @@ export function InvoiceView({ invoice, customer, job, children }: Props) {
         )}
         <TotalRow label="Total" cents={invoice.totalCents} strong />
         {invoice.payments.map((payment, i) => (
-          <TotalRow key={i} label={`Paid ${formatDate(payment.receivedOn)}`} cents={-payment.amountCents} />
+          <TotalRow key={i} label={`Paid ${formatDate(payment.receivedOn)}`} note={paymentText(payment)} cents={-payment.amountCents} />
         ))}
         {invoice.payments.length > 0 && (
           <TotalRow label="Amount due" cents={invoice.totalCents - invoice.paidCents} strong />
@@ -82,10 +82,13 @@ export function InvoiceView({ invoice, customer, job, children }: Props) {
   );
 }
 
-export function TotalRow({ label, cents, strong }: { label: string; cents: number; strong?: boolean }) {
+export function TotalRow({ label, note, cents, strong }: { label: string; note?: string; cents: number; strong?: boolean }) {
   return (
     <div className={`flex justify-between gap-6 ${strong ? 'border-t-2 border-charcoal pt-1 text-xl font-bold' : ''}`}>
-      <dt>{label}</dt>
+      <dt className="min-w-0 break-words">
+        {label}
+        {note && <span className="block text-base text-stone-600">{note}</span>}
+      </dt>
       <dd className="tabular-nums">{formatMoney(cents)}</dd>
     </div>
   );

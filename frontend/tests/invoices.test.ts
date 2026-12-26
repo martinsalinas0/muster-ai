@@ -5,6 +5,7 @@ import {
   invoicesHref,
   invoicesPath,
   parseQuantity,
+  paymentText,
   parseTax,
   previewTotals,
   readInvoiceFilters,
@@ -103,11 +104,21 @@ describe('the invoice form', () => {
 
 describe('the payment form', () => {
   it('takes part of what is owed, but not more', () => {
-    const read = (amountCents: string, receivedOn = '2027-01-05') => readPaymentForm({ amountCents, receivedOn }, 5000);
-    expect(read('20')).toEqual({ body: { amountCents: 2000, receivedOn: '2027-01-05' } });
+    const read = (amountCents: string, receivedOn = '2027-01-05', method = 'check') =>
+      readPaymentForm({ amountCents, receivedOn, method, reference: ' 1042 ' }, 5000);
+    expect(read('20')).toEqual({
+      body: { amountCents: 2000, receivedOn: '2027-01-05', method: 'check', reference: '1042' },
+    });
+    expect(read('20', '2027-01-05', '')).toHaveProperty('errors.method');
     for (const bad of ['', '0', '50.01', '-1']) expect(read(bad), bad).toHaveProperty('errors.amountCents');
     expect(read('20', '')).toHaveProperty('errors.receivedOn');
   });
+});
+
+it('says how something was paid', () => {
+  expect(paymentText({ method: 'check', reference: '1042' })).toBe('Check 1042');
+  expect(paymentText({ method: 'bank_transfer', reference: null })).toBe('Bank transfer');
+  expect(paymentText({ method: null, reference: null })).toBe('');
 });
 
 describe('filters', () => {

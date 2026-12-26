@@ -2,9 +2,9 @@
 
 import { useRef, useState } from 'react';
 import { Confirm } from '@/components/confirm';
-import { Button, Field, FormError, linkClass } from '@/components/ui';
+import { Button, Field, FormError, Select, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { dayFromNow, formatDate, readPaymentForm, type FullInvoice, type Payment } from '@/lib/invoices';
+import { dayFromNow, formatDate, paymentMethodNames, paymentText, readPaymentForm, type FullInvoice, type Payment } from '@/lib/invoices';
 import { priceText } from '@/lib/job-form';
 import { formatMoney } from '@/lib/jobs';
 import { useForm } from '@/lib/use-form';
@@ -46,6 +46,24 @@ export function PaymentForm({ invoice, onSaved, onCancel }: FormProps) {
           defaultValue={dayFromNow()}
           error={form.fields.receivedOn}
         />
+        <Select label="How it was paid" name="method" required defaultValue="" error={form.fields.method}>
+          <option value="" disabled>
+            Choose one
+          </option>
+          {Object.entries(paymentMethodNames).map(([value, name]) => (
+            <option key={value} value={value}>
+              {name}
+            </option>
+          ))}
+        </Select>
+        <Field
+          label="Check or receipt number"
+          name="reference"
+          maxLength={100}
+          autoComplete="off"
+          hint="Optional. The customer sees it. Never enter a card number."
+          error={form.fields.reference}
+        />
       </div>
       <FormError>{form.message}</FormError>
       <div className="flex flex-wrap gap-3">
@@ -76,6 +94,7 @@ export function Payments({ invoice, onChanged }: { invoice: FullInvoice; onChang
             <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1">
               <span>
                 <strong className="tabular-nums">{formatMoney(payment.amountCents)}</strong> on {formatDate(payment.receivedOn)}
+                {paymentText(payment) && <span className="block break-words text-stone-600">{paymentText(payment)}</span>}
               </span>
               <button
                 type="button"

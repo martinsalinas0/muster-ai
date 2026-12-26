@@ -44,7 +44,7 @@ const draft = (changes: Record<string, unknown> = {}) => ({
 });
 
 const pay = (id: string, amountCents: number, s = owner) =>
-  call(s, 'post', `/${id}/payments`, { amountCents, receivedOn: '2027-01-15' });
+  call(s, 'post', `/${id}/payments`, { amountCents, receivedOn: '2027-01-15', method: 'cash' });
 
 async function make(changes: Record<string, unknown> = {}, ...actions: Step[]) {
   const res = await call(owner, 'post', '', draft(changes));
@@ -216,7 +216,9 @@ describe('sending, paying, voiding, and deleting', () => {
     const part = await pay(id, 5000);
     expect(part.status).toBe(201);
     expect(part.body.data).toMatchObject({ status: 'sent', paidCents: 5000, depositCents: 5000, paidAt: null });
-    expect(part.body.data.payments).toEqual([{ id: expect.any(String), amountCents: 5000, receivedOn: '2027-01-15' }]);
+    expect(part.body.data.payments).toEqual([
+      { id: expect.any(String), amountCents: 5000, receivedOn: '2027-01-15', method: 'cash', reference: null },
+    ]);
 
     expect((await pay(id, totalCents - 5000 + 1)).status).toBe(400);
     const full = (await pay(id, totalCents - 5000)).body.data;
@@ -256,8 +258,24 @@ describe('sending, paying, voiding, and deleting', () => {
     expect((await pay((await make({}, 'send', 'void')).id, 1)).status).toBe(409);
     const { id } = await make({}, 'send');
     for (const body of [{ amountCents: 0 }, { amountCents: 1.5 }, { amountCents: 1, receivedOn: 'x' }, {}]) {
-      expect((await call(owner, 'post', `/${id}/payments`, { receivedOn: '2027-01-15', ...body })).status).toBe(400);
+      expect((await call(owner, 'post', `/${id}/payments`, { receivedOn: '2027-01-15', method: 'cash', ...body })).status).toBe(400);
     }
+  });
+
+  it('records how it was paid, but never a card number', async () => {
+    const { id } = await make({}, 'send');
+    const record = (body: object) =>
+      call(owner, 'post', `/${id}/payments`, { amountCents: 1, receivedOn: '2027-01-15', ...body });
+    for (const method of ['cash', 'check', 'card', 'bank_transfer', 'other']) {
+      expect((await record({ method })).status, method).toBe(201);
+    }
+    const res = await record({ method: 'check', reference: ' 1042 ' });
+    expect(res.body.data.payments.at(-1)).toMatchObject({ method: 'check', reference: '1042' });
+    for (const reference of ['4242424242424242', 'visa 4242 4242 4242 4242', '3782-822463-10005', 'x'.repeat(101)]) {
+      expect((await record({ method: 'card', reference })).status, reference).toBe(400);
+    }
+    expect((await record({ method: 'bitcoin' })).status).toBe(400);
+    expect((await record({})).status).toBe(400);
   });
 
   it('deletes drafts only', async () => {
