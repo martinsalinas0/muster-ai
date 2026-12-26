@@ -9,7 +9,8 @@ Multi-tenant field service management app for home service companies.
 ## Setup
 
 Requirements: Node 24+, a Neon project with two databases or branches
-(dev and test).
+(dev and test). When creating a Neon branch, turn off automatic expiry: an expired
+branch is deleted along with its data.
 
 ```sh
 cd backend
@@ -40,7 +41,7 @@ Set these in `backend/.env` (never committed). See `backend/.env.example`.
 | `TEST_DATABASE_URL` | for tests | | Separate database whose name contains `test`; **tests erase everything in it** |
 | `JWT_ACCESS_SECRET` | yes | | Random string of at least 32 characters |
 | `CORS_ORIGINS` | in production | `http://localhost:3000` | Comma-separated browser origins allowed to call the API |
-| `APP_URL` | in production | `http://localhost:3000` | Address of the frontend, used in password reset links; must be `https` in production |
+| `APP_URL` | in production | `http://localhost:3000` | Address of the frontend, used in the links in emails; must be `https` in production |
 | `RESEND_API_KEY` | in production | | Resend API key; without one, development prints emails to the terminal |
 | `EMAIL_FROM` | with a Resend key | | Sender, for example `Muster <no-reply@example.com>`, on a domain verified in Resend |
 | `NODE_ENV` | in production | `development` | Set to `production` when deployed: makes the refresh cookie HTTPS-only and blocks the seed script |
@@ -277,6 +278,9 @@ login address. Active admins get it too if the owner turns on
 and a link that needs a login. An answer the company records itself sends nothing.
 If the email fails, the answer still counts. The new job shows up on the dashboard
 as needing attention, because nobody is assigned to it yet.
+
+Every email is sent as HTML with a clickable link, and as plain text for mail
+programs that need it. Only addresses under `APP_URL` become links.
 
 Contractor emails are unique within a company. Login emails are unique across
 all companies.
