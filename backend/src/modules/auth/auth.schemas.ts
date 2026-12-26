@@ -35,7 +35,7 @@ export const resetPasswordSchema = z.strictObject({
 
 export const changePasswordSchema = z.strictObject({ currentPassword: existingPassword, newPassword: passwordSchema });
 
-/** Renames the caller, or their company. */
+/** Renames the caller. */
 export const renameSchema = z.strictObject({ name: nameSchema });
 
 export const changeEmailSchema = z.strictObject({ currentPassword: existingPassword, email: emailSchema });

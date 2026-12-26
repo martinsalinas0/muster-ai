@@ -7,7 +7,7 @@ import { mailer } from '../../lib/email.ts';
 import { conflict, emailFailed, invalidReference, notFound, validationError } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { generateOpaqueToken } from '../../lib/tokens.ts';
-import { findCompany } from '../auth/auth.repo.ts';
+import { findDetails } from '../company/company.repo.ts';
 import { findById as findJob } from '../jobs/jobs.repo.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
 import { invoiceEmail } from './invoices.emails.ts';
@@ -34,7 +34,8 @@ function present<T extends repo.Invoice>(invoice: T, scope: Scope) {
 async function load(db: Queryable, companyId: string, id: string, vis: repo.Visibility = {}) {
   const invoice = await repo.findById(db, companyId, id, vis);
   if (!invoice) throw notFound('Invoice');
-  return { ...invoice, items: await repo.listItems(db, companyId, id) };
+  const company = (await findDetails(db, companyId))!;
+  return { ...invoice, company, items: await repo.listItems(db, companyId, id) };
 }
 
 export async function list(auth: AuthContext, scope: Scope, q: ListInvoicesInput) {
@@ -51,11 +52,11 @@ export const get = async (auth: AuthContext, scope: Scope, id: string) =>
 
 /** What the holder of a private link sees: the invoice itself, without any ids. */
 export async function getForLink(companyId: string, id: string) {
-  const [invoice, company] = await Promise.all([load(pool, companyId, id), findCompany(pool, companyId)]);
+  const invoice = await load(pool, companyId, id);
   const { number, customerName, customerAddress, jobTitle, issuedOn, dueOn, message, taxMillipercent, items } = invoice;
-  const { subtotalCents, taxCents, totalCents, paidAt, status } = invoice;
+  const { company, subtotalCents, taxCents, totalCents, paidAt, status } = invoice;
   return {
-    companyName: company!.name,
+    company,
     ...{ number, status, customerName, customerAddress, jobTitle, issuedOn, dueOn, message, taxMillipercent, items },
     ...{ subtotalCents, taxCents, totalCents, paidAt },
   };
@@ -190,7 +191,7 @@ export async function email({ companyId }: AuthContext, id: string, to: string) 
     if (invoice.status === 'void') throw conflict('A void invoice cannot be emailed');
     const noteId = await recordCustomerEmail(client, companyId, id);
     const previous = await repo.setLink(client, companyId, id, hash);
-    return { invoice, previous, noteId, company: await findCompany(client, companyId) };
+    return { invoice, previous, noteId, company: await findDetails(client, companyId) };
   });
   try {
     await mailer.send(invoiceEmail(to, company!.name, invoice, token));

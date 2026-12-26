@@ -37,7 +37,7 @@ The value is fixed when the app is built.
 | `/customers`, `/employees`, `/contractors` | owner, admin, employee | Lists with search and pages |
 | `/customers/[id]` and so on | owner, admin, employee | One person. Owners also manage their login, deactivate, delete, and choose admins |
 | `/customers/new`, `/customers/[id]/edit` and so on | owner; admin except for employees; employee for customers | Add or edit a person |
-| `/account` | logged in | Change your own login email and password; owners also change their name and the company's |
+| `/account` | logged in | Change your own login email and password; owners also change their name, and the company's name, contact details, and logo |
 | `/signup` | logged out | Create a company and its owner |
 | `/login` | logged out | Log in |
 | `/forgot-password` | anyone | Ask for a reset link |
@@ -54,6 +54,7 @@ The value is fixed when the app is built.
 - `src/lib/dashboard.ts`: the dashboard's data and month names
 - `src/lib/job-form.ts`: turns the job form into an API request (prices, times)
 - `src/lib/invoices.ts`: statuses, totals while typing, and the invoice form
+- `src/lib/logo.ts`: shrinks a chosen picture to a small PNG in the browser
 - `src/lib/notes.ts`: turns the note form into an API request; notes start internal
 - `src/lib/people.ts`: the three kinds of people, their fields, and who may manage them;
   `src/app/(app)/[kind]` has one set of pages for all three

@@ -11,6 +11,16 @@ export interface Company {
   name: string;
 }
 
+/** How a company appears on its invoices. */
+export interface CompanyDetails {
+  name: string;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  /** A PNG as a data URL. */
+  logo: string | null;
+}
+
 interface SessionData {
   user: User;
   accessToken: string;

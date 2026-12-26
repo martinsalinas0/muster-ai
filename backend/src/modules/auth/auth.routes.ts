@@ -13,6 +13,8 @@ import {
   renameSchema,
   resetPasswordSchema,
 } from './auth.schemas.ts';
+import { updateCompanySchema } from '../company/company.schemas.ts';
+import * as company from '../company/company.service.ts';
 import * as service from './auth.service.ts';
 
 export const REFRESH_COOKIE = 'muster_rt';
@@ -107,8 +109,12 @@ export function authRouter(options: { rateLimit: { limit: number; refreshLimit: 
     ok(res, await service.renameSelf(getAuth(req), parse(renameSchema, req.body).name));
   });
 
+  router.get('/company', authenticate, requirePermission('company:update'), async (req, res) => {
+    ok(res, await company.get(getAuth(req)));
+  });
+
   router.patch('/company', authenticate, requirePermission('company:update'), async (req, res) => {
-    ok(res, await service.renameCompany(getAuth(req), parse(renameSchema, req.body).name));
+    ok(res, await company.update(getAuth(req), parse(updateCompanySchema, req.body)));
   });
 
   return router;

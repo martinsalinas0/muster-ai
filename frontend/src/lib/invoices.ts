@@ -1,3 +1,4 @@
+import type { CompanyDetails } from './api';
 import { parsePrice, priceText } from './job-form';
 import type { Job } from './jobs';
 
@@ -48,6 +49,7 @@ export interface Invoice {
 }
 
 export interface FullInvoice extends Invoice {
+  company: CompanyDetails;
   items: InvoiceItem[];
 }
 

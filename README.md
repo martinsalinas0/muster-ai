@@ -83,7 +83,8 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /auth/change-email | Change your own login email (`currentPassword`, `email`); returns a new session |
 | GET | /auth/me | Current user, company, and linked employee/contractor/customer profile |
 | PATCH | /auth/me | Change your own name (`name`); owners only, others are renamed on their record |
-| PATCH | /auth/company | Change the company's name (`name`); owners only |
+| GET | /auth/company | The company's name, address, phone, email, and logo; owners only |
+| PATCH | /auth/company | Change any of them (`name`, `address`, `phone`, `email`, `logo`); owners only |
 | GET | /users/:id | A person's login email and role; `:id` is the `userId` on their record |
 | POST | /users/:id/reset-link | Email a person a reset link |
 | PATCH | /users/:id/email | Correct a person's login email (`email`) |
@@ -179,7 +180,7 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Invoices: create, update, mark, void, delete drafts | yes | yes | no | no | no |
 | Own login: change password, email | yes | yes | yes | yes | yes |
 | Own name (others are renamed on their record) | yes | no | no | no | no |
-| Company name | yes | no | no | no | no |
+| Company name, details, and logo | yes | no | no | no | no |
 | Other people's logins: view, give, send link, set email or password | yes, except owners | no | no | no | no |
 
 The source of truth is `backend/src/auth/permissions.ts`. Nobody can ever reach
@@ -220,6 +221,10 @@ The server works out every total. A line is `quantity` (up to two decimals) time
 `unitPriceCents`; tax is worked out once, on the subtotal, from `taxMillipercent`
 (8875 is 8.875%). `issuedOn` and `dueOn` are dates without a time. Payments are
 recorded by hand; nothing is charged.
+
+Every invoice comes with its `company`: the name, address, phone, email, and logo
+it has now. `logo` is a PNG data URL of at most 90,000 characters and 1000 pixels a
+side; the frontend shrinks larger pictures first.
 
 An emailed invoice has a private link to `APP_URL/invoice#token=...` that works
 without a login. Only its hash is stored. A new email replaces the link, and

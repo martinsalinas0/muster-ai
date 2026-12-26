@@ -40,7 +40,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
    pre-authentication lookups in `modules/auth/auth.repo.ts` (user by
    globally unique email, refresh token and password reset token by globally
    unique hash), the private link lookups in `modules/public/public.repo.ts`
-   (by globally unique hash), and reading, creating, or renaming the
+   (by globally unique hash), and reading, creating, or changing the
    `companies` row itself.
 5. The database backs this up: tenant tables have `UNIQUE (company_id, id)`
    and cross-table references use composite foreign keys that include

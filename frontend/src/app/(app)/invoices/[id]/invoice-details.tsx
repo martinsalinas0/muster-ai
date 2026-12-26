@@ -18,7 +18,7 @@ function Details({ loaded }: { loaded: FullInvoice }) {
   const [invoice, setInvoice] = useState(loaded);
   return (
     <UserOnly>
-      {({ user, company }) => (
+      {({ user }) => (
         <>
           <p className="mb-5 print:hidden">
             <Link href="/invoices" className={linkClass}>
@@ -27,7 +27,6 @@ function Details({ loaded }: { loaded: FullInvoice }) {
           </p>
           <InvoiceView
             invoice={invoice}
-            companyName={company.name}
             customer={
               isManager(user) && (
                 <Link href={`/customers/${invoice.customerId}`} className={linkClass}>

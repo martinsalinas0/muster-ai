@@ -61,7 +61,7 @@ describe('emailing an invoice', () => {
 
     const seen = await open(lastToken());
     expect(seen.status).toBe(200);
-    expect(seen.body.data).toMatchObject({ number, companyName: 'mail-a Services', message: 'SECRET MESSAGE', totalCents: 123456 });
+    expect(seen.body.data).toMatchObject({ number, company: { name: 'mail-a Services' }, message: 'SECRET MESSAGE', totalCents: 123456 });
     for (const hidden of ['id', 'customerId', 'jobId', 'customerEmail', 'emailedTo', 'companyId']) {
       expect(seen.body.data).not.toHaveProperty(hidden);
     }

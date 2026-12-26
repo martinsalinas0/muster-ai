@@ -231,14 +231,6 @@ export async function findCompany(db: Queryable, companyId: string): Promise<{ i
   return rows[0];
 }
 
-export async function renameCompany(db: Queryable, companyId: string, name: string) {
-  const { rows } = await db.query<{ id: string; name: string }>(
-    'UPDATE companies SET name = $2 WHERE id = $1 RETURNING id, name',
-    [companyId, name],
-  );
-  return rows[0];
-}
-
 export async function insertRefreshToken(
   db: Queryable,
   companyId: string,

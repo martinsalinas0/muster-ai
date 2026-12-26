@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import { formatDate, taxText, type InvoiceDocument } from '@/lib/invoices';
 import { formatDay, formatMoney } from '@/lib/jobs';
 import { Detail } from './detail';
+import { CompanyLines, Logo } from './company-lines';
 import { InvoiceBadge } from './invoice-badge';
 
 interface Props {
   invoice: InvoiceDocument;
-  companyName: string;
   /** The names as links, for those who can open them. */
   customer?: ReactNode;
   job?: ReactNode;
@@ -18,14 +18,17 @@ const columns =
   'grid grid-cols-[minmax(0,1fr)_auto] gap-x-5 sm:grid-cols-[minmax(0,1fr)_5rem_7rem_8rem] print:grid-cols-[minmax(0,1fr)_5rem_7rem_8rem]';
 
 /** An invoice as everyone sees it, on screen and on paper. */
-export function InvoiceView({ invoice, companyName, customer, job, children }: Props) {
+export function InvoiceView({ invoice, customer, job, children }: Props) {
   return (
     <>
+      <Logo company={invoice.company} />
       <InvoiceBadge invoice={invoice} />
       <h1 className="mt-2 text-4xl">Invoice #{invoice.number}</h1>
-      <p className="mt-1 text-lg break-words">From {companyName}</p>
       <div className="mt-5 print:hidden">{children}</div>
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2 print:grid-cols-2">
+        <Detail label="From">
+          <CompanyLines company={invoice.company} />
+        </Detail>
         <Detail label="Bill to">
           {customer || invoice.customerName}
           {invoice.customerAddress && <span className="block font-normal">{invoice.customerAddress}</span>}

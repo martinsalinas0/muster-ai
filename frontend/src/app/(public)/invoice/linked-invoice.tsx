@@ -7,9 +7,9 @@ import { WithLink } from '../with-link';
 
 export function LinkedInvoice() {
   return (
-    <WithLink<InvoiceDocument & { companyName: string }> what="invoice">
+    <WithLink<InvoiceDocument> what="invoice">
       {(invoice) => (
-        <InvoiceView invoice={invoice} companyName={invoice.companyName}>
+        <InvoiceView invoice={invoice}>
           <PrintButton />
         </InvoiceView>
       )}
