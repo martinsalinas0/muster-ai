@@ -3,8 +3,8 @@
 Multi-tenant field service management app for home service companies.
 
 - `backend/`: Express 5 + TypeScript + PostgreSQL (Neon) API
-- `frontend/`: Next.js web app; so far logins, jobs, job notes, people, and what
-  customers and contractors see
+- `frontend/`: Next.js web app; so far logins, jobs, job notes, people, what
+  customers and contractors see, and account settings
 
 ## Setup
 
@@ -79,6 +79,8 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /auth/change-password | Change your own password (`currentPassword`, `newPassword`); returns a new session |
 | POST | /auth/change-email | Change your own login email (`currentPassword`, `email`); returns a new session |
 | GET | /auth/me | Current user, company, and linked employee/contractor/customer profile |
+| PATCH | /auth/me | Change your own name (`name`); owners only, others are renamed on their record |
+| PATCH | /auth/company | Change the company's name (`name`); owners only |
 | GET | /users/:id | A person's login email and role; `:id` is the `userId` on their record |
 | POST | /users/:id/reset-link | Email a person a reset link |
 | PATCH | /users/:id/email | Correct a person's login email (`email`) |
@@ -156,6 +158,8 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Job notes: create, update | yes | yes | no | no |
 | Job notes: delete | yes | no | no | no |
 | Own login: change password, email | yes | yes | yes | yes |
+| Own name (others are renamed on their record) | yes | no | no | no |
+| Company name | yes | no | no | no |
 | Other people's logins: view, give, send link, set email or password | yes, except owners | no | no | no |
 
 The source of truth is `backend/src/auth/permissions.ts`. Nobody can ever reach
@@ -222,6 +226,5 @@ An owner can set a new one instead.
 ## Known limits
 
 - A new login email takes effect at once, without confirming that it works.
-- The company name and an owner's own name cannot be changed.
 - Rate limits are kept in memory per process. Use a shared store before running
   more than one instance.

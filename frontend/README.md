@@ -33,6 +33,7 @@ The value is fixed when the app is built.
 | `/customers`, `/employees`, `/contractors` | owner, employee | Lists with search and pages |
 | `/customers/[id]` and so on | owner, employee | One person. Owners also manage their login, deactivate, and delete |
 | `/customers/new`, `/customers/[id]/edit` and so on | owner; employee for customers | Add or edit a person |
+| `/account` | logged in | Change your own login email and password; owners also change their name and the company's |
 | `/signup` | logged out | Create a company and its owner |
 | `/login` | logged out | Log in |
 | `/forgot-password` | anyone | Ask for a reset link |
@@ -74,5 +75,4 @@ Only a 401 ends the session. If the API cannot be reached, the page says so and
 offers to try again.
 
 `/auth/change-password` and `/auth/change-email` return a new access token and
-set a new cookie. When those pages are built, run both under the same lock and
-store the new token, as `login` does.
+set a new cookie, so `api.ts` runs both under the same lock.

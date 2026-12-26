@@ -5,8 +5,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, jobs, job notes, people, and the
-  customers' and contractors' own view of their jobs.
+  a time; so far it has the logins, jobs, job notes, people, the customers'
+  and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
 
@@ -39,7 +39,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
    The only queries allowed outside `tenantQuery` are the three
    pre-authentication lookups in `modules/auth/auth.repo.ts` (user by
    globally unique email, refresh token and password reset token by globally
-   unique hash) and reading or creating the `companies` row itself.
+   unique hash) and reading, creating, or renaming the
+   `companies` row itself.
 5. The database backs this up: tenant tables have `UNIQUE (company_id, id)`
    and cross-table references use composite foreign keys that include
    `company_id`.

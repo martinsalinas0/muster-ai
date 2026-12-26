@@ -16,6 +16,8 @@ interface SessionValue {
   login: (input: Parameters<typeof api.login>[0]) => Promise<void>;
   register: (input: Parameters<typeof api.register>[0]) => Promise<void>;
   logout: () => Promise<void>;
+  /** Shows a saved change to the person or their company. */
+  update: (changed: { user?: User; company?: Company }) => void;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -75,6 +77,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       register: async (input) => {
         const { user, company } = await api.register(input);
         change({ status: 'user', user, company });
+      },
+      update: (changed) => {
+        latest.current++;
+        setState((now) => (now.status === 'user' ? { ...now, ...changed } : now));
       },
       logout: async () => {
         await api.logout();
