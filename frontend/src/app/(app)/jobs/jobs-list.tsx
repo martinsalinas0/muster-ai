@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import type { FormEvent } from 'react';
 import { Problem, Waiting } from '@/components/gate';
 import { StatusBadge } from '@/components/status-badge';
-import { linkClass } from '@/components/ui';
+import { buttonClass, linkClass } from '@/components/ui';
 import { JOB_STATUSES, formatSchedule, jobQuery, readJobFilters, statusNames, type Job, type Page } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { useLoad } from '@/lib/use-load';
@@ -27,7 +27,12 @@ export function JobsList() {
 
   return (
     <>
-      <h1 className="text-4xl">Jobs</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-4xl">Jobs</h1>
+        <Link href="/jobs/new" className={buttonClass()}>
+          New job
+        </Link>
+      </div>
       <form
         // Starts over when the address changes, for example on Back.
         key={`${filters.status} ${filters.search}`}
@@ -92,7 +97,12 @@ function Results({ data, filters }: { data: Page<Job>; filters: ReturnType<typeo
             </p>
           </>
         ) : (
-          <p>No jobs yet.</p>
+          <p>
+            No jobs yet.{' '}
+            <Link href="/jobs/new" className={linkClass}>
+              Create the first one
+            </Link>
+          </p>
         )}
       </div>
     );

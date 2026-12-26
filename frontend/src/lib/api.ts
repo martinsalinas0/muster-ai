@@ -37,6 +37,9 @@ export class ApiError extends Error {
 
 function readFields(details: unknown): Record<string, string> {
   const fields: Record<string, string> = {};
+  // INVALID_REFERENCE names one field.
+  const field = (details as { field?: unknown } | null | undefined)?.field;
+  if (typeof field === 'string') fields[field] = 'No longer exists';
   if (!Array.isArray(details)) return fields;
   for (const d of details as { path?: unknown; message?: unknown }[]) {
     if (typeof d?.path === 'string' && typeof d.message === 'string') fields[d.path] ??= d.message;

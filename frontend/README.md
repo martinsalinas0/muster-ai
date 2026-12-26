@@ -27,7 +27,9 @@ The value is fixed when the app is built.
 |---|---|---|
 | `/` | logged in | Sends owners and employees to `/jobs`; others see their company, name, and role |
 | `/jobs` | owner, employee | Jobs, with search, a status filter, and pages, all kept in the address |
-| `/jobs/[id]` | owner, employee | One job |
+| `/jobs/new` | owner, employee | Create a job, and its customer if needed |
+| `/jobs/[id]` | owner, employee | One job; change its status, or delete it (owner only) |
+| `/jobs/[id]/edit` | owner, employee | Edit a job; only the changed fields are sent |
 | `/signup` | logged out | Create a company and its owner |
 | `/login` | logged out | Log in |
 | `/forgot-password` | anyone | Ask for a reset link |
@@ -40,6 +42,8 @@ The value is fixed when the app is built.
 - `src/lib/use-form.ts`: submitting a form and showing its errors
 - `src/components/gate.tsx`: `UserOnly`, `StaffOnly`, and `GuestOnly` pages
 - `src/lib/use-load.ts`: loading data for a page
+- `src/lib/job-form.ts`: turns the job form into an API request (prices, times)
+- `src/components/person-picker.tsx`: search box to choose a person
 - `src/components/ui.tsx`: buttons, fields, and messages
 - `src/app/(app)/layout.tsx`: header and menu of every logged-in page
 

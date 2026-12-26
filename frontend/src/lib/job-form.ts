@@ -1,0 +1,120 @@
+import type { Job } from './jobs';
+
+/** What the job form holds: the API's field names, with every value as text. */
+const FIELDS = [
+  'title',
+  'customerId',
+  'assignedEmployeeId',
+  'contractorId',
+  'scheduledStart',
+  'scheduledEnd',
+  'serviceAddress',
+  'amountCents',
+  'description',
+  'status',
+] as const;
+type FieldName = (typeof FIELDS)[number];
+export type JobValues = Record<FieldName, string>;
+
+export type JobBody = Partial<Record<FieldName, string | number | null>>;
+
+// The API stores cents in a 32-bit integer.
+const MAX_CENTS = 2_147_483_647;
+
+/** Reads a typed price digit by digit, so no cent is lost. Null means blank. */
+export function parsePrice(text: string): { cents: number | null } | { error: string } {
+  const typed = text.trim();
+  if (typed === '') return { cents: null };
+  const match = /^\$?\s*(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d{0,2}))?$/.exec(typed);
+  const whole = match?.[1] ?? '';
+  const part = match?.[2] ?? '';
+  if (!match || whole + part === '') return { error: 'Enter an amount like 149.99' };
+  const cents = Number(whole.replaceAll(',', '') || '0') * 100 + Number(part.padEnd(2, '0'));
+  if (cents > MAX_CENTS) return { error: 'This amount is too large' };
+  return { cents };
+}
+
+export const priceText = (cents: number | null) =>
+  cents === null ? '' : `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
+
+/** An ISO time as a date input shows it, in the device's time zone. */
+export function toLocalInput(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const year = String(d.getFullYear()).padStart(4, '0');
+  return `${year}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** The reverse. A date and time without a zone is read as the device's own. */
+export const fromLocalInput = (text: string) => (text ? new Date(text).toISOString() : null);
+
+export function jobValues(job?: Job): JobValues {
+  return {
+    title: job?.title ?? '',
+    customerId: job?.customerId ?? '',
+    assignedEmployeeId: job?.assignedEmployeeId ?? '',
+    contractorId: job?.contractorId ?? '',
+    scheduledStart: toLocalInput(job?.scheduledStart ?? null),
+    scheduledEnd: toLocalInput(job?.scheduledEnd ?? null),
+    serviceAddress: job?.serviceAddress ?? '',
+    amountCents: priceText(job?.amountCents ?? null),
+    description: job?.description ?? '',
+    status: job?.status ?? 'new',
+  };
+}
+
+const tidy = (text: string | undefined) => (text ?? '').replaceAll('\r\n', '\n').trim();
+
+/**
+ * Turns the submitted form into an API request, or into messages by field.
+ * When editing, the request holds only what changed, so it does not undo
+ * someone else's changes to other fields. It may then be empty.
+ */
+export function readJobForm(
+  submitted: Record<string, string>,
+  job?: Job,
+): { body: JobBody } | { errors: Record<string, string> } {
+  const before = jobValues(job);
+  const values = {} as JobValues;
+  for (const name of FIELDS) values[name] = tidy(submitted[name]);
+  const changed = (name: FieldName) => values[name] !== tidy(before[name]);
+
+  const errors: Record<string, string> = {};
+  if (!values.title) errors.title = 'Enter a title';
+  if (!values.customerId) errors.customerId = 'Choose a customer';
+
+  const price = parsePrice(values.amountCents);
+  if ('error' in price) errors.amountCents = price.error;
+
+  // An untouched time keeps its seconds, which the input does not show.
+  const time = (name: 'scheduledStart' | 'scheduledEnd') =>
+    changed(name) ? fromLocalInput(values[name]) : (job?.[name] ?? null);
+  const start = time('scheduledStart');
+  const end = time('scheduledEnd');
+  if (start && end && new Date(end) < new Date(start)) errors.scheduledEnd = 'The end is before the start';
+
+  if (Object.keys(errors).length > 0) return { errors };
+
+  const all: Record<FieldName, string | number | null> = {
+    title: values.title,
+    customerId: values.customerId,
+    assignedEmployeeId: values.assignedEmployeeId || null,
+    contractorId: values.contractorId || null,
+    scheduledStart: start,
+    scheduledEnd: end,
+    serviceAddress: values.serviceAddress || null,
+    amountCents: 'cents' in price ? price.cents : null,
+    description: values.description || null,
+    status: values.status,
+  };
+  if (!job) return { body: all };
+
+  const body: JobBody = {};
+  for (const name of FIELDS) {
+    // "20" and "20.00" are the same price.
+    const differs = name === 'amountCents' ? all.amountCents !== job.amountCents : changed(name);
+    if (differs) body[name] = all[name];
+  }
+  return { body };
+}

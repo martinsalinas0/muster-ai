@@ -1,0 +1,175 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { PersonPicker } from '@/components/person-picker';
+import { Button, Field, FormError, Select, TextArea, buttonClass, linkClass } from '@/components/ui';
+import { ApiError, api } from '@/lib/api';
+import { jobValues, readJobForm } from '@/lib/job-form';
+import { JOB_STATUSES, statusNames, type Job } from '@/lib/jobs';
+import { addressOf, type Person } from '@/lib/people';
+import { useForm } from '@/lib/use-form';
+import { AddCustomer } from './add-customer';
+
+const LATEST = '9999-12-31T23:59';
+
+const person = (id?: string | null, name?: string | null): Person | null => (id ? { id, name: name ?? 'Unknown' } : null);
+
+/** Creates a job, or edits the given one. */
+export function JobForm({ job }: { job?: Job }) {
+  const router = useRouter();
+  const element = useRef<HTMLFormElement>(null);
+  const [initial] = useState(() => jobValues(job));
+  const [customer, setCustomer] = useState(() => person(job?.customerId, job?.customerName));
+  const [employee, setEmployee] = useState(() => person(job?.assignedEmployeeId, job?.assignedEmployeeName));
+  const [contractor, setContractor] = useState(() => person(job?.contractorId, job?.contractorName));
+  const [address, setAddress] = useState(initial.serviceAddress);
+  const [adding, setAdding] = useState(false);
+  // Stays true while the next page opens, so a job is not created twice.
+  const [saved, setSaved] = useState(false);
+
+  const form = useForm(async (values) => {
+    if (saved) return;
+    const read = readJobForm(values, job);
+    if ('errors' in read) throw new ApiError(0, 'VALIDATION_ERROR', 'Invalid form', read.errors);
+    let id = job?.id;
+    if (!job) id = (await api.request<Job>('POST', '/jobs', read.body)).id;
+    else if (Object.keys(read.body).length > 0) await api.request('PATCH', `/jobs/${job.id}`, read.body);
+    setSaved(true);
+    router.replace(`/jobs/${id}`);
+  });
+
+  useEffect(() => {
+    if (!form.pending) element.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [form.pending]);
+
+  const customerAddress = customer ? addressOf(customer) : '';
+
+  return (
+    <div className="max-w-3xl">
+      <h1 className="text-4xl">{job ? 'Edit job' : 'New job'}</h1>
+      <p className="mt-2 mb-6 text-stone-600">Only the title and the customer are required.</p>
+      <form ref={element} method="post" onSubmit={form.onSubmit} className="space-y-5">
+        <Field
+          label="Title"
+          name="title"
+          defaultValue={initial.title}
+          maxLength={200}
+          required
+          autoComplete="off"
+          error={form.fields.title}
+        />
+        <div>
+          <PersonPicker
+            label="Customer"
+            name="customerId"
+            path="/customers"
+            value={customer}
+            onChange={setCustomer}
+            required
+            error={form.fields.customerId}
+          />
+          <button type="button" onClick={() => setAdding(true)} className={`mt-2 cursor-pointer ${linkClass}`}>
+            Add a new customer
+          </button>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <PersonPicker
+            label="Employee"
+            name="assignedEmployeeId"
+            path="/employees"
+            value={employee}
+            onChange={setEmployee}
+            error={form.fields.assignedEmployeeId}
+          />
+          <PersonPicker
+            label="Contractor"
+            name="contractorId"
+            path="/contractors"
+            value={contractor}
+            onChange={setContractor}
+            error={form.fields.contractorId}
+          />
+          <Field
+            label="Start"
+            name="scheduledStart"
+            type="datetime-local"
+            max={LATEST}
+            defaultValue={initial.scheduledStart}
+            error={form.fields.scheduledStart}
+          />
+          <Field
+            label="End"
+            name="scheduledEnd"
+            type="datetime-local"
+            max={LATEST}
+            defaultValue={initial.scheduledEnd}
+            error={form.fields.scheduledEnd}
+          />
+        </div>
+        <div>
+          <TextArea
+            label="Address"
+            name="serviceAddress"
+            rows={2}
+            maxLength={500}
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            error={form.fields.serviceAddress}
+          />
+          {customerAddress && customerAddress !== address.trim() && (
+            <button
+              type="button"
+              onClick={() => setAddress(customerAddress)}
+              className={`mt-2 cursor-pointer text-left ${linkClass}`}
+            >
+              Use customer&apos;s address: {customerAddress}
+            </button>
+          )}
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field
+            label="Price in dollars"
+            name="amountCents"
+            inputMode="decimal"
+            autoComplete="off"
+            defaultValue={initial.amountCents}
+            error={form.fields.amountCents}
+          />
+          <Select label="Status" name="status" defaultValue={initial.status} error={form.fields.status}>
+            {JOB_STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {statusNames[s]}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <TextArea
+          label="Description"
+          name="description"
+          rows={5}
+          maxLength={5000}
+          defaultValue={initial.description}
+          error={form.fields.description}
+        />
+        <FormError>{form.message}</FormError>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Button pending={form.pending || saved}>{job ? 'Save changes' : 'Create job'}</Button>
+          <Link href={job ? `/jobs/${job.id}` : '/jobs'} className={buttonClass('secondary')}>
+            Cancel
+          </Link>
+        </div>
+      </form>
+      {adding && (
+        <AddCustomer
+          onClose={() => setAdding(false)}
+          onAdded={(added) => {
+            setCustomer(added);
+            setAdding(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}

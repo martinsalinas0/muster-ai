@@ -1,13 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
-import { Problem, Waiting } from '@/components/gate';
+import { useState, type ReactNode } from 'react';
 import { StatusBadge } from '@/components/status-badge';
 import { linkClass } from '@/components/ui';
 import { formatDay, formatMoney, formatSchedule, type Job } from '@/lib/jobs';
-import { messageFor } from '@/lib/messages';
-import { useLoad } from '@/lib/use-load';
+import { WithJob } from '../with-job';
+import { JobActions } from './job-actions';
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -21,34 +20,21 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 const None = ({ children }: { children: ReactNode }) => <span className="font-normal text-stone-600">{children}</span>;
 
 export function JobDetails({ id }: { id: string }) {
-  const { data: job, error, reload } = useLoad<Job>(`/jobs/${encodeURIComponent(id)}`);
+  return <WithJob id={id}>{(job) => <Details loaded={job} />}</WithJob>;
+}
 
-  const back = (
-    <p className="mb-5">
-      <Link href="/jobs" className={linkClass}>
-        All jobs
-      </Link>
-    </p>
-  );
-
-  // A malformed id in the address is refused with 400.
-  if (error && (error.status === 404 || error.status === 400)) {
-    return (
-      <>
-        <h1 className="text-4xl">Job not found</h1>
-        <p className="mt-3 mb-5 text-lg">It may have been deleted, or the address may be wrong.</p>
-        {back}
-      </>
-    );
-  }
-  if (error) return <Problem message={messageFor(error)} retry={reload} />;
-  if (!job) return <Waiting />;
-
+function Details({ loaded }: { loaded: Job }) {
+  const [job, setJob] = useState(loaded);
   return (
     <>
-      {back}
+      <p className="mb-5">
+        <Link href="/jobs" className={linkClass}>
+          All jobs
+        </Link>
+      </p>
       <StatusBadge status={job.status} />
       <h1 className="mt-2 text-4xl break-words">{job.title}</h1>
+      <JobActions job={job} onChanged={setJob} />
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2">
         <Detail label="Customer">{job.customerName}</Detail>
         <Detail label="Price">
