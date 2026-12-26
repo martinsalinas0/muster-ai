@@ -21,9 +21,9 @@ const itemSchema = z.strictObject({
   taxable: z.boolean().default(true),
 });
 
-const items = z.array(itemSchema).min(1, 'Add at least one line').max(100);
-const optionalFields = {
-  jobId: reference.nullable().optional(),
+export const items = z.array(itemSchema).min(1, 'Add at least one line').max(100);
+/** What invoices and quotes both have. */
+export const chargeFields = {
   message: optionalText(2000),
   taxMillipercent: z.number().int().min(0).max(100_000).optional(),
   depositCents: z.number().int().min(1).max(MAX_CENTS).nullable().optional(),
@@ -34,7 +34,8 @@ export const createInvoiceSchema = z.strictObject({
   issuedOn: date,
   dueOn: date,
   items,
-  ...optionalFields,
+  jobId: reference.nullable().optional(),
+  ...chargeFields,
 });
 
 // Dates are compared in the service, against the stored ones.
@@ -44,7 +45,8 @@ export const updateInvoiceSchema = z
     issuedOn: date.optional(),
     dueOn: date.optional(),
     items: items.optional(),
-    ...optionalFields,
+    jobId: reference.nullable().optional(),
+    ...chargeFields,
   })
   .refine(nonEmpty, 'At least one field is required');
 
@@ -86,7 +88,6 @@ export const listInvoicesSchema = z.strictObject({
   timeZone: timeZoneQuery,
 });
 
-export type InvoiceItemInput = z.output<typeof itemSchema>;
 export type CreateInvoiceInput = z.output<typeof createInvoiceSchema>;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export type PaymentInput = z.output<typeof paymentSchema>;

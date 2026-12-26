@@ -14,7 +14,15 @@ interface Texts {
 }
 
 /** Asks on the page before doing something. The action takes it from there. */
-export function Confirm({ question, consequence, confirm, cancel, onCancel, action }: Texts & { action: () => Promise<void> }) {
+export function Confirm({
+  question,
+  consequence,
+  confirm,
+  cancel,
+  onCancel,
+  action,
+  kind = 'danger',
+}: Texts & { action: () => Promise<void>; kind?: 'danger' | 'primary' }) {
   const box = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,14 +47,14 @@ export function Confirm({ question, consequence, confirm, cancel, onCancel, acti
       tabIndex={-1}
       role="group"
       aria-label={question}
-      className="space-y-4 border-l-4 border-red-700 bg-red-50 p-4 outline-none"
+      className={`space-y-4 border-l-4 p-4 outline-none ${kind === 'danger' ? 'border-red-700 bg-red-50' : 'border-brand bg-orange-50'}`}
     >
       <p className="text-lg">
         <strong>{question}</strong> {consequence}
       </p>
       <FormError>{error}</FormError>
       <div className="flex flex-wrap gap-3">
-        <Button kind="danger" inline pending={pending} onClick={run}>
+        <Button kind={kind} inline pending={pending} onClick={run}>
           {confirm}
         </Button>
         <Button kind="secondary" inline disabled={pending} onClick={onCancel}>

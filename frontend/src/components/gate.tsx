@@ -48,12 +48,12 @@ export function StaffOnly({ children }: { children: ReactNode }) {
   return <UserOnly>{({ user }) => (isStaff(user) ? children : <Redirect to="/" />)}</UserOnly>;
 }
 
-/** For pages that create or change invoices. */
+/** For pages that create or change invoices or quotes. */
 export function ManagerOnly({ children }: { children: ReactNode }) {
   return <UserOnly>{({ user }) => (isManager(user) ? children : <Redirect to="/" />)}</UserOnly>;
 }
 
-/** Owners and admins see all invoices, and customers their own. */
+/** Owners and admins see all invoices and quotes, and customers their own. */
 export const seesInvoices = (user: User) => isManager(user) || user.role === 'customer';
 
 export function InvoiceReaders({ children }: { children: ReactNode }) {

@@ -148,10 +148,10 @@ export function previewTotals(lines: readonly Line[], tax: string) {
   return { subtotalCents, taxCents, totalCents: subtotalCents + taxCents };
 }
 
-/** The lines a form starts with: the invoice's, the job's price, or an empty one. */
-export function startLines(invoice?: FullInvoice, job?: Job): Line[] {
-  if (invoice) {
-    return invoice.items.map((item, key) => ({
+/** The lines a form starts with: those of an invoice or quote, the job's price, or an empty one. */
+export function startLines(from?: { items: readonly InvoiceItem[] }, job?: Job): Line[] {
+  if (from) {
+    return from.items.map((item, key) => ({
       key,
       description: item.description,
       quantity: String(item.quantity),
@@ -162,21 +162,10 @@ export function startLines(invoice?: FullInvoice, job?: Job): Line[] {
   return [{ key: 0, description: job?.title ?? '', quantity: '1', unitPrice: priceText(job?.amountCents ?? null), taxable: true }];
 }
 
-/** Turns the form into an API request, or into messages by field, named as the API names them. */
-export function readInvoiceForm(
-  submitted: Record<string, string>,
-  lines: readonly Line[],
-): { body: Record<string, unknown> } | { errors: Record<string, string> } {
-  const read = (name: string) => (submitted[name] ?? '').replaceAll('\r\n', '\n').trim();
-  const errors: Record<string, string> = {};
-  const customerId = read('customerId');
-  const issuedOn = read('issuedOn');
-  const dueOn = read('dueOn');
-  if (!customerId) errors.customerId = 'Choose a customer';
-  if (!issuedOn) errors.issuedOn = 'Enter a date';
-  if (!dueOn) errors.dueOn = 'Enter a date';
-  else if (issuedOn && dueOn < issuedOn) errors.dueOn = 'The due date is before the invoice date';
+type Errors = Record<string, string>;
 
+/** Reads what invoices and quotes both have, and adds a message for each problem. */
+export function readCharges(submitted: Record<string, string>, lines: readonly Line[], errors: Errors) {
   const taxMillipercent = parseTax(submitted.taxMillipercent ?? '');
   if (taxMillipercent === null) errors.taxMillipercent = 'Enter a percentage like 8.25';
 
@@ -199,19 +188,31 @@ export function readInvoiceForm(
   });
   if (items.length === 0) errors.items = 'Add at least one line';
 
-  if (Object.keys(errors).length > 0) return { errors };
   return {
-    body: {
-      customerId,
-      jobId: read('jobId') || null,
-      issuedOn,
-      dueOn,
-      taxMillipercent,
-      depositCents: 'cents' in deposit ? deposit.cents : null,
-      message: read('message') || null,
-      items,
-    },
+    taxMillipercent,
+    depositCents: 'cents' in deposit ? deposit.cents : null,
+    message: (submitted.message ?? '').replaceAll('\r\n', '\n').trim() || null,
+    items,
   };
+}
+
+/** Turns the form into an API request, or into messages by field, named as the API names them. */
+export function readInvoiceForm(
+  submitted: Record<string, string>,
+  lines: readonly Line[],
+): { body: Record<string, unknown> } | { errors: Errors } {
+  const read = (name: string) => (submitted[name] ?? '').trim();
+  const errors: Errors = {};
+  const customerId = read('customerId');
+  const issuedOn = read('issuedOn');
+  const dueOn = read('dueOn');
+  if (!customerId) errors.customerId = 'Choose a customer';
+  if (!issuedOn) errors.issuedOn = 'Enter a date';
+  if (!dueOn) errors.dueOn = 'Enter a date';
+  else if (issuedOn && dueOn < issuedOn) errors.dueOn = 'The due date is before the invoice date';
+  const charges = readCharges(submitted, lines, errors);
+  if (Object.keys(errors).length > 0) return { errors };
+  return { body: { customerId, jobId: read('jobId') || null, issuedOn, dueOn, ...charges } };
 }
 
 /** Turns the payment form into an API request, or into messages by field. */

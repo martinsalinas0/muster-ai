@@ -31,9 +31,13 @@ The value is fixed when the app is built.
 | `/jobs/[id]` | logged in | One job and its notes; change its status, write notes and choose who sees them. Only owners and admins delete. Customers and contractors get a simpler page with the notes shared with them; contractors can change the status |
 | `/jobs/[id]/edit` | owner, admin, employee | Edit a job; only the changed fields are sent |
 | `/invoices` | owner, admin, customer | Invoices (customers: their own, once sent), with search and a status filter |
-| `/invoices/new` | owner, admin | Create a draft; `?job=` fills it in from a job |
+| `/invoices/new` | owner, admin | Create a draft; `?job=` or `?quote=` fills it in from a job or an accepted quote |
 | `/invoices/[id]` | owner, admin, customer | One invoice, ready to print. Owners and admins email it, record payments, void it, or delete a draft |
 | `/invoices/[id]/edit` | owner, admin | Edit a draft or an unpaid invoice |
+| `/quotes` | owner, admin, customer | Quotes (customers: their own, once sent), with search and a status filter |
+| `/quotes/new` | owner, admin | Create a draft |
+| `/quotes/[id]` | owner, admin, customer | One quote, ready to print. Customers accept or decline it; owners and admins email it, record an answer, make an invoice from it, or delete a draft |
+| `/quotes/[id]/edit` | owner, admin | Edit a quote that is not accepted |
 | `/customers`, `/employees`, `/contractors` | owner, admin, employee | Lists with search and pages |
 | `/customers/[id]` and so on | owner, admin, employee | One person. Owners also manage their login, deactivate, delete, and choose admins |
 | `/customers/new`, `/customers/[id]/edit` and so on | owner; admin except for employees; employee for customers | Add or edit a person |
@@ -42,6 +46,7 @@ The value is fixed when the app is built.
 | `/login` | logged out | Log in |
 | `/forgot-password` | anyone | Ask for a reset link |
 | `/invoice#token=...` | anyone with a link | One invoice, opened from an email |
+| `/quote#token=...` | anyone with a link | One quote, opened from an email, to accept or decline |
 | `/reset-password#token=...` | anyone with a link | Choose a new password |
 
 ## Where things are
@@ -54,6 +59,8 @@ The value is fixed when the app is built.
 - `src/lib/dashboard.ts`: the dashboard's data and month names
 - `src/lib/job-form.ts`: turns the job form into an API request (prices, times)
 - `src/lib/invoices.ts`: statuses, totals while typing, and the invoice form
+- `src/lib/quotes.ts`: the same for quotes
+- `src/components/charges-fields.tsx`: the lines, tax, and deposit fields that invoices and quotes share
 - `src/lib/logo.ts`: shrinks a chosen picture to a small PNG in the browser
 - `src/lib/notes.ts`: turns the note form into an API request; notes start internal
 - `src/lib/people.ts`: the three kinds of people, their fields, and who may manage them;

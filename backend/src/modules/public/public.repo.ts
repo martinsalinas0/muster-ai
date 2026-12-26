@@ -17,3 +17,11 @@ export async function findInvoiceByLink(db: Queryable, tokenHash: string): Promi
   );
   return rows[0];
 }
+
+export async function findQuoteByLink(db: Queryable, tokenHash: string): Promise<LinkedDocument | undefined> {
+  const { rows } = await db.query<LinkedDocument>(
+    `SELECT id, company_id FROM quotes WHERE link_token_hash = $1 AND status <> 'draft'`,
+    [tokenHash],
+  );
+  return rows[0];
+}

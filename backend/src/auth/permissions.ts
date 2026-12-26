@@ -49,6 +49,14 @@ const PERMISSIONS = {
   'invoices:update': { owner: 'all', admin: 'all' },
   'invoices:delete': { owner: 'all', admin: 'all' },
 
+  // "own" here means the customer's quotes, once sent. Employees have no access.
+  'quotes:read': { owner: 'all', admin: 'all', customer: 'own' },
+  'quotes:create': { owner: 'all', admin: 'all' },
+  'quotes:update': { owner: 'all', admin: 'all' },
+  'quotes:delete': { owner: 'all', admin: 'all' },
+  // Accept or decline. Owners and admins do it for a customer who answered in person.
+  'quotes:answer': { owner: 'all', admin: 'all', customer: 'own' },
+
   // Other people's logins in the company, never an owner's.
   'users:manage_login': { owner: 'all' },
   // Everyone else's name is kept on their employee, contractor, or customer record.

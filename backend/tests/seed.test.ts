@@ -21,10 +21,11 @@ describe('seed', () => {
         (SELECT count(*)::int FROM customers cu WHERE cu.company_id = c.id) AS customers,
         (SELECT count(DISTINCT j.status)::int FROM jobs j WHERE j.company_id = c.id) AS statuses,
         (SELECT count(*)::int FROM job_notes n WHERE n.company_id = c.id) AS notes,
-        (SELECT count(*)::int FROM invoices i WHERE i.company_id = c.id) AS invoices
+        (SELECT count(*)::int FROM invoices i WHERE i.company_id = c.id) AS invoices,
+        (SELECT count(*)::int FROM quotes q WHERE q.company_id = c.id) AS quotes
       FROM companies c ORDER BY c.name`);
     for (const row of counts.rows) {
-      expect(row).toMatchObject({ owners: 1, employees: 3, contractors: 3, customers: 6, statuses: 5, invoices: 2 });
+      expect(row).toMatchObject({ owners: 1, employees: 3, contractors: 3, customers: 6, statuses: 5, invoices: 2, quotes: 1 });
       expect(row.notes).toBeGreaterThan(0);
     }
 

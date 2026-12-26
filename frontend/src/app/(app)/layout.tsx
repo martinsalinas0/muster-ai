@@ -17,6 +17,7 @@ const everyone = () => true;
 const menu: { href: string; label: string; shows: (user: User) => boolean }[] = [
   { href: '/', label: 'Home', shows: isStaff },
   { href: '/jobs', label: 'Jobs', shows: everyone },
+  { href: '/quotes', label: 'Quotes', shows: seesInvoices },
   { href: '/invoices', label: 'Invoices', shows: seesInvoices },
   ...Object.entries(KINDS).map(([kind, { title }]) => ({ href: `/${kind}`, label: title, shows: isStaff })),
 ];

@@ -14,13 +14,12 @@ import { invoiceEmail } from './invoices.emails.ts';
 import * as repo from './invoices.repo.ts';
 import type {
   CreateInvoiceInput,
-  InvoiceItemInput,
   InvoiceStatus,
   ListInvoicesInput,
   PaymentInput,
   UpdateInvoiceInput,
 } from './invoices.schemas.ts';
-import { MAX_CENTS, lineCents, totalsOf } from './invoices.totals.ts';
+import { checkDeposit, checkedTotals, priced } from './invoices.totals.ts';
 
 const visibility = (auth: AuthContext, scope: Scope): repo.Visibility =>
   scope === 'own' ? { ownUserId: auth.userId } : {};
@@ -63,21 +62,6 @@ export async function getForLink(companyId: string, id: string) {
     ...{ subtotalCents, taxCents, totalCents, paidCents, depositCents },
     payments: invoice.payments.map(({ id: _, ...payment }) => payment),
   };
-}
-
-const priced = (items: readonly InvoiceItemInput[]): repo.InvoiceItem[] =>
-  items.map((item) => ({ ...item, amountCents: lineCents(item.quantity, item.unitPriceCents) }));
-
-function checkedTotals(items: readonly repo.InvoiceItem[], taxMillipercent: number) {
-  const totals = totalsOf(items, taxMillipercent);
-  if (totals.totalCents > MAX_CENTS) throw validationError([{ path: 'items', message: 'The total is too large' }]);
-  return totals;
-}
-
-function checkDeposit(depositCents: number | null, totalCents: number) {
-  if (depositCents !== null && depositCents > totalCents) {
-    throw validationError([{ path: 'depositCents', message: 'The deposit is more than the total' }]);
-  }
 }
 
 function checkDates(issuedOn: string, dueOn: string) {
