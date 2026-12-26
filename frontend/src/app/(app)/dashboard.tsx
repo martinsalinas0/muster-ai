@@ -13,6 +13,7 @@ import {
   type Dashboard,
   type DashboardJob,
 } from '@/lib/dashboard';
+import { invoicesHref } from '@/lib/invoices';
 import { formatSchedule, jobQuery, workersOf, type JobStatus } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { useLoad } from '@/lib/use-load';
@@ -32,6 +33,7 @@ export function DashboardPage() {
   );
 }
 
+const countInvoices = (n: number) => `${n} ${n === 1 ? 'invoice' : 'invoices'}`;
 const jobsWith = (status: JobStatus) => `/jobs${jobQuery({ search: '', status, page: 1 })}`;
 
 function Content({ data: { counts, today, needsAttention, people, completed, money } }: { data: Dashboard }) {
@@ -65,7 +67,28 @@ function Content({ data: { counts, today, needsAttention, people, completed, mon
       </div>
 
       {money && (
-        <Section title="Money" hint="Based on job prices. Invoices and payments are not tracked yet.">
+        <Section title="Invoices">
+          <Tiles>
+            <Tile
+              label="Past due"
+              value={formatDollars(money.invoices.overdueCents)}
+              note={countInvoices(money.invoices.overdueCount)}
+              href={invoicesHref({ status: 'overdue' })}
+              alert={money.invoices.overdueCount > 0}
+            />
+            <Tile
+              label="Unpaid"
+              value={formatDollars(money.invoices.unpaidCents)}
+              note={`${countInvoices(money.invoices.unpaidCount)}, with past due`}
+              href={invoicesHref({ status: 'sent' })}
+            />
+            <Tile label="Paid this month" value={formatDollars(money.invoices.paidThisMonthCents)} />
+          </Tiles>
+        </Section>
+      )}
+
+      {money && (
+        <Section title="Job value" hint="Based on job prices, whether or not they were invoiced.">
           <Tiles>
             <Tile
               label="Completed this month"

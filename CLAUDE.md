@@ -5,8 +5,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, jobs, job notes, people, the customers'
-  and contractors' own view of their jobs, and account settings.
+  a time; so far it has the logins, dashboard, jobs, job notes, invoices, people, the
+  customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
 
@@ -91,6 +91,9 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Never return a job's `amountCents` to a contractor. About the people on their
   own jobs, a contractor gets only the customer's name and phone, and a customer
   only the names of the assigned employee and contractor.
+- Invoices are for owners. Customers see only their own, never a draft; employees
+  and contractors none. Only drafts can be deleted; a sent invoice is voided. The
+  server works out all totals and numbers; never accept them from a request.
 - Permissions live in `src/auth/permissions.ts` and are mirrored in
   `tests/permissions.test.ts`. Change both together, with the owner's approval.
 

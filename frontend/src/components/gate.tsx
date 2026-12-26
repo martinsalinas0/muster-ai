@@ -45,6 +45,18 @@ export function StaffOnly({ children }: { children: ReactNode }) {
   return <UserOnly>{({ user }) => (isStaff(user) ? children : <Redirect to="/" />)}</UserOnly>;
 }
 
+/** For pages that create or change invoices. */
+export function OwnerOnly({ children }: { children: ReactNode }) {
+  return <UserOnly>{({ user }) => (user.role === 'owner' ? children : <Redirect to="/" />)}</UserOnly>;
+}
+
+/** Owners see all invoices, and customers their own. */
+export const seesInvoices = (user: User) => user.role === 'owner' || user.role === 'customer';
+
+export function InvoiceReaders({ children }: { children: ReactNode }) {
+  return <UserOnly>{({ user }) => (seesInvoices(user) ? children : <Redirect to="/" />)}</UserOnly>;
+}
+
 /** For the login and sign-up pages, which make no sense once logged in. */
 export function GuestOnly({ children }: { children: ReactNode }) {
   const { state, reload } = useSession();

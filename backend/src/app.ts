@@ -11,6 +11,7 @@ import { employeesRouter } from './modules/employees/employees.routes.ts';
 import { contractorsRouter } from './modules/contractors/contractors.routes.ts';
 import { jobsRouter } from './modules/jobs/jobs.routes.ts';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.ts';
+import { invoicesRouter } from './modules/invoices/invoices.routes.ts';
 import { usersRouter } from './modules/users/users.routes.ts';
 
 export interface AppOptions {
@@ -55,6 +56,7 @@ export function createApp(options: AppOptions = {}) {
   app.use('/employees', employeesRouter);
   app.use('/contractors', contractorsRouter);
   app.use('/jobs', jobsRouter);
+  app.use('/invoices', invoicesRouter);
   app.use('/users', usersRouter);
 
   app.use(notFoundHandler);

@@ -1,0 +1,36 @@
+'use client';
+
+import Link from 'next/link';
+import { Problem, Waiting } from '@/components/gate';
+import { buttonClass } from '@/components/ui';
+import type { Invoice } from '@/lib/invoices';
+import type { Page } from '@/lib/jobs';
+import { messageFor } from '@/lib/messages';
+import { useLoad } from '@/lib/use-load';
+import { InvoiceRows } from '../../invoices/invoices-list';
+
+/** The job's invoices and a way to make one. For owners only. */
+export function JobInvoices({ jobId }: { jobId: string }) {
+  const { data, error, reload } = useLoad<Page<Invoice>>(`/invoices?jobId=${jobId}&pageSize=100`);
+  return (
+    <section aria-labelledby="invoices" className="mt-10 max-w-3xl border-t-2 border-stone-200 pt-6">
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="invoices" className="text-2xl">
+          Invoices
+        </h2>
+        <Link href={`/invoices/new?job=${jobId}`} className={buttonClass('secondary')}>
+          Create invoice
+        </Link>
+      </div>
+      {error ? (
+        <Problem message={messageFor(error)} retry={reload} />
+      ) : !data ? (
+        <Waiting />
+      ) : data.items.length === 0 ? (
+        <p className="mt-2 text-lg text-stone-600">None for this job yet.</p>
+      ) : (
+        <InvoiceRows invoices={data.items} showCustomer={false} />
+      )}
+    </section>
+  );
+}

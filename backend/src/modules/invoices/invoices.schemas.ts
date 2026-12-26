@@ -1,0 +1,61 @@
+import { z } from 'zod';
+import { paginationShape } from '../../lib/pagination.ts';
+import { nonEmpty, optionalText, timeZoneQuery } from '../../lib/validation.ts';
+import { MAX_CENTS } from './invoices.totals.ts';
+
+export const INVOICE_STATUSES = ['draft', 'sent', 'paid', 'void'] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+const reference = z.uuid('Invalid id');
+const date = z.iso.date('Must be a date such as 2027-01-31');
+
+const itemSchema = z.strictObject({
+  description: z.string().trim().min(1, 'Required').max(500),
+  quantity: z
+    .number()
+    .positive()
+    .max(9999.99)
+    .refine((q) => Math.abs(q * 100 - Math.round(q * 100)) < 1e-6, 'At most two decimals'),
+  unitPriceCents: z.number().int().min(0).max(MAX_CENTS),
+});
+
+const items = z.array(itemSchema).min(1, 'Add at least one line').max(100);
+const optionalFields = {
+  jobId: reference.nullable().optional(),
+  message: optionalText(2000),
+  taxMillipercent: z.number().int().min(0).max(100_000).optional(),
+};
+
+export const createInvoiceSchema = z.strictObject({
+  customerId: reference,
+  issuedOn: date,
+  dueOn: date,
+  items,
+  ...optionalFields,
+});
+
+// Dates are compared in the service, against the stored ones.
+export const updateInvoiceSchema = z
+  .strictObject({
+    customerId: reference.optional(),
+    issuedOn: date.optional(),
+    dueOn: date.optional(),
+    items: items.optional(),
+    ...optionalFields,
+  })
+  .refine(nonEmpty, 'At least one field is required');
+
+export const listInvoicesSchema = z.strictObject({
+  ...paginationShape,
+  search: z.string().trim().min(1).max(200).optional(),
+  // "overdue" is a sent invoice whose due date has passed.
+  status: z.enum([...INVOICE_STATUSES, 'overdue']).optional(),
+  customerId: reference.optional(),
+  jobId: reference.optional(),
+  timeZone: timeZoneQuery,
+});
+
+export type InvoiceItemInput = z.output<typeof itemSchema>;
+export type CreateInvoiceInput = z.output<typeof createInvoiceSchema>;
+export type UpdateInvoiceInput = z.output<typeof updateInvoiceSchema>;
+export type ListInvoicesInput = z.output<typeof listInvoicesSchema>;

@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { Detail, None } from '@/components/detail';
+import { UserOnly } from '@/components/gate';
 import { StatusBadge } from '@/components/status-badge';
 import { linkClass } from '@/components/ui';
 import { formatDay, formatMoney, formatSchedule, type Job } from '@/lib/jobs';
 import type { Kind } from '@/lib/people';
 import { WithJob } from '../with-job';
 import { JobActions } from './job-actions';
+import { JobInvoices } from './job-invoices';
 import { JobNotes } from './job-notes';
 
 function PersonLink({ kind, id, name }: { kind: Kind; id: string | null; name: string | null }) {
@@ -60,6 +62,7 @@ function Details({ loaded }: { loaded: Job }) {
       <p className="mt-2 max-w-prose text-lg break-words whitespace-pre-line">
         {job.description ?? <span className="text-stone-600">None</span>}
       </p>
+      <UserOnly>{({ user }) => user.role === 'owner' && <JobInvoices jobId={job.id} />}</UserOnly>
       <JobNotes job={job} />
     </>
   );

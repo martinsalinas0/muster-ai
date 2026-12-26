@@ -89,6 +89,35 @@ describe('GET /dashboard', () => {
     expect(money.averageCents).toBe(1_500_000_001);
   });
 
+  it('adds up unpaid, past due, and collected invoices', async () => {
+    const add = (number: number, total_cents: number, values: Record<string, unknown>) =>
+      insertRow('invoices', {
+        company_id: owner.companyId,
+        customer_id: customer.profileId,
+        number,
+        issued_on: '2020-01-01',
+        due_on: '2020-01-31',
+        subtotal_cents: total_cents,
+        tax_cents: 0,
+        total_cents,
+        ...values,
+      });
+    await add(1, 100, { status: 'sent' });
+    await add(2, 2_000_000_000, { status: 'sent', due_on: noon(2) });
+    await add(3, 2_000_000_000, { status: 'sent', due_on: noon(2) });
+    await add(4, 30, { status: 'paid', paid_at: midMonth(0) });
+    await add(5, 50, { status: 'paid', paid_at: midMonth(1) });
+    await add(6, 70, { status: 'draft' });
+    await add(7, 90, { status: 'void', voided_at: noon(0) });
+    expect((await get(owner)).body.data.money.invoices).toEqual({
+      unpaidCount: 3,
+      unpaidCents: 4_000_000_100,
+      overdueCount: 1,
+      overdueCents: 100,
+      paidThisMonthCents: 30,
+    });
+  });
+
   it('counts customers and active people', async () => {
     const id = await insertRow('contractors', {
       company_id: owner.companyId,
@@ -121,7 +150,7 @@ describe('GET /dashboard', () => {
     expect(data.needsAttention).toEqual([]);
     expect(data.people).toEqual({ customers: 0, newCustomers: 0, employees: 0, contractors: 0 });
     expect(data.completed.every((m: { jobs: number }) => m.jobs === 0)).toBe(true);
-    expect(data.money).toMatchObject({ openCents: 0, averageCents: null });
+    expect(data.money).toMatchObject({ openCents: 0, averageCents: null, invoices: { unpaidCount: 0, unpaidCents: 0 } });
     expect(data.money.completed.every((m: { cents: number }) => m.cents === 0)).toBe(true);
     expect((await get(other, { companyId: owner.companyId })).status).toBe(400);
   });

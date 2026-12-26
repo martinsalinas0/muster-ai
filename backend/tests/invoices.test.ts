@@ -1,0 +1,330 @@
+import request from 'supertest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { pool } from '../src/db/pool.ts';
+import { lineCents, totalsOf } from '../src/modules/invoices/invoices.totals.ts';
+import { app, bearer, createUserAndLogin, registerCompany, type Session } from './setup/helpers.ts';
+import { insertRow, pgErrorCode } from './setup/sql.ts';
+
+const MISSING = '00000000-0000-4000-8000-000000000000';
+const ACTIONS = ['send', 'mark-paid', 'mark-unpaid', 'void'] as const;
+type Member = Session & { profileId: string | null };
+
+let owner: Session;
+let employee: Member;
+let contractor: Member;
+let customer: Member;
+let other: Session;
+let otherCustomerId: string;
+let otherJobId: string;
+let neighborId: string;
+let jobId: string;
+
+beforeAll(async () => {
+  owner = await registerCompany('inv-a');
+  employee = await createUserAndLogin(owner.companyId, 'employee');
+  contractor = await createUserAndLogin(owner.companyId, 'contractor');
+  customer = await createUserAndLogin(owner.companyId, 'customer');
+  other = await registerCompany('inv-b');
+  otherCustomerId = await insertRow('customers', { company_id: other.companyId, name: 'Foreign' });
+  otherJobId = await insertRow('jobs', { company_id: other.companyId, customer_id: otherCustomerId, title: 'Foreign' });
+  neighborId = await insertRow('customers', { company_id: owner.companyId, name: 'Neighbor' });
+  jobId = await insertRow('jobs', { company_id: owner.companyId, customer_id: customer.profileId, title: 'Leak' });
+});
+
+const call = (s: Session, method: 'get' | 'post' | 'patch' | 'delete', path = '', body?: object) =>
+  request(app)[method](`/invoices${path}`).set(bearer(s)).send(body);
+
+const draft = (changes: Record<string, unknown> = {}) => ({
+  customerId: customer.profileId,
+  issuedOn: '2027-01-01',
+  dueOn: '2027-01-31',
+  items: [{ description: 'Labor', quantity: 2.5, unitPriceCents: 9999 }],
+  ...changes,
+});
+
+async function make(changes: Record<string, unknown> = {}, ...actions: (typeof ACTIONS)[number][]) {
+  const res = await call(owner, 'post', '', draft(changes));
+  if (res.status !== 201) throw new Error(`create failed: ${res.status} ${JSON.stringify(res.body)}`);
+  for (const action of actions) {
+    const done = await call(owner, 'post', `/${res.body.data.id}/${action}`);
+    if (done.status !== 200) throw new Error(`${action} failed: ${JSON.stringify(done.body)}`);
+  }
+  return res.body.data;
+}
+
+const read = async (id: string) => (await call(owner, 'get', `/${id}`)).body.data;
+
+describe('totals', () => {
+  it('rounds each line, then the tax, without losing a cent', () => {
+    expect(lineCents(2.5, 9999)).toBe(24998);
+    expect(lineCents(1.15, 100)).toBe(115);
+    expect(lineCents(0.01, 49)).toBe(0);
+    expect(lineCents(0.01, 50)).toBe(1);
+    expect(totalsOf([{ amountCents: 24998 }, { amountCents: 2 }], 8875)).toEqual({
+      subtotalCents: 25000,
+      taxCents: 2219,
+      totalCents: 27219,
+    });
+  });
+});
+
+describe('creating', () => {
+  it('makes a numbered draft and works out the totals itself', async () => {
+    const first = await make({ jobId, taxMillipercent: 8250, message: ' Thank you ' });
+    expect(first).toMatchObject({
+      status: 'draft',
+      customerName: 'Test customer',
+      jobId,
+      jobTitle: 'Leak',
+      issuedOn: '2027-01-01',
+      dueOn: '2027-01-31',
+      message: 'Thank you',
+      subtotalCents: 24998,
+      taxCents: 2062,
+      totalCents: 27060,
+      sentAt: null,
+      items: [{ description: 'Labor', quantity: 2.5, unitPriceCents: 9999, amountCents: 24998 }],
+    });
+    expect((await make()).number).toBe(first.number + 1);
+  });
+
+  it('gives each company its own numbers, and never the same one twice', async () => {
+    const theirs = await call(other, 'post', '', draft({ customerId: otherCustomerId }));
+    expect(theirs.body.data.number).toBe(1001);
+
+    const together = await Promise.all([make(), make(), make()]);
+    const numbers = together.map((i) => i.number as number);
+    expect(new Set(numbers).size).toBe(3);
+
+    const last = together.find((i) => i.number === Math.max(...numbers))!;
+    expect((await call(owner, 'delete', `/${last.id}`)).status).toBe(200);
+    expect((await make()).number).toBe(last.number + 1);
+  });
+
+  it('refuses bad input', async () => {
+    const item = { description: 'x', quantity: 1, unitPriceCents: 1 };
+    const bad: Record<string, unknown>[] = [
+      { items: [] },
+      { items: [{ ...item, quantity: 0 }] },
+      { items: [{ ...item, quantity: 1.005 }] },
+      { items: [{ ...item, unitPriceCents: -1 }] },
+      { items: [{ ...item, description: ' ' }] },
+      { items: [{ ...item, amountCents: 1 }] },
+      { items: [{ ...item, quantity: 2, unitPriceCents: 2_147_483_647 }] },
+      { dueOn: '2026-12-31' },
+      { issuedOn: '2027-02-30' },
+      { taxMillipercent: 100_001 },
+      { totalCents: 1 },
+      { status: 'paid' },
+      { companyId: other.companyId },
+      { company_id: other.companyId },
+    ];
+    for (const changes of bad) {
+      const res = await call(owner, 'post', '', draft(changes));
+      expect(res.status, JSON.stringify(changes)).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    }
+  });
+
+  it("refuses missing and foreign references alike, and another customer's job", async () => {
+    const cases: [Record<string, unknown>, string][] = [
+      [{ customerId: MISSING }, 'customerId'],
+      [{ customerId: otherCustomerId }, 'customerId'],
+      [{ jobId: MISSING }, 'jobId'],
+      [{ jobId: otherJobId }, 'jobId'],
+      [{ customerId: neighborId, jobId }, 'jobId'],
+    ];
+    for (const [changes, field] of cases) {
+      const res = await call(owner, 'post', '', draft(changes));
+      expect(res.status).toBe(422);
+      expect(res.body.error).toMatchObject({ code: 'INVALID_REFERENCE', details: { field } });
+    }
+  });
+});
+
+describe('editing', () => {
+  it('replaces the lines and works out the totals again', async () => {
+    const { id } = await make({ jobId });
+    const res = await call(owner, 'patch', `/${id}`, {
+      items: [
+        { description: 'Part', quantity: 1, unitPriceCents: 1000 },
+        { description: 'Labor', quantity: 2, unitPriceCents: 500 },
+      ],
+      taxMillipercent: 10_000,
+      message: null,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ subtotalCents: 2000, taxCents: 200, totalCents: 2200, jobId });
+    expect(res.body.data.items.map((i: { description: string }) => i.description)).toEqual(['Part', 'Labor']);
+
+    const taxOnly = await call(owner, 'patch', `/${id}`, { taxMillipercent: 0 });
+    expect(taxOnly.body.data).toMatchObject({ totalCents: 2000 });
+    expect(taxOnly.body.data.items).toHaveLength(2);
+  });
+
+  it('checks dates and references against what is stored', async () => {
+    const { id } = await make({ jobId });
+    expect((await call(owner, 'patch', `/${id}`, { dueOn: '2026-01-01' })).status).toBe(400);
+    expect((await call(owner, 'patch', `/${id}`, { issuedOn: '2027-03-01' })).status).toBe(400);
+    expect((await call(owner, 'patch', `/${id}`, {})).status).toBe(400);
+    expect((await call(owner, 'patch', `/${id}`, { customerId: otherCustomerId, jobId: null })).status).toBe(422);
+    expect((await call(owner, 'patch', `/${id}`, { jobId: otherJobId })).status).toBe(422);
+    // The job stays behind with its own customer.
+    expect((await call(owner, 'patch', `/${id}`, { customerId: neighborId })).status).toBe(422);
+    const moved = await call(owner, 'patch', `/${id}`, { customerId: neighborId, jobId: null });
+    expect(moved.body.data).toMatchObject({ customerName: 'Neighbor', jobId: null });
+  });
+
+  it('allows a sent invoice, except for its customer, but not a paid or void one', async () => {
+    const { id } = await make({}, 'send');
+    expect((await call(owner, 'patch', `/${id}`, { dueOn: '2027-02-15' })).body.data.dueOn).toBe('2027-02-15');
+    expect((await call(owner, 'patch', `/${id}`, { customerId: neighborId })).status).toBe(409);
+    for (const actions of [['send', 'mark-paid'], ['send', 'void']] as const) {
+      const locked = await make({}, ...actions);
+      expect((await call(owner, 'patch', `/${locked.id}`, { message: 'x' })).status).toBe(409);
+      expect((await read(locked.id)).message).toBeNull();
+    }
+  });
+});
+
+describe('sending, paying, voiding, and deleting', () => {
+  it('allows only the steps that make sense', async () => {
+    const paths: { reach: (typeof ACTIONS)[number][]; allowed: Record<string, string> }[] = [
+      { reach: [], allowed: { send: 'sent' } },
+      { reach: ['send'], allowed: { 'mark-paid': 'paid', void: 'void' } },
+      { reach: ['send', 'mark-paid'], allowed: { 'mark-unpaid': 'sent' } },
+      { reach: ['send', 'void'], allowed: {} },
+    ];
+    for (const { reach, allowed } of paths) {
+      for (const action of ACTIONS) {
+        const { id } = await make({}, ...reach);
+        const res = await call(owner, 'post', `/${id}/${action}`);
+        const label = `${reach.join(' > ')} then ${action}`;
+        expect(res.status, label).toBe(allowed[action] ? 200 : 409);
+        if (allowed[action]) expect(res.body.data.status, label).toBe(allowed[action]);
+      }
+    }
+  });
+
+  it('records when it was sent and paid, and forgets the payment when undone', async () => {
+    const { id } = await make({}, 'send', 'mark-paid');
+    const paid = await read(id);
+    expect(paid.sentAt).toBeTruthy();
+    expect(paid.paidAt).toBeTruthy();
+    const undone = (await call(owner, 'post', `/${id}/mark-unpaid`)).body.data;
+    expect(undone).toMatchObject({ status: 'sent', paidAt: null, sentAt: paid.sentAt });
+  });
+
+  it('deletes drafts only', async () => {
+    const { id } = await make();
+    expect((await call(owner, 'delete', `/${id}`)).body.data).toEqual({ id, deleted: true });
+    expect((await call(owner, 'get', `/${id}`)).status).toBe(404);
+    for (const actions of [['send'], ['send', 'mark-paid'], ['send', 'void']] as const) {
+      const kept = await make({}, ...actions);
+      expect((await call(owner, 'delete', `/${kept.id}`)).status).toBe(409);
+      expect((await call(owner, 'get', `/${kept.id}`)).status).toBe(200);
+    }
+  });
+
+  it('keeps the invoice when its job is deleted, and refuses to delete its customer', async () => {
+    const customerId = await insertRow('customers', { company_id: owner.companyId, name: 'Billed' });
+    const job = await insertRow('jobs', { company_id: owner.companyId, customer_id: customerId, title: 'Gone' });
+    const { id } = await make({ customerId, jobId: job });
+    expect((await request(app).delete(`/jobs/${job}`).set(bearer(owner))).status).toBe(200);
+    expect(await read(id)).toMatchObject({ jobId: null, totalCents: 24998 });
+    const res = await request(app).delete(`/customers/${customerId}`).set(bearer(owner));
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toMatch(/invoices/);
+  });
+});
+
+describe('listing', () => {
+  it('filters by status, job, customer, number, and name', async () => {
+    const customerId = await insertRow('customers', { company_id: owner.companyId, name: 'Filter 100% Person' });
+    const job = await insertRow('jobs', { company_id: owner.companyId, customer_id: customerId, title: 'F' });
+    const late = await make({ customerId, jobId: job, issuedOn: '2020-01-01', dueOn: '2020-01-02' }, 'send');
+    const later = await make({ customerId, dueOn: '2999-01-01' }, 'send');
+    const ids = async (query: string) =>
+      (await call(owner, 'get', `?customerId=${customerId}&${query}`)).body.data.items.map((i: { id: string }) => i.id);
+    expect(await ids('')).toEqual([later.id, late.id]);
+    expect(await ids('status=sent')).toEqual([later.id, late.id]);
+    expect(await ids('status=overdue&timeZone=America/Chicago')).toEqual([late.id]);
+    expect(await ids('status=draft')).toEqual([]);
+    expect(await ids(`jobId=${job}`)).toEqual([late.id]);
+    expect(await ids(`search=%23${late.number}`)).toEqual([late.id]);
+    expect(await ids('search=100%25')).toHaveLength(2);
+    expect((await call(owner, 'get', '?status=junk')).status).toBe(400);
+    expect((await call(owner, 'get', '?status=overdue&timeZone=Mars')).status).toBe(400);
+  });
+});
+
+describe('who may do what', () => {
+  it('keeps employees, contractors, and guests out', async () => {
+    const { id } = await make({}, 'send');
+    for (const who of [employee, contractor]) {
+      expect((await call(who, 'get')).status).toBe(403);
+      expect((await call(who, 'get', `/${id}`)).status).toBe(403);
+      expect((await call(who, 'post', '', draft())).status).toBe(403);
+      expect((await call(who, 'patch', `/${id}`, { message: 'x' })).status).toBe(403);
+      for (const action of ACTIONS) expect((await call(who, 'post', `/${id}/${action}`)).status).toBe(403);
+      expect((await call(who, 'delete', `/${id}`)).status).toBe(403);
+    }
+    expect((await request(app).get('/invoices')).status).toBe(401);
+  });
+
+  it('shows a customer only their own invoices, and never a draft', async () => {
+    const hidden = await make();
+    const theirs = await make({}, 'send');
+    const voided = await make({}, 'send', 'void');
+    const neighbors = await make({ customerId: neighborId }, 'send');
+
+    const res = await call(customer, 'get', '?pageSize=100');
+    const items = res.body.data.items as { id: string; customerId: string; status: string }[];
+    expect(items.map((i) => i.id)).toEqual(expect.arrayContaining([theirs.id, voided.id]));
+    expect(items.every((i) => i.customerId === customer.profileId && i.status !== 'draft')).toBe(true);
+    expect(res.body.data.pagination.total).toBe(items.length);
+    expect((await call(customer, 'get', '?status=draft')).body.data.pagination.total).toBe(0);
+
+    expect((await call(customer, 'get', `/${theirs.id}`)).body.data.items).toHaveLength(1);
+    expect((await call(customer, 'get', `/${hidden.id}`)).status).toBe(404);
+    expect((await call(customer, 'get', `/${neighbors.id}`)).status).toBe(404);
+
+    expect((await call(customer, 'post', '', draft())).status).toBe(403);
+    expect((await call(customer, 'patch', `/${theirs.id}`, { message: 'x' })).status).toBe(403);
+    expect((await call(customer, 'post', `/${theirs.id}/mark-paid`)).status).toBe(403);
+    expect((await call(customer, 'delete', `/${theirs.id}`)).status).toBe(403);
+  });
+
+  it('does not show the title of a job that moved to another customer', async () => {
+    const job = await insertRow('jobs', { company_id: owner.companyId, customer_id: customer.profileId, title: 'Moved' });
+    const { id } = await make({ jobId: job }, 'send');
+    await pool.query('UPDATE jobs SET customer_id = $1, title = $2 WHERE id = $3', [neighborId, 'PRIVATE', job]);
+    const res = await call(customer, 'get', `/${id}`);
+    expect(res.body.data).toMatchObject({ jobId: null, jobTitle: null });
+    expect(res.text).not.toContain('PRIVATE');
+  });
+});
+
+describe('another company', () => {
+  it('cannot find, change, or delete an invoice', async () => {
+    const { id } = await make();
+    expect((await call(other, 'get', `/${id}`)).status).toBe(404);
+    expect((await call(other, 'patch', `/${id}`, { message: 'x' })).status).toBe(404);
+    for (const action of ACTIONS) expect((await call(other, 'post', `/${id}/${action}`)).status).toBe(404);
+    expect((await call(other, 'delete', `/${id}`)).status).toBe(404);
+    expect(await read(id)).toMatchObject({ status: 'draft', message: null });
+    const list = await call(other, 'get', `?customerId=${customer.profileId}`);
+    expect(list.body.data.pagination.total).toBe(0);
+    expect((await call(owner, 'get', '/not-an-id')).status).toBe(400);
+  });
+
+  it('is kept apart by the database too', async () => {
+    const values = { number: 9001, issued_on: '2027-01-01', due_on: '2027-01-01', subtotal_cents: 0, tax_cents: 0, total_cents: 0 };
+    const mine = { ...values, company_id: owner.companyId, customer_id: customer.profileId };
+    expect(await pgErrorCode(insertRow('invoices', { ...mine, customer_id: otherCustomerId }))).toBe('23503');
+    expect(await pgErrorCode(insertRow('invoices', { ...mine, job_id: otherJobId }))).toBe('23503');
+    const { id } = await make();
+    const item = { invoice_id: id, position: 9, description: 'x', quantity: 1, unit_price_cents: 1, amount_cents: 1 };
+    expect(await pgErrorCode(insertRow('invoice_items', { ...item, company_id: other.companyId }))).toBe('23503');
+  });
+});

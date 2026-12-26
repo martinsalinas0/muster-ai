@@ -13,7 +13,7 @@ export function messageFor(err: unknown): string {
     case 'VALIDATION_ERROR':
       return 'Check the highlighted fields.';
     case 'INVALID_REFERENCE':
-      return 'Someone you chose no longer exists. Choose someone else.';
+      return 'Something you chose no longer exists. Choose again.';
     case 'INVALID_PASSWORD':
       return 'Your current password is not right.';
     case 'INTERNAL_ERROR':

@@ -3,18 +3,22 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { UserOnly, isStaff } from '@/components/gate';
+import { UserOnly, isStaff, seesInvoices } from '@/components/gate';
 import { FormError } from '@/components/ui';
+import type { User } from '@/lib/api';
 import { KINDS } from '@/lib/people';
 import { messageFor } from '@/lib/messages';
 import { useSession } from '@/lib/session';
 
 const outline = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
-const menu = [
-  { href: '/', label: 'Home', staffOnly: true },
-  { href: '/jobs', label: 'Jobs', staffOnly: false },
-  ...Object.entries(KINDS).map(([kind, { title }]) => ({ href: `/${kind}`, label: title, staffOnly: true })),
+const everyone = () => true;
+
+const menu: { href: string; label: string; shows: (user: User) => boolean }[] = [
+  { href: '/', label: 'Home', shows: isStaff },
+  { href: '/jobs', label: 'Jobs', shows: everyone },
+  { href: '/invoices', label: 'Invoices', shows: seesInvoices },
+  ...Object.entries(KINDS).map(([kind, { title }]) => ({ href: `/${kind}`, label: title, shows: isStaff })),
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -37,7 +41,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <header className="border-b-4 border-brand bg-charcoal text-white">
+      <header className="print:hidden border-b-4 border-brand bg-charcoal text-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
           <Link href="/" className={`font-display text-3xl font-bold ${outline}`}>
             Muster
@@ -46,7 +50,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <>
               <nav aria-label="Main" className="order-last flex w-full flex-wrap gap-x-4 md:order-none md:w-auto md:gap-x-5">
                 {menu
-                  .filter(({ staffOnly }) => !staffOnly || isStaff(state.user))
+                  .filter(({ shows }) => shows(state.user))
                   .map(({ href, label }) => {
                     const here = pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
                     return (

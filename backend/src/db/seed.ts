@@ -198,6 +198,7 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
       customerAddresses.push(`${line1}, ${city}, ${state} ${postal}`);
     }
 
+    let invoiceNumber = 1000;
     for (const j of c.jobs) {
       const start = j.dayOffset !== undefined ? atHour(j.dayOffset, 15) : null;
       const end = start && j.hours ? new Date(start.getTime() + j.hours * 3_600_000) : null;
@@ -222,6 +223,24 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
           j.status === 'completed' ? end : null,
         ],
       );
+      if (j.status === 'completed' && j.amountCents) {
+        // The first is paid; the next is unpaid and past due.
+        const paid = invoiceNumber++ === 1000;
+        const invoiceId = await insertId(
+          db,
+          `INSERT INTO invoices
+             (company_id, number, customer_id, job_id, status, issued_on, due_on,
+              subtotal_cents, tax_cents, total_cents, sent_at, paid_at)
+           VALUES ($1, $2, $3, $4, $5, $6::timestamptz::date, $6::timestamptz::date + 5, $7, 0, $7, $6, $8) RETURNING id`,
+          [companyId, invoiceNumber, customerIds[j.customer], jobId, paid ? 'paid' : 'sent', end, j.amountCents, paid ? end : null],
+        );
+        await db.query(
+          `INSERT INTO invoice_items
+             (company_id, invoice_id, position, description, quantity, unit_price_cents, amount_cents)
+           VALUES ($1, $2, 1, $3, 1, $4, $4)`,
+          [companyId, invoiceId, j.title, j.amountCents],
+        );
+      }
       for (const n of j.notes ?? []) {
         await db.query(
           `INSERT INTO job_notes
@@ -232,6 +251,7 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
       }
     }
 
+    await db.query('INSERT INTO invoice_counters (company_id, last_number) VALUES ($1, $2)', [companyId, invoiceNumber]);
     summary.companies.push({ id: companyId, name: c.name, ownerEmail: c.owner.email });
   }
 
@@ -239,6 +259,9 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
 }
 
 export const TENANT_TABLES = [
+  'invoice_items',
+  'invoices',
+  'invoice_counters',
   'job_notes',
   'jobs',
   'contractors',

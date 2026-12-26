@@ -38,3 +38,21 @@ export const requiredName = z.string().trim().min(1, 'Required').max(200);
 /** Rejects an update body with no fields. */
 export const nonEmpty = <T extends Record<string, unknown>>(v: T) =>
   Object.values(v).some((x) => x !== undefined);
+
+function isTimeZone(name: string): boolean {
+  // Offsets such as +05:00 are refused: PostgreSQL reads their sign the other way round.
+  if (!/^[A-Za-z]/.test(name)) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The caller's time zone, which decides when "today" and "this month" begin. */
+export const timeZoneQuery = z
+  .string()
+  .max(64)
+  .refine(isTimeZone, 'Must be a time zone name, such as America/Chicago')
+  .default('UTC');

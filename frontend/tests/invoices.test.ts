@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import {
+  dayFromNow,
+  formatDate,
+  invoicesHref,
+  invoicesPath,
+  parseQuantity,
+  parseTax,
+  previewTotals,
+  readInvoiceFilters,
+  readInvoiceForm,
+  shownStatus,
+  startLines,
+  taxText,
+  type FullInvoice,
+} from '../src/lib/invoices';
+import type { Job } from '../src/lib/jobs';
+
+const line = { key: 0, description: ' Labor ', quantity: '2.5', unitPrice: '99.99' };
+const values = { customerId: 'c', jobId: 'j', issuedOn: '2027-01-01', dueOn: '2027-01-31', taxMillipercent: '8.25', message: '' };
+
+describe('dates', () => {
+  it('are never shifted by the time zone', () => {
+    expect(formatDate('2027-01-01')).toBe('Jan 1, 2027');
+    expect(dayFromNow(0, new Date(2027, 0, 31, 23, 59))).toBe('2027-01-31');
+    expect(dayFromNow(30, new Date(2027, 0, 31))).toBe('2027-03-02');
+  });
+
+  it('make an unpaid invoice past due the day after it is due', () => {
+    const invoice = { status: 'sent' as const, dueOn: '2027-01-31' };
+    expect(shownStatus(invoice, '2027-01-31')).toBe('sent');
+    expect(shownStatus(invoice, '2027-02-01')).toBe('overdue');
+    expect(shownStatus({ ...invoice, status: 'paid' }, '2027-02-01')).toBe('paid');
+  });
+});
+
+describe('typed numbers', () => {
+  it('reads quantities and tax rates', () => {
+    for (const [text, n] of [['1', 1], ['2.5', 2.5], ['.25', 0.25], ['3.', 3]] as const) expect(parseQuantity(text)).toBe(n);
+    for (const text of ['', '0', '-1', '1.005', '1e3', 'two', '10000']) expect(parseQuantity(text), text).toBeNull();
+    for (const [text, n] of [['', 0], ['8.25', 8250], ['8.875 %', 8875], ['100', 100_000], ['.5', 500]] as const) {
+      expect(parseTax(text), text).toBe(n);
+    }
+    for (const text of ['-1', '100.001', '8.12345', 'x']) expect(parseTax(text), text).toBeNull();
+    expect(parseTax(taxText(8875))).toBe(8875);
+  });
+
+  it('adds up like the API, leaving out unfinished lines', () => {
+    expect(previewTotals([line, { ...line, unitPrice: '' }], '8.25')).toEqual({
+      subtotalCents: 24998,
+      taxCents: 2062,
+      totalCents: 27060,
+    });
+  });
+});
+
+describe('the invoice form', () => {
+  it('sends what the API expects', () => {
+    expect(readInvoiceForm(values, [line])).toEqual({
+      body: {
+        customerId: 'c',
+        jobId: 'j',
+        issuedOn: '2027-01-01',
+        dueOn: '2027-01-31',
+        taxMillipercent: 8250,
+        message: null,
+        items: [{ description: 'Labor', quantity: 2.5, unitPriceCents: 9999 }],
+      },
+    });
+  });
+
+  it('names each problem by its field', () => {
+    const read = readInvoiceForm({ ...values, customerId: '', dueOn: '2026-01-01', taxMillipercent: 'x' }, [
+      line,
+      { key: 1, description: '', quantity: '0', unitPrice: '' },
+    ]);
+    expect(Object.keys('errors' in read ? read.errors : {})).toEqual([
+      'customerId',
+      'dueOn',
+      'taxMillipercent',
+      'items.1.description',
+      'items.1.quantity',
+      'items.1.unitPriceCents',
+    ]);
+  });
+
+  it('starts from a job, or from the invoice being edited', () => {
+    expect(startLines(undefined, { title: 'Leak', amountCents: 2000 } as Job)).toEqual([
+      { key: 0, description: 'Leak', quantity: '1', unitPrice: '20.00' },
+    ]);
+    const items = [{ description: 'Labor', quantity: 2.5, unitPriceCents: 9999, amountCents: 24998 }];
+    expect(startLines({ items } as FullInvoice)).toEqual([{ ...line, description: 'Labor' }]);
+  });
+});
+
+describe('filters', () => {
+  it('survive a round trip and ignore nonsense', () => {
+    const filters = { search: '#1001 & co', status: 'overdue' as const, page: 2 };
+    const query = (href: string) => new URLSearchParams(href.split('?')[1]);
+    expect(readInvoiceFilters(query(invoicesHref(filters)))).toEqual(filters);
+    expect(readInvoiceFilters(query('?status=junk&page=0'))).toEqual({ search: '', status: '', page: 1 });
+    expect(invoicesHref({})).toBe('/invoices');
+  });
+
+  it('send the time zone only when it matters', () => {
+    expect(invoicesPath({ search: '', status: 'overdue', page: 1 }, 'UTC')).toBe('/invoices?status=overdue&timeZone=UTC');
+    expect(invoicesPath({ search: '', status: 'paid', page: 1 }, 'UTC')).toBe('/invoices?status=paid');
+  });
+});
