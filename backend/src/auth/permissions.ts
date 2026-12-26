@@ -10,6 +10,10 @@ import type { Role } from './roles.ts';
 export type Scope = 'all' | 'own';
 
 const PERMISSIONS = {
+  'dashboard:read': { owner: 'all', employee: 'all' },
+  // Company-wide totals. Employees still see the price of each job.
+  'dashboard:read_money': { owner: 'all' },
+
   'customers:read': { owner: 'all', employee: 'all', customer: 'own' },
   'customers:create': { owner: 'all', employee: 'all' },
   'customers:update': { owner: 'all', employee: 'all' },

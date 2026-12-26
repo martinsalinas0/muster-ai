@@ -75,7 +75,8 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
       return;
     }
     // 22021: text PostgreSQL cannot store, such as a NUL character.
-    if (err.code === '22P02' || err.code === '22007' || err.code === '22008' || err.code === '22021') {
+    // 22023: a parameter it does not know, such as a time zone.
+    if (['22P02', '22007', '22008', '22021', '22023'].includes(err.code)) {
       send(res, 400, { code: 'BAD_REQUEST', message: 'Invalid input value' });
       return;
     }

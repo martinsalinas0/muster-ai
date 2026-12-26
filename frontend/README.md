@@ -25,7 +25,7 @@ The value is fixed when the app is built.
 
 | Path | Who | Purpose |
 |---|---|---|
-| `/` | logged in | Sends everyone to `/jobs` |
+| `/` | logged in | Home: the dashboard for owners and employees (only owners see money totals); sends customers and contractors to `/jobs` |
 | `/jobs` | logged in | Jobs (customers and contractors: their own), with search, a status filter, and pages, all kept in the address |
 | `/jobs/new` | owner, employee | Create a job, and its customer if needed |
 | `/jobs/[id]` | logged in | One job and its notes; change its status, write notes and choose who sees them. Only owners delete. Customers and contractors get a simpler page with the notes shared with them; contractors can change the status |
@@ -46,6 +46,7 @@ The value is fixed when the app is built.
 - `src/lib/use-form.ts`: submitting a form and showing its errors
 - `src/components/gate.tsx`: `UserOnly`, `StaffOnly`, and `GuestOnly` pages
 - `src/lib/use-load.ts`: loading data for a page
+- `src/lib/dashboard.ts`: the dashboard's data and month names
 - `src/lib/job-form.ts`: turns the job form into an API request (prices, times)
 - `src/lib/notes.ts`: turns the note form into an API request; notes start internal
 - `src/lib/people.ts`: the three kinds of people, their fields, and who may manage them;

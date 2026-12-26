@@ -1,8 +1,9 @@
 'use client';
 
-import { Redirect, UserOnly } from '@/components/gate';
+import { Redirect, UserOnly, isStaff } from '@/components/gate';
+import { DashboardPage } from './dashboard';
 
-/** Everyone starts at their jobs. */
+/** Owners and employees start at the dashboard, customers and contractors at their jobs. */
 export function Home() {
-  return <UserOnly>{() => <Redirect to="/jobs" />}</UserOnly>;
+  return <UserOnly>{({ user }) => (isStaff(user) ? <DashboardPage /> : <Redirect to="/jobs" />)}</UserOnly>;
 }
