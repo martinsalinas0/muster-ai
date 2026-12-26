@@ -11,6 +11,25 @@ export async function renameUser(db: Queryable, companyId: string, userId: strin
   await tenantQuery(db, companyId, 'UPDATE users SET name = $3 WHERE company_id = $1 AND id = $2', [userId, name]);
 }
 
+/** Records that may exist without a login. Fixed names, never caller input. */
+export type LoginlessTable = 'customers' | 'contractors';
+
+/** Reads a customer or contractor and holds its row until the transaction ends. */
+export async function lockPerson(db: Queryable, companyId: string, table: LoginlessTable, id: string) {
+  const active = table === 'contractors' ? 'is_active' : 'true AS is_active';
+  const { rows } = await tenantQuery<{ name: string; user_id: string | null; is_active: boolean }>(
+    db,
+    companyId,
+    `SELECT name, user_id, ${active} FROM ${table} WHERE company_id = $1 AND id = $2 FOR UPDATE`,
+    [id],
+  );
+  return rows[0];
+}
+
+export async function linkUser(db: Queryable, companyId: string, table: LoginlessTable, id: string, userId: string) {
+  await tenantQuery(db, companyId, `UPDATE ${table} SET user_id = $3 WHERE company_id = $1 AND id = $2`, [id, userId]);
+}
+
 /** True for a unique violation, optionally only of the named constraint or index. */
 export function isUniqueViolation(err: unknown, constraint?: string): boolean {
   if (typeof err !== 'object' || err === null) return false;

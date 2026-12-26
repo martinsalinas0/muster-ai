@@ -151,6 +151,7 @@ export function JobForm({ job }: { job?: Job }) {
           rows={5}
           maxLength={5000}
           defaultValue={initial.description}
+          hint="The customer and the contractor can see this. Use notes for anything internal."
           error={form.fields.description}
         />
         <FormError>{form.message}</FormError>

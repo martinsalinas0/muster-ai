@@ -191,25 +191,32 @@ export async function update(
   return rows[0] ? toJob(rows[0]) : undefined;
 }
 
-/** Names of the customers, contractors, and employees on the given jobs, by id. */
-export async function findNames(
+export interface PersonOnJob {
+  id: string;
+  name: string;
+  /** Only read for customers. */
+  phone: string | null;
+}
+
+/** The customers, contractors, and employees on the given jobs, by id. */
+export async function findPeople(
   db: Queryable,
   companyId: string,
   jobs: readonly Job[],
-): Promise<ReadonlyMap<string, string>> {
+): Promise<ReadonlyMap<string, PersonOnJob>> {
   if (jobs.length === 0) return new Map();
   const ids = (pick: (j: Job) => string | null) => [...new Set(jobs.map(pick).filter((id) => id !== null))];
-  const { rows } = await tenantQuery<{ id: string; name: string }>(
+  const { rows } = await tenantQuery<PersonOnJob>(
     db,
     companyId,
-    `SELECT id, name FROM customers WHERE company_id = $1 AND id = ANY($2::uuid[])
+    `SELECT id, name, phone FROM customers WHERE company_id = $1 AND id = ANY($2::uuid[])
      UNION ALL
-     SELECT id, name FROM contractors WHERE company_id = $1 AND id = ANY($3::uuid[])
+     SELECT id, name, NULL FROM contractors WHERE company_id = $1 AND id = ANY($3::uuid[])
      UNION ALL
-     SELECT id, name FROM employees WHERE company_id = $1 AND id = ANY($4::uuid[])`,
+     SELECT id, name, NULL FROM employees WHERE company_id = $1 AND id = ANY($4::uuid[])`,
     [ids((j) => j.customerId), ids((j) => j.contractorId), ids((j) => j.assignedEmployeeId)],
   );
-  return new Map(rows.map((r) => [r.id, r.name]));
+  return new Map(rows.map((r) => [r.id, r]));
 }
 
 /** Deletes the job and its notes. Returns false if it does not exist. */

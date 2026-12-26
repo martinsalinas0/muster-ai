@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney, formatSchedule, jobQuery, readJobFilters } from '../src/lib/jobs';
+import { formatMoney, formatSchedule, jobQuery, readJobFilters, workersOf, type SharedJob } from '../src/lib/jobs';
 
 const read = (query: string) => readJobFilters(new URLSearchParams(query));
 
@@ -35,5 +35,16 @@ describe('formatting', () => {
     expect(formatSchedule(start, null)).toContain('2027');
     expect(formatSchedule(null, end)).toMatch(/^By /);
     expect(formatSchedule(start, end)!.length).toBeGreaterThan(formatSchedule(start, null)!.length);
+  });
+});
+
+describe('who is coming', () => {
+  it('names everyone assigned, and no one when there is no one', () => {
+    const job = {} as SharedJob;
+    expect(workersOf(job)).toBe('');
+    expect(workersOf({ ...job, contractorName: 'Hill Country', assignedEmployeeName: null })).toBe('Hill Country');
+    expect(workersOf({ ...job, contractorName: 'Hill Country', assignedEmployeeName: 'Marcus' })).toBe(
+      'Marcus, Hill Country',
+    );
   });
 });

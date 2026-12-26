@@ -25,11 +25,14 @@ The value is fixed when the app is built.
 
 | Path | Who | Purpose |
 |---|---|---|
-| `/` | logged in | Sends owners and employees to `/jobs`; others see their company, name, and role |
-| `/jobs` | owner, employee | Jobs, with search, a status filter, and pages, all kept in the address |
+| `/` | logged in | Sends everyone to `/jobs` |
+| `/jobs` | logged in | Jobs (customers and contractors: their own), with search, a status filter, and pages, all kept in the address |
 | `/jobs/new` | owner, employee | Create a job, and its customer if needed |
-| `/jobs/[id]` | owner, employee | One job; change its status, or delete it (owner only) |
+| `/jobs/[id]` | logged in | One job and its notes; change its status, write notes and choose who sees them. Only owners delete. Customers and contractors get a simpler page with the notes shared with them; contractors can change the status |
 | `/jobs/[id]/edit` | owner, employee | Edit a job; only the changed fields are sent |
+| `/customers`, `/employees`, `/contractors` | owner, employee | Lists with search and pages |
+| `/customers/[id]` and so on | owner, employee | One person. Owners also manage their login, deactivate, and delete |
+| `/customers/new`, `/customers/[id]/edit` and so on | owner; employee for customers | Add or edit a person |
 | `/signup` | logged out | Create a company and its owner |
 | `/login` | logged out | Log in |
 | `/forgot-password` | anyone | Ask for a reset link |
@@ -43,6 +46,11 @@ The value is fixed when the app is built.
 - `src/components/gate.tsx`: `UserOnly`, `StaffOnly`, and `GuestOnly` pages
 - `src/lib/use-load.ts`: loading data for a page
 - `src/lib/job-form.ts`: turns the job form into an API request (prices, times)
+- `src/lib/notes.ts`: turns the note form into an API request; notes start internal
+- `src/lib/people.ts`: the three kinds of people, their fields, and who may manage them;
+  `src/app/(app)/[kind]` has one set of pages for all three
+- `src/components/confirm.tsx`: asks before deleting or deactivating
+- `src/components/with-record.tsx`: loads one record or says it is missing
 - `src/components/person-picker.tsx`: search box to choose a person
 - `src/components/ui.tsx`: buttons, fields, and messages
 - `src/app/(app)/layout.tsx`: header and menu of every logged-in page

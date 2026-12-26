@@ -3,6 +3,8 @@ import { created, ok } from '../../lib/http.ts';
 import { idParams, parse } from '../../lib/validation.ts';
 import { authenticate, getAuth, requirePermission, requireScope } from '../../middleware/authenticate.ts';
 import { createContractorSchema, listContractorsSchema, updateContractorSchema } from './contractors.schemas.ts';
+import { accountSchema } from '../users/users.schemas.ts';
+import { createLogin } from '../users/users.service.ts';
 import * as service from './contractors.service.ts';
 
 export const contractorsRouter = Router();
@@ -22,6 +24,13 @@ contractorsRouter.get('/:id', async (req, res) => {
 
 contractorsRouter.post('/', requirePermission('contractors:create'), async (req, res) => {
   created(res, await service.create(getAuth(req), parse(createContractorSchema, req.body)));
+});
+
+contractorsRouter.post('/:id/login', requirePermission('users:manage_login'), async (req, res) => {
+  const auth = getAuth(req);
+  const { id } = parse(idParams, req.params);
+  await createLogin(auth, 'contractors', id, parse(accountSchema, req.body));
+  created(res, await service.get(auth, 'all', id));
 });
 
 contractorsRouter.patch('/:id', requirePermission('contractors:update'), async (req, res) => {

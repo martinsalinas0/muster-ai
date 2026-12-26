@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { booleanQuery, paginationShape } from '../../lib/pagination.ts';
 import { nonEmpty, optionalText, requiredName } from '../../lib/validation.ts';
-import { emailSchema, passwordSchema } from '../auth/auth.schemas.ts';
+import { emailSchema } from '../auth/auth.schemas.ts';
+import { accountSchema } from '../users/users.schemas.ts';
 
 const fields = {
   name: requiredName,
@@ -15,7 +16,7 @@ const fields = {
 export const createContractorSchema = z.strictObject({
   ...fields,
   // Optional login for the contractor portal (role contractor).
-  account: z.strictObject({ email: emailSchema, password: passwordSchema }).optional(),
+  account: accountSchema.optional(),
 });
 
 export const updateContractorSchema = z

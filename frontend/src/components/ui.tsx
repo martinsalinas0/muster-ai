@@ -133,6 +133,32 @@ export function Select({ label, hint, error, ...props }: FrameProps & SelectHTML
   );
 }
 
+export function Checkbox({
+  label,
+  hint,
+  ...props
+}: Omit<FrameProps, 'error'> & InputHTMLAttributes<HTMLInputElement> & { name: string }) {
+  const id = useId();
+  return (
+    <div>
+      <label className="flex cursor-pointer items-center gap-2.5 py-1.5 font-semibold">
+        <input
+          {...props}
+          {...describe(id, { hint })}
+          type="checkbox"
+          className={`size-5 shrink-0 cursor-pointer accent-charcoal ${focus}`}
+        />
+        {label}
+      </label>
+      {hint && (
+        <p id={`${id}-note`} className="text-sm text-stone-600">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function FormError({ children }: { children: ReactNode }) {
   return (
     <div role="alert">

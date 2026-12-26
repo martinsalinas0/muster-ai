@@ -48,34 +48,68 @@ const createJob = async (t: Tenant, body: Record<string, unknown> = {}) => {
 const nameOf = async (table: 'customers' | 'contractors' | 'employees', id: string | null) =>
   (await pool.query<{ name: string }>(`SELECT name FROM ${table} WHERE id = $1`, [id])).rows[0]!.name;
 
-describe("people's names on jobs", () => {
-  it('gives owners and employees the names, and nobody else', async () => {
+describe('people on jobs', () => {
+  const PRIVATE = ['customerName', 'customerPhone', 'contractorName', 'assignedEmployeeName', 'amountCents'];
+
+  it('shows each role exactly what it may know', async () => {
     const t = await makeTenant('job-names');
+    const secret = { phone: '555-0199', notes: 'SECRET-NOTE' };
+    await pool.query('UPDATE contractors SET phone = $2, notes = $3 WHERE id = $1', [
+      t.contractor.profileId,
+      secret.phone,
+      secret.notes,
+    ]);
+    await pool.query('UPDATE employees SET phone = $2 WHERE id = $1', [t.employee.profileId, secret.phone]);
+    await pool.query("UPDATE customers SET phone = '555-0100', notes = $2 WHERE id = $1", [
+      t.customer.profileId,
+      secret.notes,
+    ]);
     const refs = { contractorId: t.contractor.profileId, assignedEmployeeId: t.employee.profileId };
-    const job = await createJob(t, refs);
-    const names = {
-      customerName: await nameOf('customers', t.customer.profileId),
+    const job = await createJob(t, { ...refs, amountCents: 500 });
+
+    const customerName = await nameOf('customers', t.customer.profileId);
+    const workers = {
       contractorName: await nameOf('contractors', t.contractor.profileId),
       assignedEmployeeName: await nameOf('employees', t.employee.profileId),
     };
-    expect(job).toMatchObject(names);
-    expect((await patchJob(t.employee, job.id, { title: 'Renamed' })).body.data).toMatchObject(names);
-    expect((await patchJob(t.owner, job.id, { contractorId: null })).body.data.contractorName).toBeNull();
-    await patchJob(t.owner, job.id, refs);
-
-    for (const s of [t.owner, t.employee, t.contractor, t.customer]) {
-      const one = (await getJob(s, job.id)).body.data;
-      const listed = (await request(app).get('/jobs').set(bearer(s))).body.data.items;
-      const staff = s === t.owner || s === t.employee;
-      for (const seen of [one, ...listed]) {
-        if (staff) expect(seen).toMatchObject(names);
-        else for (const key of Object.keys(names)) expect(seen).not.toHaveProperty(key);
+    const staff = { customerName, ...workers, amountCents: 500 };
+    const expected: [Session, Record<string, unknown>][] = [
+      [t.owner, staff],
+      [t.employee, staff],
+      [t.contractor, { customerName, customerPhone: '555-0100' }],
+      [t.customer, { ...workers, amountCents: 500 }],
+    ];
+    const check = (seen: Record<string, unknown>, want: Record<string, unknown>) => {
+      expect(Object.fromEntries(Object.entries(seen).filter(([key]) => PRIVATE.includes(key)))).toEqual(want);
+      const text = JSON.stringify(seen);
+      for (const hidden of [...Object.values(secret), t.employee.email, t.contractor.email, t.customer.email]) {
+        expect(text).not.toContain(hidden);
       }
+    };
+
+    check(job, staff);
+    for (const [session, want] of expected) {
+      check((await getJob(session, job.id)).body.data, want);
+      const listed = (await request(app).get('/jobs').set(bearer(session))).body.data.items;
       expect(listed).toHaveLength(1);
+      check(listed[0], want);
     }
     const status = await patchJob(t.contractor, job.id, { status: 'in_progress' });
     expect(status.status).toBe(200);
-    expect(status.body.data).not.toHaveProperty('customerName');
+    check(status.body.data, { customerName, customerPhone: '555-0100' });
+  });
+
+  it('gives null for no one, and follows a change of people', async () => {
+    const t = await makeTenant('job-people');
+    const job = await createJob(t, { contractorId: t.contractor.profileId });
+    expect(job).toMatchObject({ assignedEmployeeName: null, contractorName: expect.any(String) });
+    expect((await getJob(t.contractor, job.id)).body.data.customerPhone).toBeNull();
+    const updated = (await patchJob(t.employee, job.id, { contractorId: null })).body.data;
+    expect(updated.contractorName).toBeNull();
+    expect((await getJob(t.customer, job.id)).body.data).toMatchObject({
+      contractorName: null,
+      assignedEmployeeName: null,
+    });
   });
 });
 
