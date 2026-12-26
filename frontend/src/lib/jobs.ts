@@ -30,6 +30,17 @@ export interface Job {
   updatedAt: string;
 }
 
+/**
+ * A job as anyone may get it. Which optional fields are there depends on the
+ * role: a contractor gets the customer's name and phone but no price, and a
+ * customer gets the price and the names of who is coming.
+ */
+export type SharedJob = Omit<Job, StaffField> & Partial<Pick<Job, StaffField>> & { customerPhone?: string | null };
+type StaffField = 'amountCents' | 'customerName' | 'contractorName' | 'assignedEmployeeName';
+
+/** Who does the job, or an empty string. */
+export const workersOf = (job: SharedJob) => [job.assignedEmployeeName, job.contractorName].filter(Boolean).join(', ');
+
 export interface Page<T> {
   items: T[];
   pagination: { page: number; pageSize: number; total: number; totalPages: number };

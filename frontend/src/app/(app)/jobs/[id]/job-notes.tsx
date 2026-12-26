@@ -11,6 +11,7 @@ import { audienceOf, readNoteForm, type JobNote } from '@/lib/notes';
 import { useSession } from '@/lib/session';
 import { useForm } from '@/lib/use-form';
 import { useLoad } from '@/lib/use-load';
+import { NotePager } from './note-pager';
 
 const textButton = `cursor-pointer ${linkClass}`;
 
@@ -80,24 +81,7 @@ export function JobNotes({ job }: { job: Job }) {
               />
             ))}
           </ul>
-          {data.pagination.totalPages > 1 && (
-            <nav aria-label="Note pages" className="mt-4 flex justify-between text-lg">
-              <span>
-                {page > 1 && (
-                  <button type="button" className={textButton} onClick={() => turn(page - 1)}>
-                    Newer notes
-                  </button>
-                )}
-              </span>
-              <span>
-                {page < data.pagination.totalPages && (
-                  <button type="button" className={textButton} onClick={() => turn(page + 1)}>
-                    Older notes
-                  </button>
-                )}
-              </span>
-            </nav>
-          )}
+          <NotePager pagination={data.pagination} onTurn={turn} />
         </div>
       )}
     </section>

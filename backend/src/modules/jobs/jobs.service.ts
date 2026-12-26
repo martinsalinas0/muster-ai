@@ -24,20 +24,27 @@ export function jobVisibility(auth: AuthContext, scope: Scope): repo.Visibility 
 }
 
 /**
- * What the caller may see of these jobs. The amount is what the customer pays,
- * so contractors never see it. Only owners and employees get people's names.
+ * What the caller may see of these jobs. Owners and employees see everything.
+ * A contractor never sees the amount, which is what the customer pays, but
+ * gets the customer's name and phone. A customer gets the names, and nothing
+ * else, of who is coming.
  */
 async function present(db: Queryable, auth: AuthContext, jobs: repo.Job[]) {
-  if (auth.role === 'contractor') return jobs.map(({ amountCents: _, ...visible }) => visible);
-  if (auth.role !== 'owner' && auth.role !== 'employee') return jobs;
-  const names = await repo.findNames(db, auth.companyId, jobs);
-  const nameOf = (id: string | null) => (id && names.get(id)) || null;
-  return jobs.map((job) => ({
-    ...job,
-    customerName: nameOf(job.customerId),
-    contractorName: nameOf(job.contractorId),
-    assignedEmployeeName: nameOf(job.assignedEmployeeId),
-  }));
+  const people = await repo.findPeople(db, auth.companyId, jobs);
+  const find = (id: string | null) => (id ? people.get(id) : undefined);
+  return jobs.map((job) => {
+    const customer = find(job.customerId);
+    const customerName = customer?.name ?? null;
+    if (auth.role === 'contractor') {
+      const { amountCents: _, ...visible } = job;
+      return { ...visible, customerName, customerPhone: customer?.phone ?? null };
+    }
+    const workers = {
+      contractorName: find(job.contractorId)?.name ?? null,
+      assignedEmployeeName: find(job.assignedEmployeeId)?.name ?? null,
+    };
+    return auth.role === 'customer' ? { ...job, ...workers } : { ...job, customerName, ...workers };
+  });
 }
 
 const presentOne = async (db: Queryable, auth: AuthContext, job: repo.Job) => (await present(db, auth, [job]))[0]!;

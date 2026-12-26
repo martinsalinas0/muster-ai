@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { Confirm, ConfirmDelete } from '@/components/confirm';
 import { Detail, None } from '@/components/detail';
 import { UserOnly } from '@/components/gate';
+import { PhoneLink } from '@/components/phone-link';
 import { Button, FormError, buttonClass, linkClass } from '@/components/ui';
 import { WithRecord } from '@/components/with-record';
 import { api } from '@/lib/api';
@@ -49,9 +50,7 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
           <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2">
             <Detail label="Phone">
               {person.phone ? (
-                <a href={`tel:${person.phone.replace(/[^\d+]/g, '')}`} className={linkClass}>
-                  {person.phone}
-                </a>
+                <PhoneLink phone={person.phone} />
               ) : (
                 <None>None</None>
               )}

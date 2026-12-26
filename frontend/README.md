@@ -25,10 +25,10 @@ The value is fixed when the app is built.
 
 | Path | Who | Purpose |
 |---|---|---|
-| `/` | logged in | Sends owners and employees to `/jobs`; others see their company, name, and role |
-| `/jobs` | owner, employee | Jobs, with search, a status filter, and pages, all kept in the address |
+| `/` | logged in | Sends everyone to `/jobs` |
+| `/jobs` | logged in | Jobs (customers and contractors: their own), with search, a status filter, and pages, all kept in the address |
 | `/jobs/new` | owner, employee | Create a job, and its customer if needed |
-| `/jobs/[id]` | owner, employee | One job and its notes; change its status, write notes and choose who sees them. Only owners delete |
+| `/jobs/[id]` | logged in | One job and its notes; change its status, write notes and choose who sees them. Only owners delete. Customers and contractors get a simpler page with the notes shared with them; contractors can change the status |
 | `/jobs/[id]/edit` | owner, employee | Edit a job; only the changed fields are sent |
 | `/customers`, `/employees`, `/contractors` | owner, employee | Lists with search and pages |
 | `/customers/[id]` and so on | owner, employee | One person. Owners also manage their login, deactivate, and delete |

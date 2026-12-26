@@ -9,6 +9,9 @@ export interface JobNote {
   updatedAt: string;
 }
 
+/** A note as the customer or contractor it is shared with sees it. */
+export type SharedNote = Omit<JobNote, 'visibleToCustomer' | 'visibleToContractor'>;
+
 export type NoteBody = Partial<Pick<JobNote, 'body' | 'visibleToCustomer' | 'visibleToContractor'>>;
 
 export function audienceOf(note: Pick<JobNote, 'visibleToCustomer' | 'visibleToContractor'>): string {

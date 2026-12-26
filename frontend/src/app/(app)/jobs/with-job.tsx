@@ -2,11 +2,12 @@
 
 import type { ReactNode } from 'react';
 import { WithRecord } from '@/components/with-record';
-import type { Job } from '@/lib/jobs';
+import type { Job, SharedJob } from '@/lib/jobs';
 
-export function WithJob({ id, children }: { id: string; children: (job: Job) => ReactNode }) {
+/** Loads a job. Ask for a `SharedJob` unless only owners and employees get here. */
+export function WithJob<T extends SharedJob = Job>({ id, children }: { id: string; children: (job: T) => ReactNode }) {
   return (
-    <WithRecord<Job>
+    <WithRecord<T>
       path={`/jobs/${encodeURIComponent(id)}`}
       missing="Job not found"
       back={{ href: '/jobs', label: 'All jobs' }}

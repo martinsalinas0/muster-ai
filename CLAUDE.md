@@ -5,7 +5,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, jobs, job notes, and people.
+  a time; so far it has the logins, jobs, job notes, people, and the
+  customers' and contractors' own view of their jobs.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
 
@@ -86,8 +87,9 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Job notes are hidden by default. Customers see only `visible_to_customer`
   notes and contractors only `visible_to_contractor` ones, on their own jobs.
   Filter in SQL so totals do not reveal hidden notes.
-- Never return a job's `amountCents` to a contractor, or the names of the people
-  on a job to a contractor or customer.
+- Never return a job's `amountCents` to a contractor. About the people on their
+  own jobs, a contractor gets only the customer's name and phone, and a customer
+  only the names of the assigned employee and contractor.
 - Permissions live in `src/auth/permissions.ts` and are mirrored in
   `tests/permissions.test.ts`. Change both together, with the owner's approval.
 

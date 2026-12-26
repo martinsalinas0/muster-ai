@@ -3,20 +3,21 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { FormEvent } from 'react';
-import { Problem, Waiting } from '@/components/gate';
+import { Problem, Waiting, isStaff } from '@/components/gate';
 import { Pager, SearchButton, filterClass } from '@/components/list';
 import { StatusBadge } from '@/components/status-badge';
 import { buttonClass, linkClass } from '@/components/ui';
-import { JOB_STATUSES, formatSchedule, jobQuery, readJobFilters, statusNames, type Job, type Page } from '@/lib/jobs';
+import { JOB_STATUSES, formatSchedule, jobQuery, readJobFilters, statusNames, workersOf, type Page, type SharedJob } from '@/lib/jobs';
+import type { Company, User } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import { useLoad } from '@/lib/use-load';
 
 const columns = 'md:grid md:grid-cols-[minmax(0,5fr)_7rem_minmax(0,4fr)_minmax(0,3fr)] md:items-center md:gap-x-5';
 
-export function JobsList() {
+export function JobsList({ user, company }: { user: User; company: Company }) {
   const router = useRouter();
   const filters = readJobFilters(useSearchParams());
-  const { data, error, loading, reload } = useLoad<Page<Job>>(`/jobs${jobQuery(filters)}`);
+  const { data, error, loading, reload } = useLoad<Page<SharedJob>>(`/jobs${jobQuery(filters)}`);
 
   function onFilter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -28,10 +29,16 @@ export function JobsList() {
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-4xl">Jobs</h1>
-        <Link href="/jobs/new" className={buttonClass()}>
-          New job
-        </Link>
+        {isStaff(user) ? (
+          <>
+            <h1 className="text-4xl">Jobs</h1>
+            <Link href="/jobs/new" className={buttonClass()}>
+              New job
+            </Link>
+          </>
+        ) : (
+          <h1 className="min-w-0 text-4xl break-words">Your jobs with {company.name}</h1>
+        )}
       </div>
       <form
         // Starts over when the address changes, for example on Back.
@@ -71,14 +78,22 @@ export function JobsList() {
         <Waiting />
       ) : (
         <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
-          <Results data={data} filters={filters} />
+          <Results data={data} filters={filters} user={user} />
         </div>
       )}
     </>
   );
 }
 
-function Results({ data, filters }: { data: Page<Job>; filters: ReturnType<typeof readJobFilters> }) {
+interface ResultsProps {
+  data: Page<SharedJob>;
+  filters: ReturnType<typeof readJobFilters>;
+  user: User;
+}
+
+function Results({ data, filters, user }: ResultsProps) {
+  // A contractor is told whose job it is; everyone else, who does it.
+  const forContractor = user.role === 'contractor';
   const { page, total, totalPages } = data.pagination;
   const filtered = filters.search !== '' || filters.status !== '';
 
@@ -97,9 +112,11 @@ function Results({ data, filters }: { data: Page<Job>; filters: ReturnType<typeo
         ) : (
           <p>
             No jobs yet.{' '}
-            <Link href="/jobs/new" className={linkClass}>
-              Create the first one
-            </Link>
+            {isStaff(user) && (
+              <Link href="/jobs/new" className={linkClass}>
+                Create the first one
+              </Link>
+            )}
           </p>
         )}
       </div>
@@ -116,7 +133,7 @@ function Results({ data, filters }: { data: Page<Job>; filters: ReturnType<typeo
         <span>Job</span>
         <span>Status</span>
         <span>Scheduled</span>
-        <span>Assigned to</span>
+        <span>{forContractor ? 'Customer' : 'Assigned to'}</span>
       </div>
       <ul className="mt-3 border-t-2 border-stone-200 md:mt-0 md:border-t-0">
         {data.items.map((job) => (
@@ -127,7 +144,7 @@ function Results({ data, filters }: { data: Page<Job>; filters: ReturnType<typeo
             >
               <span className="block min-w-0 break-words">
                 <span className="block text-lg leading-snug font-semibold">{job.title}</span>
-                <span className="block text-stone-600">{job.customerName}</span>
+                {!forContractor && <span className="block text-stone-600">{job.customerName}</span>}
               </span>
               <span className="block">
                 <StatusBadge status={job.status} />
@@ -136,7 +153,7 @@ function Results({ data, filters }: { data: Page<Job>; filters: ReturnType<typeo
                 {formatSchedule(job.scheduledStart, null) ?? <span className="text-stone-600">Not scheduled</span>}
               </span>
               <span className="block min-w-0 break-words">
-                {[job.assignedEmployeeName, job.contractorName].filter(Boolean).join(', ') || (
+                {(forContractor ? job.customerName : workersOf(job)) || (
                   <span className="text-stone-600">Not assigned</span>
                 )}
               </span>
