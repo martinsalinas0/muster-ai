@@ -22,8 +22,8 @@ describe('company details', () => {
     const res = await patch({ address: ' 1 Main St\nAustin ', phone: '512-555-0100', email: 'Office@Det-a.test', logo: LOGO });
     expect(res.status).toBe(200);
     const details = { name: 'det-a Services', address: '1 Main St\nAustin', phone: '512-555-0100', email: 'office@det-a.test', logo: LOGO };
-    expect(res.body.data).toEqual({ id: owner.companyId, ...details });
-    expect((await get(owner)).body.data).toEqual({ id: owner.companyId, ...details });
+    expect(res.body.data).toEqual({ id: owner.companyId, ...details, emailAdminsOnQuoteAnswer: false });
+    expect((await get(owner)).body.data).toEqual({ id: owner.companyId, ...details, emailAdminsOnQuoteAnswer: false });
 
     const customerId = await insertRow('customers', { company_id: owner.companyId, name: 'C' });
     const invoice = await request(app)
@@ -62,5 +62,6 @@ describe('company details', () => {
     for (const logo of bad) expect((await patch({ logo })).status, logo.slice(0, 60)).toBe(400);
     expect((await patch({})).status).toBe(400);
     expect((await patch({ email: 'nope' })).status).toBe(400);
+    expect((await patch({ emailAdminsOnQuoteAnswer: 'yes' })).status).toBe(400);
   });
 });

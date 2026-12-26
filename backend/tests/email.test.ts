@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/config/env.ts';
-import { sendViaResend } from '../src/lib/email.ts';
+import { quoteAnsweredEmail, quoteEmail } from '../src/modules/quotes/quotes.emails.ts';
+import { resetLinkEmail } from '../src/modules/auth/auth.emails.ts';
+import { emailHtml, sendViaResend } from '../src/lib/email.ts';
 
 const message = { to: 'pat@example.test', subject: 'Hello', text: 'secret-link' };
 const config = { apiKey: 're_test', from: 'Muster <no-reply@example.test>' };
@@ -23,12 +25,39 @@ describe('sendViaResend', () => {
       to: ['pat@example.test'],
       subject: 'Hello',
       text: 'secret-link',
+      html: emailHtml({ text: 'secret-link' }),
     });
   });
 
   it('fails without repeating the message or the key', async () => {
     const attempt = sendViaResend(message, config, async () => new Response('secret-link re_test', { status: 403 }));
     await expect(attempt).rejects.toThrow('Resend refused the email with status 403');
+  });
+});
+
+describe('emailHtml', () => {
+  const APP = 'http://localhost:3000';
+  const hrefs = (html: string) => [...html.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => [m[1], m[2]]);
+
+  it('turns the link of every kind of email into a hyperlink', () => {
+    const quote = { id: 'q1', number: 1001, totalCents: 500, depositCents: null, expiresOn: '2027-01-31' };
+    expect(emailHtml(quoteEmail('a@b.test', 'Co', quote, 'tok'), APP)).toContain(
+      `<p>To review the quote and accept or decline it, click here: <a href="${APP}/quote#token=tok">View quote</a></p>`,
+    );
+    expect(hrefs(emailHtml(quoteAnsweredEmail('a@b.test', quote, 'accepted'), APP))).toEqual([
+      [`${APP}/quotes/q1`, 'See it here'],
+    ]);
+    expect(hrefs(emailHtml(resetLinkEmail('a@b.test', 'tok'), APP))).toEqual([
+      [`${APP}/reset-password#token=tok`, 'Choose a new password here'],
+    ]);
+  });
+
+  it('keeps line breaks, escapes text, and links nowhere else', () => {
+    expect(emailHtml({ text: 'Total: $5\nDue: today' }, APP)).toContain('<p>Total: $5<br>Due: today</p>');
+    expect(emailHtml({ text: 'Smith & <b>"Sons"</b>' }, APP)).toContain('Smith &amp; &lt;b&gt;&quot;Sons&quot;&lt;/b&gt;');
+    for (const url of ['https://evil.test/x', `${APP}.evil.test/x`, 'javascript:alert(1)']) {
+      expect(emailHtml({ text: `See it here:\n${url}` }, APP)).not.toContain('<a ');
+    }
   });
 });
 

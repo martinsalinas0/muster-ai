@@ -83,8 +83,8 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /auth/change-email | Change your own login email (`currentPassword`, `email`); returns a new session |
 | GET | /auth/me | Current user, company, and linked employee/contractor/customer profile |
 | PATCH | /auth/me | Change your own name (`name`); owners only, others are renamed on their record |
-| GET | /auth/company | The company's name, address, phone, email, and logo; owners only |
-| PATCH | /auth/company | Change any of them (`name`, `address`, `phone`, `email`, `logo`); owners only |
+| GET | /auth/company | The company's name, address, phone, email, logo, and `emailAdminsOnQuoteAnswer`; owners only |
+| PATCH | /auth/company | Change any of them (`name`, `address`, `phone`, `email`, `logo`, `emailAdminsOnQuoteAnswer`); owners only |
 | GET | /users/:id | A person's login email and role; `:id` is the `userId` on their record |
 | POST | /users/:id/reset-link | Email a person a reset link |
 | PATCH | /users/:id/email | Correct a person's login email (`email`) |
@@ -270,7 +270,12 @@ person saw, so nobody accepts a price that has changed since; otherwise it gets
 409. Expired is not a status: it is a sent quote whose `expiresOn` has passed. The
 customer can then no longer accept it, but the company can. The server does not
 know the customer's time zone, so it waits until that day is over everywhere.
-Nobody is emailed when a quote is answered; the new job shows up on the dashboard
+
+When a customer answers, with or without a login, the owner gets an email at their
+login address. Active admins get it too if the owner turns on
+`emailAdminsOnQuoteAnswer`, which is off at first. It holds the number, the total,
+and a link that needs a login. An answer the company records itself sends nothing.
+If the email fails, the answer still counts. The new job shows up on the dashboard
 as needing attention, because nobody is assigned to it yet.
 
 Contractor emails are unique within a company. Login emails are unique across

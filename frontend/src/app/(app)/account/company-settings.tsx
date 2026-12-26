@@ -3,8 +3,8 @@
 import { useId, useState, type ChangeEvent } from 'react';
 import { Problem, Waiting } from '@/components/gate';
 import { Logo } from '@/components/company-lines';
-import { Button, Field, FormError, TextArea, buttonClass } from '@/components/ui';
-import { api, type CompanyDetails } from '@/lib/api';
+import { Button, Checkbox, Field, FormError, TextArea, buttonClass } from '@/components/ui';
+import { api, type CompanyDetails, type CompanySettings as Settings } from '@/lib/api';
 import { LogoError, readLogo } from '@/lib/logo';
 import { messageFor } from '@/lib/messages';
 import { useLoad } from '@/lib/use-load';
@@ -14,7 +14,7 @@ const PATH = '/auth/company';
 
 /** The company's name, and what customers see on its invoices. For owners. */
 export function CompanySettings({ onNamed }: { onNamed: (name: string) => void }) {
-  const { data, error, reload } = useLoad<CompanyDetails>(PATH);
+  const { data, error, reload } = useLoad<Settings>(PATH);
   if (error) return <Problem message={messageFor(error)} retry={reload} />;
   if (!data) return <Waiting />;
   return (
@@ -68,6 +68,22 @@ export function CompanySettings({ onNamed }: { onNamed: (name: string) => void }
         )}
       </Section>
       <LogoSettings loaded={data} />
+      <Section
+        title="Quote answers"
+        submit="Save"
+        saved="Saved"
+        onSubmit={async ({ emailAdmins }) => {
+          // A checkbox is only in the form data when ticked.
+          await api.request<Settings>('PATCH', PATH, { emailAdminsOnQuoteAnswer: emailAdmins !== undefined });
+        }}
+      >
+        {() => (
+          <>
+            <p>You get an email at your login address when a customer accepts or declines a quote.</p>
+            <Checkbox label="Email admins too" name="emailAdmins" defaultChecked={data.emailAdminsOnQuoteAnswer} />
+          </>
+        )}
+      </Section>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { pool } from '../src/db/pool.ts';
+import { settleBackground } from '../src/lib/background.ts';
 import { MAX_PER_DOCUMENT_PER_DAY } from '../src/lib/customer-emails.ts';
 import { mailer, sentEmails } from '../src/lib/email.ts';
 import { app, bearer, createUserAndLogin, registerCompany, type Session } from './setup/helpers.ts';
@@ -254,6 +255,73 @@ describe('private links', () => {
     expect(await read(id)).toMatchObject({ status: 'draft', emailedAt: null });
     for (let i = 0; i < MAX_PER_DOCUMENT_PER_DAY; i++) expect((await email(id)).status).toBe(200);
     expect((await email(id)).status).toBe(429);
+  });
+});
+
+describe('telling the company about an answer', () => {
+  const setting = (on: boolean, s = owner) =>
+    request(app).patch('/auth/company').set(bearer(s)).send({ emailAdminsOnQuoteAnswer: on });
+  /** The emails that an action causes. */
+  async function emailsFrom(act: () => PromiseLike<{ status: number }>, status = 200) {
+    await settleBackground();
+    const before = sentEmails.length;
+    expect((await act()).status).toBe(status);
+    await settleBackground();
+    return sentEmails.slice(before);
+  }
+
+  it('emails the owner, without any typed text', async () => {
+    const { id, number } = await make({ title: 'TYPED', message: 'SECRET' }, true);
+    const [email, ...more] = await emailsFrom(() => answer(customer, id, 'accept'));
+    expect(more).toEqual([]);
+    expect(email).toMatchObject({ to: owner.email, subject: `Quote #${number} was accepted` });
+    expect(email!.text).toContain('$1,332.48');
+    expect(email!.text).toContain(`/quotes/${id}`);
+    for (const typed of ['TYPED', 'SECRET', 'Heater', 'Test customer', 'quo-a']) expect(email!.text).not.toContain(typed);
+    expect(await emailsFrom(() => answer(customer, id, 'decline'), 409)).toEqual([]);
+  });
+
+  it('works from a private link too', async () => {
+    const { id, number } = await make();
+    await call(owner, 'post', `/${id}/email`, { email: TO });
+    const token = lastToken();
+    const emails = await emailsFrom(() => link('/decline', { token, revision: 1 }));
+    expect(emails).toMatchObject([{ to: owner.email, subject: `Quote #${number} was declined` }]);
+  });
+
+  it('includes active admins of this company only when turned on', async () => {
+    const inactive = await createUserAndLogin(owner.companyId, 'admin');
+    await pool.query('UPDATE employees SET is_active = false WHERE id = $1', [inactive.profileId]);
+    await createUserAndLogin(other.companyId, 'admin');
+    const recipients = async () => {
+      const { id } = await make({}, true);
+      return (await emailsFrom(() => answer(customer, id, 'decline'))).map((e) => e.to).sort();
+    };
+    expect((await setting(true, other)).status).toBe(200);
+    expect(await recipients()).toEqual([owner.email]);
+    expect((await setting(true, admin)).status).toBe(403);
+    expect((await setting(true)).body.data.emailAdminsOnQuoteAnswer).toBe(true);
+    expect(await recipients()).toEqual([admin.email, owner.email].sort());
+    await setting(false);
+    expect(await recipients()).toEqual([owner.email]);
+  });
+
+  it('sends nothing for an answer the company records', async () => {
+    const { id } = await make({}, true);
+    expect(await emailsFrom(() => answer(admin, id, 'accept'))).toEqual([]);
+  });
+
+  it('keeps the answer when the email fails', async () => {
+    const { id } = await make({}, true);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(mailer, 'send').mockRejectedValue(new Error('down'));
+    expect(await emailsFrom(() => answer(customer, id, 'accept'))).toEqual([]);
+    expect(await read(id)).toMatchObject({ status: 'accepted' });
+  });
+
+  it('never shows the setting to customers', async () => {
+    const { id } = await make({}, true);
+    expect((await call(customer, 'get', `/${id}`)).text).not.toContain('emailAdmins');
   });
 });
 

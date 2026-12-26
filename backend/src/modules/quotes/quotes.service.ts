@@ -2,6 +2,7 @@ import type { AuthContext } from '../../auth/roles.ts';
 import type { Scope } from '../../auth/permissions.ts';
 import { pool, withTransaction, type Queryable } from '../../db/pool.ts';
 import { belongsToCompany } from '../../db/tenant.ts';
+import { runInBackground } from '../../lib/background.ts';
 import { forgetCustomerEmail, recordCustomerEmail } from '../../lib/customer-emails.ts';
 import { mailer } from '../../lib/email.ts';
 import { conflict, emailFailed, invalidReference, notFound, validationError } from '../../lib/errors.ts';
@@ -10,8 +11,8 @@ import { generateOpaqueToken } from '../../lib/tokens.ts';
 import { findDetails } from '../company/company.repo.ts';
 import { checkDeposit, checkedTotals, priced } from '../invoices/invoices.totals.ts';
 import { insert as insertJob } from '../jobs/jobs.repo.ts';
-import { isForeignKeyViolation } from '../users/users.repo.ts';
-import { quoteEmail } from './quotes.emails.ts';
+import { isForeignKeyViolation, quoteAnswerRecipients } from '../users/users.repo.ts';
+import { quoteAnsweredEmail, quoteEmail } from './quotes.emails.ts';
 import * as repo from './quotes.repo.ts';
 import type { CreateQuoteInput, ListQuotesInput, UpdateQuoteInput } from './quotes.schemas.ts';
 
@@ -178,7 +179,7 @@ async function createJob(db: Queryable, companyId: string, quote: repo.Quote): P
   return job.id;
 }
 
-/** Accepts a sent quote, which creates its job, or declines it. */
+/** Accepts a sent quote, which creates its job, or declines it. Returns the quote as it was. */
 async function settle(
   db: Queryable,
   companyId: string,
@@ -192,20 +193,38 @@ async function settle(
   if (answer === 'accept' && by === 'customer' && isOver(quote.expiresOn)) throw conflict('This quote has expired');
   const jobId = answer === 'accept' ? await createJob(db, companyId, quote) : null;
   await repo.setAnswer(db, companyId, id, { status: answer === 'accept' ? 'accepted' : 'declined', by, jobId });
+  return quote;
+}
+
+/** Emails the owners, and admins if turned on. Call it only once the answer is saved. */
+function tellCompany(companyId: string, quote: repo.Quote, answer: QuoteAnswer) {
+  runInBackground('quote answered notice', async () => {
+    for (const to of await quoteAnswerRecipients(pool, companyId)) {
+      // On its own, so that one bad address does not stop the others.
+      runInBackground('quote answered notice', () =>
+        mailer.send(quoteAnsweredEmail(to, quote, answer === 'accept' ? 'accepted' : 'declined')),
+      );
+    }
+  });
 }
 
 /** The customer's own answer, or one an owner or admin records for them. */
-export function answer(auth: AuthContext, scope: Scope, id: string, choice: QuoteAnswer, revision: number) {
-  return withTransaction(async (client) => {
-    const by = scope === 'own' ? 'customer' : 'company';
-    await settle(client, auth.companyId, id, { answer: choice, revision, by, vis: visibility(auth, scope) });
-    return present(await load(client, auth.companyId, id), scope);
-  });
+export async function answer(auth: AuthContext, scope: Scope, id: string, choice: QuoteAnswer, revision: number) {
+  const by = scope === 'own' ? 'customer' : 'company';
+  const { before, after } = await withTransaction(async (client) => ({
+    before: await settle(client, auth.companyId, id, { answer: choice, revision, by, vis: visibility(auth, scope) }),
+    after: await load(client, auth.companyId, id),
+  }));
+  if (by === 'customer') tellCompany(auth.companyId, before, choice);
+  return present(after, scope);
 }
 
 /** An answer from the holder of a private link. */
 export async function answerForLink(companyId: string, id: string, choice: QuoteAnswer, revision: number) {
-  await withTransaction((client) => settle(client, companyId, id, { answer: choice, revision, by: 'customer' }));
+  const quote = await withTransaction((client) =>
+    settle(client, companyId, id, { answer: choice, revision, by: 'customer' }),
+  );
+  tellCompany(companyId, quote, choice);
   return getForLink(companyId, id);
 }
 

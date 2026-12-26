@@ -5,9 +5,9 @@ import * as repo from './company.repo.ts';
 import type { UpdateCompanyInput } from './company.schemas.ts';
 
 export async function get({ companyId }: AuthContext) {
-  const company = await repo.findDetails(pool, companyId);
+  const company = await repo.findSettings(pool, companyId);
   if (!company) throw unauthorized('Company no longer exists');
-  return { id: companyId, ...company };
+  return company;
 }
 
 export async function update({ companyId }: AuthContext, input: UpdateCompanyInput) {

@@ -12,7 +12,22 @@ export interface CompanyDetails {
   logo: string | null;
 }
 
-const UPDATABLE = { name: 'name', address: 'address', phone: 'phone', email: 'email', logo: 'logo' };
+/** What its owner can change. Only the details are ever shown to customers. */
+export interface CompanySettings extends CompanyDetails {
+  id: string;
+  emailAdminsOnQuoteAnswer: boolean;
+}
+
+const UPDATABLE = {
+  name: 'name',
+  address: 'address',
+  phone: 'phone',
+  email: 'email',
+  logo: 'logo',
+  emailAdminsOnQuoteAnswer: 'email_admins_on_quote_answer',
+};
+
+const SETTINGS = 'id, name, address, phone, email, logo, email_admins_on_quote_answer AS "emailAdminsOnQuoteAnswer"';
 
 // companies is the tenant root: its own id is the company_id.
 
@@ -23,14 +38,19 @@ export async function findDetails(db: Queryable, companyId: string): Promise<Com
   return rows[0];
 }
 
+export async function findSettings(db: Queryable, companyId: string): Promise<CompanySettings | undefined> {
+  const { rows } = await db.query<CompanySettings>(`SELECT ${SETTINGS} FROM companies WHERE id = $1`, [companyId]);
+  return rows[0];
+}
+
 export async function update(
   db: Queryable,
   companyId: string,
   input: UpdateCompanyInput,
-): Promise<(CompanyDetails & { id: string }) | undefined> {
+): Promise<CompanySettings | undefined> {
   const { clause, values } = buildSet(UPDATABLE, input, 2);
-  const { rows } = await db.query<CompanyDetails & { id: string }>(
-    `UPDATE companies SET ${clause} WHERE id = $1 RETURNING id, name, address, phone, email, logo`,
+  const { rows } = await db.query<CompanySettings>(
+    `UPDATE companies SET ${clause} WHERE id = $1 RETURNING ${SETTINGS}`,
     [companyId, ...values],
   );
   return rows[0];

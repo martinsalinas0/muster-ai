@@ -23,6 +23,7 @@ export const updateCompanySchema = z
     phone: optionalText(50),
     email: optionalEmail,
     logo: z.string().max(90_000, 'The logo is too large').refine(isSmallPng, 'Must be a small PNG image').nullable().optional(),
+    emailAdminsOnQuoteAnswer: z.boolean().optional(),
   })
   .refine(nonEmpty, 'At least one field is required');
 

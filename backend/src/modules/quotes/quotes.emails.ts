@@ -1,3 +1,4 @@
+import { env } from '../../config/env.ts';
 import { closingLines, dateText, moneyText, privateLink, safeCompanyName } from '../../lib/customer-emails.ts';
 import type { EmailMessage } from '../../lib/email.ts';
 import type { Quote } from './quotes.repo.ts';
@@ -13,6 +14,7 @@ export function quoteEmail(
   return {
     to,
     subject: `Quote #${quote.number} from ${company}`,
+    linkText: 'View quote',
     text: [
       `${company} sent you quote #${quote.number}.`,
       [
@@ -20,8 +22,27 @@ export function quoteEmail(
         ...(quote.depositCents ? [`Deposit to start: ${moneyText(quote.depositCents)}`] : []),
         `Valid until: ${dateText(quote.expiresOn)}`,
       ].join('\n'),
-      `See it, and accept or decline it, here:\n${privateLink('quote', token)}`,
+      `To review the quote and accept or decline it, click here:\n${privateLink('quote', token)}`,
       ...closingLines(company, 'quote'),
+    ].join('\n\n'),
+  };
+}
+
+/** Tells an owner or admin what a customer answered. No names or other typed text; the link needs a login. */
+export function quoteAnsweredEmail(
+  to: string,
+  quote: Pick<Quote, 'id' | 'number' | 'totalCents'>,
+  answer: 'accepted' | 'declined',
+): EmailMessage {
+  return {
+    to,
+    subject: `Quote #${quote.number} was ${answer}`,
+    text: [
+      `Your customer ${answer} quote #${quote.number} for ${moneyText(quote.totalCents)}.`,
+      answer === 'accepted'
+        ? 'Its job was created. Nobody is assigned to it yet.'
+        : 'No job was created. If you edit the quote, you can send it again.',
+      `See it here:\n${env.appUrl}/quotes/${quote.id}`,
     ].join('\n\n'),
   };
 }
