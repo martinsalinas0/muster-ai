@@ -19,6 +19,7 @@ const columns =
 
 /** An invoice as everyone sees it, on screen and on paper. */
 export function InvoiceView({ invoice, customer, job, children }: Props) {
+  const deposit = Math.max(0, (invoice.depositCents ?? 0) - invoice.paidCents);
   return (
     <>
       <Logo company={invoice.company} />
@@ -36,7 +37,6 @@ export function InvoiceView({ invoice, customer, job, children }: Props) {
         {invoice.jobTitle && <Detail label="Job">{job ?? invoice.jobTitle}</Detail>}
         <Detail label="Invoice date">{formatDate(invoice.issuedOn)}</Detail>
         <Detail label="Due date">{formatDate(invoice.dueOn)}</Detail>
-        {invoice.paidAt && <Detail label="Paid">{formatDay(invoice.paidAt)}</Detail>}
         {invoice.voidedAt && <Detail label="Voided">{formatDay(invoice.voidedAt)}</Detail>}
       </dl>
 
@@ -69,6 +69,13 @@ export function InvoiceView({ invoice, customer, job, children }: Props) {
           </>
         )}
         <TotalRow label="Total" cents={invoice.totalCents} strong />
+        {invoice.payments.map((payment, i) => (
+          <TotalRow key={i} label={`Paid ${formatDate(payment.receivedOn)}`} cents={-payment.amountCents} />
+        ))}
+        {invoice.payments.length > 0 && (
+          <TotalRow label="Amount due" cents={invoice.totalCents - invoice.paidCents} strong />
+        )}
+        {deposit > 0 && invoice.status !== 'void' && <TotalRow label="Deposit to start" cents={deposit} />}
       </dl>
       {invoice.message && <p className="mt-8 max-w-prose text-lg break-words whitespace-pre-line">{invoice.message}</p>}
     </>

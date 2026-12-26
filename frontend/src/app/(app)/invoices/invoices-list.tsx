@@ -147,6 +147,11 @@ export function InvoiceRows({ invoices, showCustomer }: { invoices: Invoice[]; s
             <span className="text-lg font-semibold">#{invoice.number}</span>
             <span className="text-right text-lg font-semibold tabular-nums md:order-last">
               {formatMoney(invoice.totalCents)}
+              {invoice.status === 'sent' && invoice.paidCents > 0 && (
+                <span className="block text-sm font-normal text-stone-600">
+                  {formatMoney(invoice.totalCents - invoice.paidCents)} left
+                </span>
+              )}
             </span>
             <span className="col-span-2 min-w-0 break-words md:col-span-1">
               {showCustomer && <span className="block">{invoice.customerName}</span>}

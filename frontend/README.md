@@ -32,7 +32,7 @@ The value is fixed when the app is built.
 | `/jobs/[id]/edit` | owner, admin, employee | Edit a job; only the changed fields are sent |
 | `/invoices` | owner, admin, customer | Invoices (customers: their own, once sent), with search and a status filter |
 | `/invoices/new` | owner, admin | Create a draft; `?job=` fills it in from a job |
-| `/invoices/[id]` | owner, admin, customer | One invoice, ready to print. Owners mark it as sent, paid, or unpaid, void it, or delete a draft |
+| `/invoices/[id]` | owner, admin, customer | One invoice, ready to print. Owners and admins email it, record payments, void it, or delete a draft |
 | `/invoices/[id]/edit` | owner, admin | Edit a draft or an unpaid invoice |
 | `/customers`, `/employees`, `/contractors` | owner, admin, employee | Lists with search and pages |
 | `/customers/[id]` and so on | owner, admin, employee | One person. Owners also manage their login, deactivate, delete, and choose admins |

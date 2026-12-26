@@ -114,15 +114,15 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
 | DELETE | /jobs/:id | Delete a job and its notes |
 | GET | /invoices | List invoices (`page`, `pageSize`, `search` by number or customer, `status`, `customerId`, `jobId`); `status=overdue` uses `timeZone` |
-| POST | /invoices | Create a draft (`customerId`, `issuedOn`, `dueOn`, `items` required; optional `jobId`, `taxMillipercent`, `message`) |
+| POST | /invoices | Create a draft (`customerId`, `issuedOn`, `dueOn`, `items` required; optional `jobId`, `taxMillipercent`, `depositCents`, `message`) |
 | GET | /invoices/:id | Get an invoice with its items |
 | PATCH | /invoices/:id | Edit a draft or an unpaid invoice; `items` replaces all lines |
 | POST | /invoices/:id/email | Email the customer a private link (`email`); marks a draft as sent and replaces any earlier link |
 | POST | /public/invoice | See an invoice with the `token` from a private link; no login |
 | POST | /invoices/:id/send | Mark a draft as sent, which shows it to the customer; no email is sent |
-| POST | /invoices/:id/mark-paid | Mark a sent invoice as paid |
-| POST | /invoices/:id/mark-unpaid | Undo that |
-| POST | /invoices/:id/void | Void an unpaid invoice that was sent |
+| POST | /invoices/:id/payments | Record a payment, in full or in part (`amountCents`, `receivedOn`) |
+| DELETE | /invoices/:id/payments/:paymentId | Remove a payment recorded by mistake |
+| POST | /invoices/:id/void | Void a sent invoice that has no payments |
 | DELETE | /invoices/:id | Delete a draft |
 | GET | /jobs/:jobId/notes | List a job's notes (`page`, `pageSize`) |
 | POST | /jobs/:jobId/notes | Add a note (`body` required; optional `visibleToCustomer`, `visibleToContractor`) |
@@ -177,7 +177,7 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Job notes: create, update | yes | yes | yes | no | no |
 | Job notes: delete | yes | yes | no | no | no |
 | Invoices: read | all | all | no | no | own, once sent |
-| Invoices: create, update, mark, void, delete drafts | yes | yes | no | no | no |
+| Invoices: create, update, send, record payments, void, delete drafts | yes | yes | no | no | no |
 | Own login: change password, email | yes | yes | yes | yes | yes |
 | Own name (others are renamed on their record) | yes | no | no | no | no |
 | Company name, details, and logo | yes | no | no | no | no |
@@ -208,12 +208,15 @@ only the notes marked visible to them.
 On the dashboard, a job needs attention when it is open (`new`, `scheduled`, or
 `in_progress`) and either its last scheduled day has passed or nobody is
 assigned. Money totals add up the prices of jobs, by the month they were
-completed; `money.invoices` adds up unpaid, past due, and paid invoices. "Today",
+completed; `money.invoices` adds up what is still owed, what is past due, and payments received this month. "Today",
 months, and being past due follow the `timeZone` in the request.
 
 An invoice is `draft`, `sent`, `paid`, or `void`. A draft can be edited, sent, or
-deleted. A sent one can be edited (except its customer), paid, or voided. A paid
-one is locked until it is marked as unpaid, and a void one for good. Past due is
+deleted. A sent one can be edited (except its customer), paid, or, without payments,
+voided. It is paid once its payments reach the total; payments can come in parts
+but never add up to more than the total. A paid one is locked until a payment is
+removed, and a void one for good. `depositCents` only asks for a deposit; paying
+it is an ordinary payment. Past due is
 not a status: it is a sent invoice whose `dueOn` has passed. Numbers start at
 1001 in each company and are never reused, so a deleted draft leaves a gap.
 

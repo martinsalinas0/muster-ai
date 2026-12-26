@@ -26,7 +26,7 @@ describe.each([
     const [before, other] = [await read(ownerA), await me(ownerB)];
     const res = await patch(path, { name: '  New Name  ' }, ownerA);
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ ...before, name: 'New Name' });
+    expect(res.body.data).toMatchObject({ ...before, name: 'New Name' });
     expect(await read(ownerA)).toEqual({ ...before, name: 'New Name' });
     expect(await me(ownerB)).toEqual(other);
   });

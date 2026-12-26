@@ -11,11 +11,10 @@ import { api } from '@/lib/api';
 import type { FullInvoice } from '@/lib/invoices';
 import { formatTime } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
+import { PaymentForm } from './payments';
 
 const done = {
   send: 'Marked as sent',
-  'mark-paid': 'Marked as paid',
-  'mark-unpaid': 'Marked as unpaid',
   void: 'Voided',
 };
 type Action = keyof typeof done;
@@ -24,7 +23,7 @@ type Action = keyof typeof done;
 export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; onChanged: (invoice: FullInvoice) => void }) {
   const router = useRouter();
   const status = useRef<HTMLParagraphElement>(null);
-  const [asking, setAsking] = useState<'email' | 'void' | 'delete' | null>(null);
+  const [asking, setAsking] = useState<'email' | 'payment' | 'void' | 'delete' | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +50,7 @@ export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; o
     }
   }
 
-  function ask(what: 'email' | 'void' | 'delete') {
+  function ask(what: 'email' | 'payment' | 'void' | 'delete') {
     setMessage('');
     setError(null);
     setAsking(what);
@@ -70,14 +69,9 @@ export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; o
             Mark as sent
           </Button>
         )}
-        {is('sent') && (
-          <Button inline pending={pending} onClick={() => run('mark-paid')}>
-            Mark as paid
-          </Button>
-        )}
-        {is('paid') && (
-          <Button kind="secondary" inline pending={pending} onClick={() => run('mark-unpaid')}>
-            Mark as unpaid
+        {is('sent') && asking !== 'payment' && (
+          <Button inline onClick={() => ask('payment')}>
+            Record payment
           </Button>
         )}
         {is('draft', 'sent') && (
@@ -86,7 +80,7 @@ export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; o
           </Link>
         )}
         <PrintButton />
-        {is('sent') && asking !== 'void' && (
+        {is('sent') && invoice.paidCents === 0 && asking !== 'void' && (
           <Button kind="secondary" inline onClick={() => ask('void')}>
             Void
           </Button>
@@ -111,6 +105,18 @@ export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; o
         </p>
       )}
       <FormError>{error}</FormError>
+      {asking === 'payment' && (
+        <PaymentForm
+          invoice={invoice}
+          onCancel={() => setAsking(null)}
+          onSaved={(saved) => {
+            onChanged(saved);
+            setMessage(saved.status === 'paid' ? 'Payment recorded. This invoice is paid.' : 'Payment recorded');
+            setAsking(null);
+            status.current?.focus();
+          }}
+        />
+      )}
       {asking === 'email' && (
         <EmailForm<FullInvoice>
           path={`${path}/email`}

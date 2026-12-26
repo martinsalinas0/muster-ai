@@ -15,7 +15,7 @@ export function EditInvoice({ id }: { id: string }) {
           <>
             <h1 className="text-4xl">This invoice cannot be edited</h1>
             <p className="mt-3 mb-5 text-lg">
-              {invoice.status === 'paid' ? 'It is paid. Mark it as unpaid first.' : 'It is void.'}
+              {invoice.status === 'paid' ? 'It is paid. Remove a payment first.' : 'It is void.'}
             </p>
             <Link href={`/invoices/${invoice.id}`} className={linkClass}>
               Back to the invoice

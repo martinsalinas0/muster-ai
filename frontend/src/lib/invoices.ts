@@ -21,6 +21,12 @@ export interface InvoiceItem {
   amountCents: number;
 }
 
+export interface Payment {
+  id: string;
+  amountCents: number;
+  receivedOn: string;
+}
+
 /** An invoice in a list. Dates without a time look like 2027-01-31. */
 export interface Invoice {
   id: string;
@@ -43,6 +49,10 @@ export interface Invoice {
   subtotalCents: number;
   taxCents: number;
   totalCents: number;
+  /** The sum of its payments so far. */
+  paidCents: number;
+  /** Asked for before the work starts. */
+  depositCents: number | null;
   sentAt: string | null;
   paidAt: string | null;
   voidedAt: string | null;
@@ -51,10 +61,12 @@ export interface Invoice {
 export interface FullInvoice extends Invoice {
   company: CompanyDetails;
   items: InvoiceItem[];
+  payments: Payment[];
 }
 
 /** What it takes to show an invoice, which is also what a private link gets. */
-export type InvoiceDocument = Omit<FullInvoice, 'id' | 'customerId' | 'jobId' | 'sentAt' | 'voidedAt'> & {
+export type InvoiceDocument = Omit<FullInvoice, 'id' | 'customerId' | 'jobId' | 'sentAt' | 'paidAt' | 'voidedAt' | 'payments'> & {
+  payments: Omit<Payment, 'id'>[];
   voidedAt?: string | null;
 };
 
@@ -148,6 +160,13 @@ export function readInvoiceForm(
   const taxMillipercent = parseTax(submitted.taxMillipercent ?? '');
   if (taxMillipercent === null) errors.taxMillipercent = 'Enter a percentage like 8.25';
 
+  const deposit = parsePrice(submitted.depositCents ?? '');
+  if ('error' in deposit) errors.depositCents = deposit.error;
+  else if (deposit.cents === 0) errors.depositCents = 'Leave this empty for no deposit';
+  else if ((deposit.cents ?? 0) > previewTotals(lines, submitted.taxMillipercent ?? '').totalCents) {
+    errors.depositCents = 'The deposit is more than the total';
+  }
+
   const items = lines.map((line, i) => {
     const description = line.description.trim();
     const quantity = parseQuantity(line.quantity);
@@ -162,8 +181,33 @@ export function readInvoiceForm(
 
   if (Object.keys(errors).length > 0) return { errors };
   return {
-    body: { customerId, jobId: read('jobId') || null, issuedOn, dueOn, taxMillipercent, message: read('message') || null, items },
+    body: {
+      customerId,
+      jobId: read('jobId') || null,
+      issuedOn,
+      dueOn,
+      taxMillipercent,
+      depositCents: 'cents' in deposit ? deposit.cents : null,
+      message: read('message') || null,
+      items,
+    },
   };
+}
+
+/** Turns the payment form into an API request, or into messages by field. */
+export function readPaymentForm(
+  submitted: Record<string, string>,
+  owedCents: number,
+): { body: Record<string, unknown> } | { errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  const amount = parsePrice(submitted.amountCents ?? '');
+  const amountCents = 'cents' in amount ? amount.cents : null;
+  if ('error' in amount) errors.amountCents = amount.error;
+  else if (!amountCents) errors.amountCents = 'Enter an amount';
+  else if (amountCents > owedCents) errors.amountCents = 'This is more than what is still owed';
+  const receivedOn = submitted.receivedOn ?? '';
+  if (!receivedOn) errors.receivedOn = 'Enter a date';
+  return Object.keys(errors).length > 0 ? { errors } : { body: { amountCents, receivedOn } };
 }
 
 export interface InvoiceFilters {

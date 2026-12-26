@@ -9,6 +9,7 @@ import { linkClass } from '@/components/ui';
 import type { FullInvoice } from '@/lib/invoices';
 import { WithInvoice } from '../with-invoice';
 import { InvoiceActions } from './invoice-actions';
+import { Payments } from './payments';
 
 export function InvoiceDetails({ id }: { id: string }) {
   return <WithInvoice id={id}>{(invoice) => <Details loaded={invoice} />}</WithInvoice>;
@@ -42,6 +43,7 @@ function Details({ loaded }: { loaded: FullInvoice }) {
           >
             {isManager(user) ? <InvoiceActions invoice={invoice} onChanged={setInvoice} /> : <PrintButton />}
           </InvoiceView>
+          {isManager(user) && <Payments invoice={invoice} onChanged={setInvoice} />}
         </>
       )}
     </UserOnly>

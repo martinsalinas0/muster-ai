@@ -2,7 +2,7 @@ import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
-import type { InvoiceStatus, ListInvoicesInput } from './invoices.schemas.ts';
+import type { InvoiceStatus, ListInvoicesInput, PaymentInput } from './invoices.schemas.ts';
 import type { Totals } from './invoices.totals.ts';
 
 const FIRST_NUMBER = 1001;
@@ -12,6 +12,10 @@ export interface InvoiceItem {
   quantity: number;
   unitPriceCents: number;
   amountCents: number;
+}
+
+export interface Payment extends PaymentInput {
+  id: string;
 }
 
 export interface Invoice extends Totals {
@@ -29,6 +33,9 @@ export interface Invoice extends Totals {
   dueOn: string;
   message: string | null;
   taxMillipercent: number;
+  /** The sum of its payments. */
+  paidCents: number;
+  depositCents: number | null;
   sentAt: Date | null;
   paidAt: Date | null;
   voidedAt: Date | null;
@@ -45,7 +52,7 @@ const COLUMNS = `i.id, i.number, i.status, i.customer_id AS "customerId", cu.nam
   cu.email AS "customerEmail",
   j.id AS "jobId", j.title AS "jobTitle", i.issued_on::text AS "issuedOn", i.due_on::text AS "dueOn",
   i.message, i.tax_millipercent AS "taxMillipercent", i.subtotal_cents AS "subtotalCents",
-  i.tax_cents AS "taxCents", i.total_cents AS "totalCents", i.sent_at AS "sentAt", i.paid_at AS "paidAt",
+  i.tax_cents AS "taxCents", i.total_cents AS "totalCents", i.paid_cents AS "paidCents", i.deposit_cents AS "depositCents", i.sent_at AS "sentAt", i.paid_at AS "paidAt",
   i.voided_at AS "voidedAt", i.emailed_at AS "emailedAt", i.emailed_to AS "emailedTo", i.created_at AS "createdAt", i.updated_at AS "updatedAt"`;
 
 // If a job was moved to another customer, its title must not show on this one's invoice.
@@ -141,6 +148,7 @@ export interface InvoiceFields extends Totals {
   dueOn: string;
   message: string | null;
   taxMillipercent: number;
+  depositCents: number | null;
 }
 
 const FIELD_COLUMNS: Record<keyof InvoiceFields, string> = {
@@ -150,6 +158,7 @@ const FIELD_COLUMNS: Record<keyof InvoiceFields, string> = {
   dueOn: 'due_on',
   message: 'message',
   taxMillipercent: 'tax_millipercent',
+  depositCents: 'deposit_cents',
   subtotalCents: 'subtotal_cents',
   taxCents: 'tax_cents',
   totalCents: 'total_cents',
@@ -193,18 +202,63 @@ export async function replaceItems(db: Queryable, companyId: string, invoiceId: 
   );
 }
 
-/** Sets the status and the times that go with it. */
-export async function setStatus(db: Queryable, companyId: string, id: string, status: InvoiceStatus) {
+/** Sends or voids an invoice. Whether it is paid follows from its payments: see settle. */
+export async function setStatus(db: Queryable, companyId: string, id: string, status: 'sent' | 'void') {
   await tenantQuery(
     db,
     companyId,
     `UPDATE invoices SET status = $3::text,
        sent_at = COALESCE(sent_at, now()),
-       paid_at = CASE WHEN $3::text = 'paid' THEN now() END,
        voided_at = CASE WHEN $3::text = 'void' THEN now() END,
        link_token_hash = CASE WHEN $3::text <> 'void' THEN link_token_hash END
      WHERE company_id = $1 AND id = $2`,
     [id, status],
+  );
+}
+
+export async function listPayments(db: Queryable, companyId: string, invoiceId: string): Promise<Payment[]> {
+  const { rows } = await tenantQuery<Payment>(
+    db,
+    companyId,
+    `SELECT id, amount_cents AS "amountCents", received_on::text AS "receivedOn"
+     FROM invoice_payments WHERE company_id = $1 AND invoice_id = $2 ORDER BY received_on, created_at, id`,
+    [invoiceId],
+  );
+  return rows;
+}
+
+export async function insertPayment(db: Queryable, companyId: string, invoiceId: string, p: PaymentInput) {
+  await tenantQuery(
+    db,
+    companyId,
+    'INSERT INTO invoice_payments (company_id, invoice_id, amount_cents, received_on) VALUES ($1, $2, $3, $4)',
+    [invoiceId, p.amountCents, p.receivedOn],
+  );
+}
+
+/** Returns false if the invoice has no such payment. */
+export async function removePayment(db: Queryable, companyId: string, invoiceId: string, id: string): Promise<boolean> {
+  const result = await tenantQuery(
+    db,
+    companyId,
+    'DELETE FROM invoice_payments WHERE company_id = $1 AND invoice_id = $2 AND id = $3',
+    [invoiceId, id],
+  );
+  return result.rowCount === 1;
+}
+
+/** Brings a sent invoice's paid amount and status in line with its payments and total. */
+export async function settle(db: Queryable, companyId: string, id: string) {
+  await tenantQuery(
+    db,
+    companyId,
+    `UPDATE invoices i SET paid_cents = p.cents,
+       status = CASE WHEN p.cents >= i.total_cents THEN 'paid' ELSE 'sent' END,
+       paid_at = CASE WHEN p.cents >= i.total_cents THEN COALESCE(i.paid_at, now()) END
+     FROM (SELECT COALESCE(sum(amount_cents), 0)::int AS cents
+           FROM invoice_payments WHERE company_id = $1 AND invoice_id = $2) p
+     WHERE i.company_id = $1 AND i.id = $2 AND i.status IN ('sent', 'paid')`,
+    [id],
   );
 }
 
@@ -256,6 +310,7 @@ export async function customerHasInvoices(db: Queryable, companyId: string, cust
   return result.rows.length > 0;
 }
 
+/** What is still owed, and what came in this month, including parts of invoices. */
 export interface InvoiceSummary {
   unpaidCount: number;
   unpaidCents: number;
@@ -266,14 +321,16 @@ export interface InvoiceSummary {
 
 export async function summarize(db: Queryable, companyId: string, timeZone: string): Promise<InvoiceSummary> {
   const overdue = `status = 'sent' AND due_on < (now() AT TIME ZONE $2::text)::date`;
-  const paid = `status = 'paid' AND paid_at >= date_trunc('month', now() AT TIME ZONE $2::text) AT TIME ZONE $2::text`;
-  const sum = (filter: string) => `COALESCE(sum(total_cents) FILTER (WHERE ${filter}), 0)::float8`;
+  const owed = (filter: string) => `COALESCE(sum(total_cents - paid_cents) FILTER (WHERE ${filter}), 0)::float8`;
+  const month = `date_trunc('month', now() AT TIME ZONE $2::text)`;
   const { rows } = await tenantQuery<InvoiceSummary>(
     db,
     companyId,
-    `SELECT count(*) FILTER (WHERE status = 'sent')::int AS "unpaidCount", ${sum(`status = 'sent'`)} AS "unpaidCents",
-            count(*) FILTER (WHERE ${overdue})::int AS "overdueCount", ${sum(overdue)} AS "overdueCents",
-            ${sum(paid)} AS "paidThisMonthCents"
+    `SELECT count(*) FILTER (WHERE status = 'sent')::int AS "unpaidCount", ${owed(`status = 'sent'`)} AS "unpaidCents",
+            count(*) FILTER (WHERE ${overdue})::int AS "overdueCount", ${owed(overdue)} AS "overdueCents",
+            (SELECT COALESCE(sum(amount_cents), 0)::float8 FROM invoice_payments
+              WHERE company_id = $1 AND received_on >= ${month} AND received_on < ${month} + interval '1 month'
+            ) AS "paidThisMonthCents"
      FROM invoices WHERE company_id = $1`,
     [timeZone],
   );
