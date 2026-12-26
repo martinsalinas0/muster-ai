@@ -3,7 +3,7 @@
 Multi-tenant field service management app for home service companies.
 
 - `backend/`: Express 5 + TypeScript + PostgreSQL (Neon) API
-- `frontend/`: Next.js web app; so far logins and managing jobs
+- `frontend/`: Next.js web app; so far logins, jobs, and job notes
 
 ## Setup
 

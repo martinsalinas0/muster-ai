@@ -74,6 +74,7 @@ const dayAndTime = new Intl.DateTimeFormat(undefined, {
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
 export const formatDay = (iso: string) => day.format(new Date(iso));
+export const formatTime = (iso: string) => dayAndTime.format(new Date(iso));
 export const formatMoney = (cents: number) => dollars.format(cents / 100);
 
 /** The schedule in the device's own time zone, or null if there is none. */

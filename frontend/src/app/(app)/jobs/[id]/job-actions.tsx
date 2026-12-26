@@ -2,15 +2,17 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { ConfirmDelete } from '@/components/confirm-delete';
 import { Button, FormError, Select, buttonClass } from '@/components/ui';
-import { ApiError, api } from '@/lib/api';
+import { api } from '@/lib/api';
 import { JOB_STATUSES, statusNames, type Job, type JobStatus } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { useSession } from '@/lib/session';
 
 /** The status menu, Edit, and, for owners, Delete. */
 export function JobActions({ job, onChanged }: { job: Job; onChanged: (job: Job) => void }) {
+  const router = useRouter();
   const { state } = useSession();
   const [saving, setSaving] = useState<JobStatus | null>(null);
   const [note, setNote] = useState('');
@@ -63,55 +65,17 @@ export function JobActions({ job, onChanged }: { job: Job; onChanged: (job: Job)
         </p>
       </div>
       <FormError>{error}</FormError>
-      {confirming && <ConfirmDelete path={path} onCancel={() => setConfirming(false)} />}
-    </div>
-  );
-}
-
-function ConfirmDelete({ path, onCancel }: { path: string; onCancel: () => void }) {
-  const router = useRouter();
-  const box = useRef<HTMLDivElement>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => box.current?.focus(), []);
-
-  async function remove() {
-    setDeleting(true);
-    setError(null);
-    try {
-      await api.request('DELETE', path);
-    } catch (err) {
-      // Someone else may have deleted it first.
-      if (!(err instanceof ApiError && err.status === 404)) {
-        setError(messageFor(err));
-        setDeleting(false);
-        return;
-      }
-    }
-    router.replace('/jobs');
-  }
-
-  return (
-    <div
-      ref={box}
-      tabIndex={-1}
-      role="group"
-      aria-label="Delete this job?"
-      className="space-y-4 border-l-4 border-red-700 bg-red-50 p-4 outline-none"
-    >
-      <p className="text-lg">
-        <strong>Delete this job?</strong> Its notes are deleted too. This cannot be undone.
-      </p>
-      <FormError>{error}</FormError>
-      <div className="flex flex-wrap gap-3">
-        <Button kind="danger" inline pending={deleting} onClick={remove}>
-          Delete job
-        </Button>
-        <Button kind="secondary" inline disabled={deleting} onClick={onCancel}>
-          Keep job
-        </Button>
-      </div>
+      {confirming && (
+        <ConfirmDelete
+          path={path}
+          question="Delete this job?"
+          consequence="Its notes are deleted too. This cannot be undone."
+          confirm="Delete job"
+          cancel="Keep job"
+          onCancel={() => setConfirming(false)}
+          onDeleted={() => router.replace('/jobs')}
+        />
+      )}
     </div>
   );
 }

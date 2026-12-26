@@ -7,6 +7,7 @@ import { linkClass } from '@/components/ui';
 import { formatDay, formatMoney, formatSchedule, type Job } from '@/lib/jobs';
 import { WithJob } from '../with-job';
 import { JobActions } from './job-actions';
+import { JobNotes } from './job-notes';
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -53,6 +54,7 @@ function Details({ loaded }: { loaded: Job }) {
       <p className="mt-2 max-w-prose text-lg break-words whitespace-pre-line">
         {job.description ?? <span className="text-stone-600">None</span>}
       </p>
+      <JobNotes job={job} />
     </>
   );
 }
