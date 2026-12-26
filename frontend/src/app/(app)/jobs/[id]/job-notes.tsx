@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ConfirmDelete } from '@/components/confirm-delete';
+import { ConfirmDelete } from '@/components/confirm';
 import { Problem, Waiting } from '@/components/gate';
 import { Button, Checkbox, FormError, TextArea, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';

@@ -9,6 +9,11 @@ export const usersRouter = Router();
 
 usersRouter.use(authenticate);
 
+usersRouter.get('/:id', requirePermission('users:manage_login'), async (req, res) => {
+  const { id } = parse(idParams, req.params);
+  ok(res, await service.getLogin(getAuth(req), id));
+});
+
 usersRouter.post('/:id/reset-link', requirePermission('users:manage_login'), async (req, res) => {
   const { id } = parse(idParams, req.params);
   ok(res, await service.sendResetLink(getAuth(req), id));

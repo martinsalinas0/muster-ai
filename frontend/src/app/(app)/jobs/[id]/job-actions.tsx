@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ConfirmDelete } from '@/components/confirm-delete';
+import { ConfirmDelete } from '@/components/confirm';
 import { Button, FormError, Select, buttonClass } from '@/components/ui';
 import { api } from '@/lib/api';
 import { JOB_STATUSES, statusNames, type Job, type JobStatus } from '@/lib/jobs';

@@ -4,13 +4,13 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { FormEvent } from 'react';
 import { Problem, Waiting } from '@/components/gate';
+import { Pager, SearchButton, filterClass } from '@/components/list';
 import { StatusBadge } from '@/components/status-badge';
 import { buttonClass, linkClass } from '@/components/ui';
 import { JOB_STATUSES, formatSchedule, jobQuery, readJobFilters, statusNames, type Job, type Page } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { useLoad } from '@/lib/use-load';
 
-const control = 'h-12 rounded-sm border-2 border-stone-400 bg-white px-3 text-base outline-none focus:border-charcoal';
 const columns = 'md:grid md:grid-cols-[minmax(0,5fr)_7rem_minmax(0,4fr)_minmax(0,3fr)] md:items-center md:gap-x-5';
 
 export function JobsList() {
@@ -47,14 +47,14 @@ export function JobsList() {
           placeholder="Title or address"
           maxLength={200}
           defaultValue={filters.search}
-          className={`min-w-0 placeholder:text-stone-500 ${control}`}
+          className={filterClass}
         />
         <select
           name="status"
           aria-label="Status"
           defaultValue={filters.status}
           onChange={(e) => e.currentTarget.form?.requestSubmit()}
-          className={control}
+          className={filterClass}
         >
           <option value="">All statuses</option>
           {JOB_STATUSES.map((s) => (
@@ -63,9 +63,7 @@ export function JobsList() {
             </option>
           ))}
         </select>
-        <button className="h-12 cursor-pointer rounded-sm bg-charcoal px-6 font-semibold text-white hover:bg-stone-700 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-orange-700">
-          Search
-        </button>
+        <SearchButton />
       </form>
       {error ? (
         <Problem message={messageFor(error)} retry={reload} />
@@ -146,32 +144,7 @@ function Results({ data, filters }: { data: Page<Job>; filters: ReturnType<typeo
           </li>
         ))}
       </ul>
-      {data.items.length === 0 && (
-        <p className="py-5 text-lg">
-          There is nothing on this page.{' '}
-          <Link href={`/jobs${jobQuery({ ...filters, page: 1 })}`} className={linkClass}>
-            Go to the first page
-          </Link>
-        </p>
-      )}
-      {totalPages > 1 && data.items.length > 0 && (
-        <nav aria-label="Pages" className="mt-6 flex justify-between text-lg">
-          <span>
-            {page > 1 && (
-              <Link href={`/jobs${jobQuery({ ...filters, page: page - 1 })}`} className={linkClass}>
-                Previous page
-              </Link>
-            )}
-          </span>
-          <span>
-            {page < totalPages && (
-              <Link href={`/jobs${jobQuery({ ...filters, page: page + 1 })}`} className={linkClass}>
-                Next page
-              </Link>
-            )}
-          </span>
-        </nav>
-      )}
+      <Pager data={data} href={(to) => `/jobs${jobQuery({ ...filters, page: to })}`} />
     </>
   );
 }

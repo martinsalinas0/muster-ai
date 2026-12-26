@@ -3,7 +3,7 @@
 Multi-tenant field service management app for home service companies.
 
 - `backend/`: Express 5 + TypeScript + PostgreSQL (Neon) API
-- `frontend/`: Next.js web app; so far logins, jobs, and job notes
+- `frontend/`: Next.js web app; so far logins, jobs, job notes, and people
 
 ## Setup
 
@@ -78,12 +78,14 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /auth/change-password | Change your own password (`currentPassword`, `newPassword`); returns a new session |
 | POST | /auth/change-email | Change your own login email (`currentPassword`, `email`); returns a new session |
 | GET | /auth/me | Current user, company, and linked employee/contractor/customer profile |
-| POST | /users/:id/reset-link | Email a person a reset link; `:id` is the `userId` on their record |
+| GET | /users/:id | A person's login email and role; `:id` is the `userId` on their record |
+| POST | /users/:id/reset-link | Email a person a reset link |
 | PATCH | /users/:id/email | Correct a person's login email (`email`) |
 | PUT | /users/:id/password | Set a new password for a person (`password`) |
 | GET | /customers | List customers (`page`, `pageSize` up to 100, `search`) |
 | POST | /customers | Create a customer; optional `account: { email, password }` creates a customer login |
 | GET | /customers/:id | Get a customer |
+| POST | /customers/:id/login | Give a login to a customer who has none (`email`, `password`) |
 | PATCH | /customers/:id | Update a customer (any subset of fields; `null` clears a field) |
 | DELETE | /customers/:id | Delete a customer and its login (409 if it has jobs) |
 | GET | /employees | List employees (`page`, `pageSize`, `search`, `isActive=true\|false`) |
@@ -94,6 +96,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /contractors | List contractors (`page`, `pageSize`, `search`, `isActive=true\|false`) |
 | POST | /contractors | Create a contractor (`name`, `email` required); optional `account: { email, password }` creates a contractor login |
 | GET | /contractors/:id | Get a contractor |
+| POST | /contractors/:id/login | Give a login to a contractor who has none (`email`, `password`) |
 | PATCH | /contractors/:id | Update a contractor, including `isActive` |
 | DELETE | /contractors/:id | Delete a contractor and their login; their jobs keep no contractor |
 | GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`) |
@@ -123,7 +126,7 @@ JSON fields are camelCase. Unknown fields are rejected.
 | 401 | `ACCOUNT_DISABLED` | The employee or contractor has been deactivated |
 | 403 | `FORBIDDEN` | The role can never perform this action |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to the caller |
-| 409 | `CONFLICT` | Duplicate email, a customer that still has jobs, or a deactivated person |
+| 409 | `CONFLICT` | Duplicate email, a customer that still has jobs, a deactivated person, or a person who already has a login |
 | 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB |
 | 422 | `INVALID_REFERENCE` | A job refers to a record that is not in the company |
 | 429 | `RATE_LIMITED` | Too many auth requests, or reset links to one person |
@@ -152,7 +155,7 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Job notes: create, update | yes | yes | no | no |
 | Job notes: delete | yes | no | no | no |
 | Own login: change password, email | yes | yes | yes | yes |
-| Other people's logins: send link, set email or password | yes, except owners | no | no | no |
+| Other people's logins: view, give, send link, set email or password | yes, except owners | no | no | no |
 
 The source of truth is `backend/src/auth/permissions.ts`. Nobody can ever reach
 another company's data; its records return 404, as if they did not exist.
@@ -215,7 +218,6 @@ An owner can set a new one instead.
 ## Known limits
 
 - A new login email takes effect at once, without confirming that it works.
-- A customer or contractor created without a login cannot be given one later.
 - The company name and an owner's own name cannot be changed.
 - Rate limits are kept in memory per process. Use a shared store before running
   more than one instance.

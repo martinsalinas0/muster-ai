@@ -5,12 +5,16 @@ import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { UserOnly, isStaff } from '@/components/gate';
 import { FormError } from '@/components/ui';
+import { KINDS } from '@/lib/people';
 import { messageFor } from '@/lib/messages';
 import { useSession } from '@/lib/session';
 
 const outline = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
-const menu = [{ href: '/jobs', label: 'Jobs' }];
+const menu = [
+  { href: '/jobs', label: 'Jobs' },
+  ...Object.entries(KINDS).map(([kind, { title }]) => ({ href: `/${kind}`, label: title })),
+];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const { state, logout } = useSession();
@@ -33,13 +37,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="border-b-4 border-brand bg-charcoal text-white">
-        <div className="mx-auto flex max-w-5xl items-center gap-x-6 px-5 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
           <Link href="/" className={`font-display text-3xl font-bold ${outline}`}>
             Muster
           </Link>
           {state.status === 'user' && (
             <>
-              <nav aria-label="Main" className="flex gap-x-5">
+              <nav aria-label="Main" className="order-last flex w-full flex-wrap gap-x-4 md:order-none md:w-auto md:gap-x-5">
                 {isStaff(state.user) &&
                   menu.map(({ href, label }) => {
                     const here = pathname === href || pathname.startsWith(`${href}/`);
@@ -48,7 +52,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                         key={href}
                         href={href}
                         aria-current={here ? 'page' : undefined}
-                        className={`border-b-2 py-1 text-lg font-semibold hover:border-white ${outline} ${
+                        className={`border-b-2 py-1 font-semibold hover:border-white ${outline} ${
                           here ? 'border-brand' : 'border-transparent'
                         }`}
                       >
@@ -57,7 +61,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     );
                   })}
               </nav>
-              <span className="ml-auto hidden min-w-0 truncate text-stone-300 sm:block">{state.company.name}</span>
+              <span className="ml-auto hidden min-w-0 flex-1 truncate text-right text-stone-300 sm:block">{state.company.name}</span>
               <button
                 type="button"
                 onClick={leave}

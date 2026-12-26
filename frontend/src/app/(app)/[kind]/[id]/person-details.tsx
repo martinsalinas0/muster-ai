@@ -1,0 +1,182 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
+import { Confirm, ConfirmDelete } from '@/components/confirm';
+import { Detail, None } from '@/components/detail';
+import { UserOnly } from '@/components/gate';
+import { Button, FormError, buttonClass, linkClass } from '@/components/ui';
+import { WithRecord } from '@/components/with-record';
+import { api } from '@/lib/api';
+import { formatDay } from '@/lib/jobs';
+import { messageFor } from '@/lib/messages';
+import { KINDS, addressOf, canManage, type Kind, type Person } from '@/lib/people';
+import { InactiveBadge } from '../inactive-badge';
+import { PersonLogin } from './person-login';
+
+export function PersonDetails({ kind, id }: { kind: Kind; id: string }) {
+  const { one, title } = KINDS[kind];
+  return (
+    <WithRecord<Person>
+      path={`/${kind}/${encodeURIComponent(id)}`}
+      missing={`This ${one} was not found`}
+      back={{ href: `/${kind}`, label: `All ${title.toLowerCase()}` }}
+    >
+      {(person) => <Details kind={kind} loaded={person} />}
+    </WithRecord>
+  );
+}
+
+function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
+  const [person, setPerson] = useState(loaded);
+  const address = addressOf(person);
+
+  return (
+    <UserOnly>
+      {({ user }) => (
+        <>
+          <p className="mb-5">
+            <Link href={`/${kind}`} className={linkClass}>
+              All {kind}
+            </Link>
+          </p>
+          {person.isActive === false && <InactiveBadge />}
+          <h1 className="mt-2 text-4xl break-words">{person.name}</h1>
+          {canManage(user, kind) && (
+            <Actions kind={kind} person={person} isOwner={user.role === 'owner'} onChanged={setPerson} />
+          )}
+          <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2">
+            <Detail label="Phone">
+              {person.phone ? (
+                <a href={`tel:${person.phone.replace(/[^\d+]/g, '')}`} className={linkClass}>
+                  {person.phone}
+                </a>
+              ) : (
+                <None>None</None>
+              )}
+            </Detail>
+            <Detail label="Email">
+              {person.email ? (
+                <a href={`mailto:${encodeURIComponent(person.email)}`} className={linkClass}>
+                  {person.email}
+                </a>
+              ) : (
+                <None>None</None>
+              )}
+            </Detail>
+            {kind === 'customers' && <Detail label="Address">{address || <None>None</None>}</Detail>}
+            {kind === 'employees' && <Detail label="Job title">{person.jobTitle ?? <None>None</None>}</Detail>}
+            {kind === 'contractors' && <Detail label="Trade">{person.trade ?? <None>None</None>}</Detail>}
+            {person.createdAt && <Detail label="Added">{formatDay(person.createdAt)}</Detail>}
+          </dl>
+          {kind !== 'employees' && (
+            <>
+              <h2 className="mt-8 text-2xl">Notes</h2>
+              <p className="text-stone-600">Only your company sees these.</p>
+              <p className="mt-2 max-w-prose text-lg break-words whitespace-pre-line">
+                {person.notes ?? <None>None</None>}
+              </p>
+            </>
+          )}
+          {user.role === 'owner' && <PersonLogin kind={kind} person={person} onChanged={setPerson} />}
+        </>
+      )}
+    </UserOnly>
+  );
+}
+
+interface ActionsProps {
+  kind: Kind;
+  person: Person;
+  isOwner: boolean;
+  onChanged: (person: Person) => void;
+}
+
+function Actions({ kind, person, isOwner, onChanged }: ActionsProps) {
+  const router = useRouter();
+  const { one, canDeactivate, deleting } = KINDS[kind];
+  const status = useRef<HTMLParagraphElement>(null);
+  const [asking, setAsking] = useState<'deactivate' | 'delete' | null>(null);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const path = `/${kind}/${person.id}`;
+
+  async function setActive(isActive: boolean) {
+    onChanged(await api.request<Person>('PATCH', path, { isActive }));
+    setMessage(isActive ? 'Reactivated' : 'Deactivated');
+    setAsking(null);
+    status.current?.focus();
+  }
+
+  async function reactivate() {
+    setPending(true);
+    setError(null);
+    try {
+      await setActive(true);
+    } catch (err) {
+      setError(messageFor(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function ask(what: 'deactivate' | 'delete') {
+    setMessage('');
+    setError(null);
+    setAsking(what);
+  }
+
+  return (
+    <div className="mt-5 space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href={`${path}/edit`} className={buttonClass('secondary')}>
+          Edit
+        </Link>
+        {canDeactivate && person.isActive === false && (
+          <Button kind="secondary" inline pending={pending} onClick={reactivate}>
+            Reactivate
+          </Button>
+        )}
+        {canDeactivate && person.isActive && asking !== 'deactivate' && (
+          <Button kind="secondary" inline onClick={() => ask('deactivate')}>
+            Deactivate
+          </Button>
+        )}
+        {isOwner && asking !== 'delete' && (
+          <Button kind="secondary" inline onClick={() => ask('delete')}>
+            Delete
+          </Button>
+        )}
+        <p ref={status} tabIndex={-1} role="status" className="text-stone-600 outline-none">
+          {message}
+        </p>
+      </div>
+      <FormError>{error}</FormError>
+      {asking === 'deactivate' && (
+        <Confirm
+          key="deactivate"
+          question={`Deactivate ${person.name}?`}
+          consequence="They can no longer log in or be given new jobs, but stay on the jobs they have. You can reactivate them later."
+          confirm="Deactivate"
+          cancel="Cancel"
+          onCancel={() => setAsking(null)}
+          action={() => setActive(false)}
+        />
+      )}
+      {asking === 'delete' && (
+        <ConfirmDelete
+          key="delete"
+          path={path}
+          question={`Delete ${person.name}?`}
+          consequence={deleting}
+          confirm={`Delete ${one}`}
+          cancel={`Keep ${one}`}
+          onCancel={() => setAsking(null)}
+          onDeleted={() => router.replace(`/${kind}`)}
+        />
+      )}
+    </div>
+  );
+}

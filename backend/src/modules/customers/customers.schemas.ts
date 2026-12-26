@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { paginationShape } from '../../lib/pagination.ts';
 import { nonEmpty, optionalEmail, optionalText, requiredName } from '../../lib/validation.ts';
-import { emailSchema, passwordSchema } from '../auth/auth.schemas.ts';
+import { accountSchema } from '../users/users.schemas.ts';
 
 const fields = {
   name: requiredName,
@@ -18,7 +18,7 @@ const fields = {
 export const createCustomerSchema = z.strictObject({
   ...fields,
   // Optional login for the customer portal (role customer).
-  account: z.strictObject({ email: emailSchema, password: passwordSchema }).optional(),
+  account: accountSchema.optional(),
 });
 
 export const updateCustomerSchema = z

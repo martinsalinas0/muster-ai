@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, jobs, and job notes.
+  a time; so far it has the logins, jobs, job notes, and people.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
 
@@ -77,7 +77,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Password reset links are single use, last 1 hour, and are limited to 3 per
   person per hour. `/auth/forgot-password` must answer identically, and before
   doing any work, whether or not the email exists.
-- Owners manage other people's logins under `/users/:id`, never an owner's.
+- Owners manage other people's logins under `/users/:id`, never an owner's. A
+  customer or contractor without a login gets one at `/<people>/:id/login`.
 - Send email only through `mailer` in `src/lib/email.ts`. Never put names or
   other user-chosen text in an email. Tests never send real email.
 - Customer and contractor `notes` are internal: never return them to a

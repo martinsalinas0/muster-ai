@@ -352,6 +352,106 @@ describe('owner managing logins', () => {
   });
 });
 
+describe('giving a login to someone who has none', () => {
+  const KINDS = [
+    ['customers', 'customer'],
+    ['contractors', 'contractor'],
+  ] as const;
+
+  const createPerson = async (owner: Session, kind: string) => {
+    const res = await request(app)
+      .post(`/${kind}`)
+      .set(bearer(owner))
+      .send({ name: 'No Login', email: uniqueEmail('contact') });
+    expect(res.status).toBe(201);
+    return res.body.data as { id: string; email: string };
+  };
+  const give = (session: Session, kind: string, id: string, body: Record<string, unknown>) =>
+    request(app).post(`/${kind}/${id}/login`).set(bearer(session)).send(body);
+  const countUsers = async (email: string) =>
+    (await pool.query('SELECT 1 FROM users WHERE email = $1', [email])).rowCount;
+
+  it.each(KINDS)('works once for %s, who can then log in and see their own record', async (kind, role) => {
+    const person = await createPerson(ownerA, kind);
+    const email = uniqueEmail('given');
+    const res = await give(ownerA, kind, person.id, { email, password: NEW_PASSWORD });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ id: person.id, email: person.email, userId: expect.any(String) });
+    expect(JSON.stringify(res.body)).not.toContain('password');
+
+    const session = await login(email, NEW_PASSWORD);
+    const me = await request(app).get('/auth/me').set(bearer(session));
+    expect(me.body.data.user).toMatchObject({ role, name: 'No Login', companyId: ownerA.companyId });
+    expect((await request(app).get(`/${kind}/${person.id}`).set(bearer(session))).status).toBe(200);
+
+    const second = uniqueEmail('second');
+    const again = await give(ownerA, kind, person.id, { email: second, password: NEW_PASSWORD });
+    expect(again.status).toBe(409);
+    expect(await countUsers(second)).toBe(0);
+  });
+
+  it('gives only one login when asked twice at once', async () => {
+    const person = await createPerson(ownerA, 'customers');
+    const emails = [uniqueEmail('race'), uniqueEmail('race')];
+    const results = await Promise.all(
+      emails.map((email) => give(ownerA, 'customers', person.id, { email, password: NEW_PASSWORD })),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect((await countUsers(emails[0]!))! + (await countUsers(emails[1]!))!).toBe(1);
+  });
+
+  it('refuses a taken email, a deactivated contractor, and bad input', async () => {
+    const person = await createPerson(ownerA, 'contractors');
+    const taken = await give(ownerA, 'contractors', person.id, { email: ownerB.email, password: NEW_PASSWORD });
+    expect(taken.status).toBe(409);
+    for (const body of [
+      { email: 'nope', password: NEW_PASSWORD },
+      { email: uniqueEmail('x'), password: 'short' },
+      { email: uniqueEmail('x'), password: NEW_PASSWORD, role: 'owner' },
+      { email: uniqueEmail('x'), password: NEW_PASSWORD, company_id: ownerB.companyId },
+    ]) {
+      expect((await give(ownerA, 'contractors', person.id, body)).status).toBe(400);
+    }
+    await request(app).patch(`/contractors/${person.id}`).set(bearer(ownerA)).send({ isActive: false });
+    const off = await give(ownerA, 'contractors', person.id, { email: uniqueEmail('x'), password: NEW_PASSWORD });
+    expect(off.status).toBe(409);
+  });
+
+  it.each(KINDS)('is only for owners, and never reaches another company (%s)', async (kind) => {
+    const body = () => ({ email: uniqueEmail('x'), password: NEW_PASSWORD });
+    const person = await createPerson(ownerA, kind);
+    for (const role of MANAGED) {
+      const session = await createUserAndLogin(ownerA.companyId, role);
+      expect((await give(session, kind, person.id, body())).status).toBe(403);
+    }
+    const foreign = await give(ownerB, kind, person.id, body());
+    const missing = await give(ownerB, kind, MISSING, body());
+    expect(foreign.status).toBe(404);
+    expect(foreign.body).toEqual(missing.body);
+    const after = await request(app).get(`/${kind}/${person.id}`).set(bearer(ownerA));
+    expect(after.body.data.userId).toBeNull();
+  });
+});
+
+describe('reading a login', () => {
+  const read = (session: Session, id: string) => request(app).get(`/users/${id}`).set(bearer(session));
+
+  it('shows an owner the login email of their people, and nothing secret', async () => {
+    for (const role of MANAGED) {
+      const user = await createUserAndLogin(ownerA.companyId, role);
+      const res = await read(ownerA, user.userId);
+      expect(res.status).toBe(200);
+      expect(res.body.data).toEqual({ id: user.userId, email: user.email, role });
+      expect((await read(user, user.userId)).status).toBe(403);
+      const foreign = await read(ownerB, user.userId);
+      expect(foreign.status).toBe(404);
+      expect(foreign.body).toEqual((await read(ownerB, MISSING)).body);
+    }
+    expect((await read(ownerA, ownerA.userId)).status).toBe(403);
+    expect((await read(ownerA, 'nope')).status).toBe(400);
+  });
+});
+
 describe('renaming a person', () => {
   it.each([
     ['employee', '/employees'],
