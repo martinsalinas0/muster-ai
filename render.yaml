@@ -5,14 +5,14 @@ services:
   - type: web
     name: muster-api
     runtime: node
-    plan: 0.5c-512mb
+    plan: free # Sleeps when idle; see "Moving to paid plans" in DEPLOY.md.
     region: virginia # Choose the one nearest the database; it cannot change later.
     branch: main
     rootDir: backend
     numInstances: 1 # Rate limits are kept in memory, so never run more than one.
     # NODE_ENV=production would leave out the build tools without --include=dev.
-    buildCommand: npm ci --include=dev && npm run build
-    preDeployCommand: npm run migrate
+    # Free services have no preDeployCommand, so the build applies migrations.
+    buildCommand: npm ci --include=dev && npm run build && npm run migrate
     startCommand: npm start
     healthCheckPath: /health/live
     autoDeployTrigger: commit
@@ -39,7 +39,7 @@ services:
   - type: web
     name: muster-web
     runtime: node
-    plan: 0.5c-512mb
+    plan: free # Sleeps when idle; see "Moving to paid plans" in DEPLOY.md.
     region: virginia
     branch: main
     rootDir: frontend
