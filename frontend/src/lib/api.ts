@@ -131,11 +131,11 @@ export function createApi(options: ApiOptions) {
     return refreshing;
   }
 
-  /** An authenticated request. Renews an expired access token and retries once. */
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /** Makes a call with the access token. Renews an expired one and retries once. */
+  async function withToken<T>(call: (token: string) => Promise<T>): Promise<T> {
     const used = session ?? (await refresh());
     try {
-      return await send<T>(method, path, body, used.accessToken);
+      return await call(used.accessToken);
     } catch (err) {
       if (!(err instanceof ApiError) || err.status !== 401) throw err;
       if (err.code !== 'TOKEN_EXPIRED') {
@@ -145,9 +145,25 @@ export function createApi(options: ApiOptions) {
       // Another request may already have renewed it, but for the same person only.
       const current = session && session !== used && session.user.id === used.user.id ? session : await refresh();
       if (current.user.id !== used.user.id) throw new ApiError(0, 'SESSION_CHANGED', 'You are now logged in as someone else');
-      return send<T>(method, path, body, current.accessToken);
+      return call(current.accessToken);
     }
   }
+
+  const request = <T>(method: string, path: string, body?: unknown) =>
+    withToken((token) => send<T>(method, path, body, token));
+
+  /**
+   * Changes the caller's own login, which replaces their session. Only the call
+   * itself holds the lock: renewing the token takes the same lock.
+   */
+  const changeLogin = (path: string, body: unknown) =>
+    withToken((token) =>
+      lock(async () => {
+        const next = await send<SessionData>('POST', path, body, token);
+        session = next;
+        return next.user;
+      }),
+    );
 
   function start(path: string, body: unknown) {
     return lock(async () => {
@@ -176,6 +192,9 @@ export function createApi(options: ApiOptions) {
         await send('POST', '/auth/logout');
         session = null;
       }),
+    changePassword: (input: { currentPassword: string; newPassword: string }) =>
+      changeLogin('/auth/change-password', input),
+    changeEmail: (input: { currentPassword: string; email: string }) => changeLogin('/auth/change-email', input),
     me: () => request<{ user: User; company: Company }>('GET', '/auth/me'),
     forgotPassword: (email: string) => send('POST', '/auth/forgot-password', { email }),
     resetPassword: (input: { token: string; password: string }) => send('POST', '/auth/reset-password', input),

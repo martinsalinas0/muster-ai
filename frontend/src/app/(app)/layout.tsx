@@ -62,12 +62,21 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     );
                   })}
               </nav>
-              <span className="ml-auto hidden min-w-0 flex-1 truncate text-right text-stone-300 sm:block">{state.company.name}</span>
+              <span className="hidden min-w-0 flex-1 truncate text-right text-stone-300 sm:block">{state.company.name}</span>
+              <Link
+                href="/account"
+                aria-current={pathname === '/account' ? 'page' : undefined}
+                className={`ml-auto border-b-2 py-1 font-semibold hover:border-white sm:ml-0 ${outline} ${
+                  pathname === '/account' ? 'border-brand' : 'border-transparent'
+                }`}
+              >
+                Account
+              </Link>
               <button
                 type="button"
                 onClick={leave}
                 disabled={leaving}
-                className={`ml-auto shrink-0 cursor-pointer rounded-sm border-2 border-stone-400 px-4 py-1.5 font-semibold hover:border-white disabled:opacity-60 sm:ml-0 ${outline}`}
+                className={`shrink-0 cursor-pointer rounded-sm border-2 border-stone-400 px-4 py-1.5 font-semibold hover:border-white disabled:opacity-60 ${outline}`}
               >
                 Log out
               </button>

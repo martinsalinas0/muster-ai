@@ -2,7 +2,7 @@ import { Router, type CookieOptions, type Response } from 'express';
 import { env } from '../../config/env.ts';
 import { created, ok } from '../../lib/http.ts';
 import { parse } from '../../lib/validation.ts';
-import { authenticate, getAuth } from '../../middleware/authenticate.ts';
+import { authenticate, getAuth, requirePermission } from '../../middleware/authenticate.ts';
 import { authRateLimiter } from '../../middleware/rate-limit.ts';
 import {
   changeEmailSchema,
@@ -10,6 +10,7 @@ import {
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
+  renameSchema,
   resetPasswordSchema,
 } from './auth.schemas.ts';
 import * as service from './auth.service.ts';
@@ -100,6 +101,14 @@ export function authRouter(options: { rateLimit: { limit: number; refreshLimit: 
 
   router.get('/me', authenticate, async (req, res) => {
     ok(res, await service.me(getAuth(req)));
+  });
+
+  router.patch('/me', authenticate, requirePermission('users:rename_self'), async (req, res) => {
+    ok(res, await service.renameSelf(getAuth(req), parse(renameSchema, req.body).name));
+  });
+
+  router.patch('/company', authenticate, requirePermission('company:update'), async (req, res) => {
+    ok(res, await service.renameCompany(getAuth(req), parse(renameSchema, req.body).name));
   });
 
   return router;

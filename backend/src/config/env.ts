@@ -21,7 +21,7 @@ const schema = z.object({
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
   BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
-  CORS_ORIGINS: z.string().default('http://localhost:3000'),
+  CORS_ORIGINS: optionalString,
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
   REFRESH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
@@ -47,16 +47,22 @@ export function loadEnv(vars: NodeJS.ProcessEnv) {
     databaseUrl = e.DATABASE_URL;
   }
 
-  // Password reset depends on these, so production must not start without them.
+  // Logging in and resetting a password depend on these, so production must not
+  // start without them.
   const required: (keyof typeof e)[] =
     e.NODE_ENV === 'production'
-      ? ['RESEND_API_KEY', 'EMAIL_FROM', 'APP_URL']
+      ? ['RESEND_API_KEY', 'EMAIL_FROM', 'APP_URL', 'CORS_ORIGINS']
       : e.NODE_ENV === 'development' && e.RESEND_API_KEY
         ? ['EMAIL_FROM']
         : [];
   const missing = required.filter((key) => !e[key]);
   if (missing.length > 0) {
     throw new Error(`Invalid environment configuration:\n${missing.map((key) => `  ${key}: required`).join('\n')}`);
+  }
+
+  // Reset links carry a secret, and the login cookie is only sent over HTTPS.
+  if (e.NODE_ENV === 'production' && !e.APP_URL?.startsWith('https:')) {
+    throw new Error('Invalid environment configuration:\n  APP_URL: must be an https URL in production');
   }
 
   return {
@@ -69,7 +75,7 @@ export function loadEnv(vars: NodeJS.ProcessEnv) {
     accessTokenTtlSeconds: e.ACCESS_TOKEN_TTL_SECONDS,
     refreshTokenTtlDays: e.REFRESH_TOKEN_TTL_DAYS,
     bcryptCost: e.BCRYPT_COST,
-    corsOrigins: e.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean),
+    corsOrigins: (e.CORS_ORIGINS ?? 'http://localhost:3000').split(',').map((o) => o.trim()).filter(Boolean),
     authRateLimitMax: e.AUTH_RATE_LIMIT_MAX,
     refreshRateLimitMax: e.REFRESH_RATE_LIMIT_MAX,
     authRateLimitWindowMs: e.AUTH_RATE_LIMIT_WINDOW_MS,

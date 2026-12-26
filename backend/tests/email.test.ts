@@ -32,14 +32,22 @@ describe('sendViaResend', () => {
   });
 });
 
-describe('email configuration', () => {
+describe('production configuration', () => {
   const base = { DATABASE_URL: 'postgres://h/muster', JWT_ACCESS_SECRET: 'x'.repeat(32) };
-  const email = { RESEND_API_KEY: 're_x', EMAIL_FROM: 'a@b.test', APP_URL: 'https://app.example.test/' };
+  const email = { RESEND_API_KEY: 're_x', EMAIL_FROM: 'a@b.test', APP_URL: 'https://app.example.test/', CORS_ORIGINS: 'https://app.example.test' };
 
   it('is required in production', () => {
     expect(() => loadEnv({ ...base, NODE_ENV: 'production' })).toThrow(/RESEND_API_KEY[^]*EMAIL_FROM[^]*APP_URL/);
     expect(() => loadEnv({ ...base, ...email, NODE_ENV: 'production', APP_URL: '' })).toThrow(/APP_URL: required/);
     expect(loadEnv({ ...base, ...email, NODE_ENV: 'production' }).appUrl).toBe('https://app.example.test');
+  });
+
+  it('refuses an app address without https, and missing browser origins', () => {
+    const production = { ...base, ...email, NODE_ENV: 'production' };
+    expect(() => loadEnv({ ...production, APP_URL: 'http://app.example.test' })).toThrow(/APP_URL: must be an https/);
+    expect(() => loadEnv({ ...production, CORS_ORIGINS: '' })).toThrow(/CORS_ORIGINS: required/);
+    expect(loadEnv(production).corsOrigins).toEqual(['https://app.example.test']);
+    expect(loadEnv({ ...base, NODE_ENV: 'development' }).corsOrigins).toEqual(['http://localhost:3000']);
   });
 
   it('is optional in development, where a key also needs a sender', () => {

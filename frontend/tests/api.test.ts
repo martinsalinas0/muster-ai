@@ -23,6 +23,10 @@ function setup() {
       return ok({ user: { ...user, id: server.userId }, accessToken: server.valid });
     }
     const token = (init.headers as Record<string, string>).Authorization;
+    if (path === '/auth/change-password' && token === `Bearer ${server.valid}`) {
+      server.valid = `t${++server.issued}`;
+      return ok({ user, accessToken: server.valid });
+    }
     return token === `Bearer ${server.valid}` ? ok({ path }) : fail(401, 'TOKEN_EXPIRED');
   });
   let tail: Promise<unknown> = Promise.resolve();
@@ -114,8 +118,33 @@ describe('api client', () => {
     expect(lost).toHaveBeenCalledTimes(1);
   });
 
+  it('changes a password with an expired token, and carries on with the new one', async () => {
+    const { api, server, calls } = setup();
+    await api.login(credentials);
+    server.valid = 'none';
+    const input = { currentPassword: 'old', newPassword: 'new-password' };
+    expect(await codeOf(api.changePassword(input))).toBe('ok');
+    expect(calls.filter((c) => c.path === '/auth/change-password')).toHaveLength(2);
+    expect(server.refreshes).toBe(1);
+    expect(await codeOf(api.request('GET', '/a'))).toBe('ok');
+    expect(server.refreshes).toBe(1);
+  });
+
+  it('keeps the session when the current password is wrong', async () => {
+    const { api, fetchFake } = setup();
+    const lost = vi.fn();
+    api.onSessionLost(lost);
+    await api.login(credentials);
+    fetchFake.mockResolvedValueOnce(fail(400, 'INVALID_PASSWORD'));
+    expect(await codeOf(api.changeEmail({ currentPassword: 'x', email: 'b@example.test' }))).toBe('INVALID_PASSWORD');
+    expect(await codeOf(api.request('GET', '/a'))).toBe('ok');
+    expect(lost).not.toHaveBeenCalled();
+  });
+
   it('never runs two cookie changes at once across tabs', async () => {
     const { make, fetchFake } = setup();
+    const one = make();
+    await one.login(credentials);
     let active = 0;
     let most = 0;
     const answer = fetchFake.getMockImplementation()!;
@@ -127,7 +156,7 @@ describe('api client', () => {
         active--;
       }
     });
-    await Promise.all([make().refresh(), make().refresh(), make().logout(), make().login(credentials)]);
+    await Promise.all([make().refresh(), make().refresh(), make().logout(), make().login(credentials), one.changePassword({ currentPassword: 'a', newPassword: 'b' })]);
     expect(most).toBe(1);
   });
 

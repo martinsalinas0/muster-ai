@@ -16,7 +16,7 @@ import { generateRefreshToken, hashOpaqueToken, hashRefreshToken, signAccessToke
 import { emailChangedEmail, passwordChangedEmail, resetLinkEmail } from './auth.emails.ts';
 import * as repo from './auth.repo.ts';
 import { applyEmail, applyPassword, issueResetToken } from './credentials.ts';
-import { isUniqueViolation } from '../users/users.repo.ts';
+import { isUniqueViolation, renameUser } from '../users/users.repo.ts';
 
 export interface Session {
   user: repo.PublicUser;
@@ -240,4 +240,18 @@ export async function me(auth: AuthContext) {
     repo.findProfile(pool, auth.companyId, auth.userId, user.role),
   ]);
   return { user: repo.toPublicUser(user), company, profile };
+}
+
+/** Changes the caller's own name. Notes they already wrote keep the old one. */
+export async function renameSelf(auth: AuthContext, name: string) {
+  await renameUser(pool, auth.companyId, auth.userId, name);
+  const user = await repo.findUserById(pool, auth.companyId, auth.userId);
+  if (!user) throw unauthorized('User no longer exists');
+  return repo.toPublicUser(user);
+}
+
+export async function renameCompany(auth: AuthContext, name: string) {
+  const company = await repo.renameCompany(pool, auth.companyId, name);
+  if (!company) throw unauthorized('Company no longer exists');
+  return company;
 }

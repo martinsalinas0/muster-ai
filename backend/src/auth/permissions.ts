@@ -39,6 +39,10 @@ const PERMISSIONS = {
 
   // Other people's logins in the company, never an owner's.
   'users:manage_login': { owner: 'all' },
+  // Everyone else's name is kept on their employee, contractor, or customer record.
+  'users:rename_self': { owner: 'own' },
+
+  'company:update': { owner: 'all' },
 } as const satisfies Record<string, Partial<Record<Role, Scope>>>;
 
 export type Permission = keyof typeof PERMISSIONS;
