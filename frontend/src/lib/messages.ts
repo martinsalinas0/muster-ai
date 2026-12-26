@@ -12,6 +12,8 @@ export function messageFor(err: unknown): string {
       return 'This account has been deactivated. Contact your company to turn it back on.';
     case 'VALIDATION_ERROR':
       return 'Check the highlighted fields.';
+    case 'INVALID_REFERENCE':
+      return 'Someone you chose no longer exists. Choose someone else.';
     case 'INTERNAL_ERROR':
       return 'Something went wrong on our side. Try again.';
     default:
