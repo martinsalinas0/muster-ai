@@ -45,13 +45,50 @@ const createJob = async (t: Tenant, body: Record<string, unknown> = {}) => {
   return res.body.data;
 };
 
+const nameOf = async (table: 'customers' | 'contractors' | 'employees', id: string | null) =>
+  (await pool.query<{ name: string }>(`SELECT name FROM ${table} WHERE id = $1`, [id])).rows[0]!.name;
+
+describe("people's names on jobs", () => {
+  it('gives owners and employees the names, and nobody else', async () => {
+    const t = await makeTenant('job-names');
+    const refs = { contractorId: t.contractor.profileId, assignedEmployeeId: t.employee.profileId };
+    const job = await createJob(t, refs);
+    const names = {
+      customerName: await nameOf('customers', t.customer.profileId),
+      contractorName: await nameOf('contractors', t.contractor.profileId),
+      assignedEmployeeName: await nameOf('employees', t.employee.profileId),
+    };
+    expect(job).toMatchObject(names);
+    expect((await patchJob(t.employee, job.id, { title: 'Renamed' })).body.data).toMatchObject(names);
+    expect((await patchJob(t.owner, job.id, { contractorId: null })).body.data.contractorName).toBeNull();
+    await patchJob(t.owner, job.id, refs);
+
+    for (const s of [t.owner, t.employee, t.contractor, t.customer]) {
+      const one = (await getJob(s, job.id)).body.data;
+      const listed = (await request(app).get('/jobs').set(bearer(s))).body.data.items;
+      const staff = s === t.owner || s === t.employee;
+      for (const seen of [one, ...listed]) {
+        if (staff) expect(seen).toMatchObject(names);
+        else for (const key of Object.keys(names)) expect(seen).not.toHaveProperty(key);
+      }
+      expect(listed).toHaveLength(1);
+    }
+    const status = await patchJob(t.contractor, job.id, { status: 'in_progress' });
+    expect(status.status).toBe(200);
+    expect(status.body.data).not.toHaveProperty('customerName');
+  });
+});
+
 describe('jobs CRUD (owner)', () => {
   it('creates a job with defaults', async () => {
     expect(await createJob(a)).toEqual({
       id: expect.any(String),
       customerId: a.customer.profileId,
+      customerName: await nameOf('customers', a.customer.profileId),
       contractorId: null,
+      contractorName: null,
       assignedEmployeeId: null,
+      assignedEmployeeName: null,
       title: 'Leaky faucet',
       description: null,
       status: 'new',

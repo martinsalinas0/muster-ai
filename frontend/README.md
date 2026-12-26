@@ -19,13 +19,15 @@ The value is fixed when the app is built.
 | `npm run dev` | Run with live reload |
 | `npm run build` / `npm start` | Build for production and run it |
 | `npm run typecheck` | Type check |
-| `npm test` | Test the API client |
+| `npm test` | Run the tests |
 
 ## Pages
 
 | Path | Who | Purpose |
 |---|---|---|
-| `/` | logged in | Company, your name and role, log out |
+| `/` | logged in | Sends owners and employees to `/jobs`; others see their company, name, and role |
+| `/jobs` | owner, employee | Jobs, with search, a status filter, and pages, all kept in the address |
+| `/jobs/[id]` | owner, employee | One job |
 | `/signup` | logged out | Create a company and its owner |
 | `/login` | logged out | Log in |
 | `/forgot-password` | anyone | Ask for a reset link |
@@ -36,8 +38,10 @@ The value is fixed when the app is built.
 - `src/lib/api.ts`: the only code that calls the API
 - `src/lib/session.tsx`: who is logged in (`useSession`)
 - `src/lib/use-form.ts`: submitting a form and showing its errors
-- `src/components/gate.tsx`: `UserOnly` and `GuestOnly` pages
+- `src/components/gate.tsx`: `UserOnly`, `StaffOnly`, and `GuestOnly` pages
+- `src/lib/use-load.ts`: loading data for a page
 - `src/components/ui.tsx`: buttons, fields, and messages
+- `src/app/(app)/layout.tsx`: header and menu of every logged-in page
 
 ## Sessions
 

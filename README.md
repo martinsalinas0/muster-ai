@@ -3,7 +3,7 @@
 Multi-tenant field service management app for home service companies.
 
 - `backend/`: Express 5 + TypeScript + PostgreSQL (Neon) API
-- `frontend/`: Next.js web app; so far sign-up, login, and password reset
+- `frontend/`: Next.js web app; so far logins and viewing jobs
 
 ## Setup
 
@@ -169,7 +169,8 @@ refers to a customer, contractor, or employee that does not exist in the
 company is refused with 422 `INVALID_REFERENCE`.
 
 Customers and contractors see only their own jobs. `amountCents` is omitted for
-contractors. Job notes are internal until shared: a customer or contractor sees
+contractors. Owners and employees also get `customerName`, `contractorName`, and
+`assignedEmployeeName` on each job. Job notes are internal until shared: a customer or contractor sees
 only the notes marked visible to them.
 
 Contractor emails are unique within a company. Login emails are unique across
