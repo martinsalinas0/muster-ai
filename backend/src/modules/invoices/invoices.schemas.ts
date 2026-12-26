@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { paginationShape } from '../../lib/pagination.ts';
 import { nonEmpty, optionalText, timeZoneQuery } from '../../lib/validation.ts';
+import { emailSchema } from '../auth/auth.schemas.ts';
 import { MAX_CENTS } from './invoices.totals.ts';
 
 export const INVOICE_STATUSES = ['draft', 'sent', 'paid', 'void'] as const;
@@ -44,6 +45,9 @@ export const updateInvoiceSchema = z
     ...optionalFields,
   })
   .refine(nonEmpty, 'At least one field is required');
+
+/** Where to send an invoice. Often, but not always, the customer's contact email. */
+export const emailInvoiceSchema = z.strictObject({ email: emailSchema });
 
 export const listInvoicesSchema = z.strictObject({
   ...paginationShape,

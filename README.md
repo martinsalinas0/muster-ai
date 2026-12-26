@@ -116,6 +116,8 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /invoices | Create a draft (`customerId`, `issuedOn`, `dueOn`, `items` required; optional `jobId`, `taxMillipercent`, `message`) |
 | GET | /invoices/:id | Get an invoice with its items |
 | PATCH | /invoices/:id | Edit a draft or an unpaid invoice; `items` replaces all lines |
+| POST | /invoices/:id/email | Email the customer a private link (`email`); marks a draft as sent and replaces any earlier link |
+| POST | /public/invoice | See an invoice with the `token` from a private link; no login |
 | POST | /invoices/:id/send | Mark a draft as sent, which shows it to the customer; no email is sent |
 | POST | /invoices/:id/mark-paid | Mark a sent invoice as paid |
 | POST | /invoices/:id/mark-unpaid | Undo that |
@@ -146,9 +148,9 @@ JSON fields are camelCase. Unknown fields are rejected.
 | 409 | `CONFLICT` | Duplicate email, a customer that still has jobs or invoices, an invoice whose status does not allow the action, a deactivated person, or a person who already has a login |
 | 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB |
 | 422 | `INVALID_REFERENCE` | A job or invoice refers to a record that is not in the company, or an invoice to another customer's job |
-| 429 | `RATE_LIMITED` | Too many auth requests, or reset links to one person |
+| 429 | `RATE_LIMITED` | Too many auth requests, reset links to one person, or emails to customers |
 | 500 | `INTERNAL_ERROR` | Unexpected error; details are only logged on the server |
-| 502 | `EMAIL_FAILED` | An owner's reset link could not be emailed |
+| 502 | `EMAIL_FAILED` | A reset link or an invoice could not be emailed |
 | 503 | `SERVICE_UNAVAILABLE` | `/health` cannot reach the database |
 
 List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, newest first.
@@ -218,6 +220,12 @@ The server works out every total. A line is `quantity` (up to two decimals) time
 `unitPriceCents`; tax is worked out once, on the subtotal, from `taxMillipercent`
 (8875 is 8.875%). `issuedOn` and `dueOn` are dates without a time. Payments are
 recorded by hand; nothing is charged.
+
+An emailed invoice has a private link to `APP_URL/invoice#token=...` that works
+without a login. Only its hash is stored. A new email replaces the link, and
+voiding the invoice turns it off. The email holds the number, the amounts, and a
+cleaned company name, never other typed text. A company can send 50 emails to
+customers a day, and 5 for one invoice.
 
 Contractor emails are unique within a company. Login emails are unique across
 all companies.

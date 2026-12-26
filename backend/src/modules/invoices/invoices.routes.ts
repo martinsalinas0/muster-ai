@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { created, ok } from '../../lib/http.ts';
 import { idParams, parse } from '../../lib/validation.ts';
 import { authenticate, getAuth, requirePermission, requireScope } from '../../middleware/authenticate.ts';
-import { createInvoiceSchema, listInvoicesSchema, updateInvoiceSchema } from './invoices.schemas.ts';
+import { createInvoiceSchema, emailInvoiceSchema, listInvoicesSchema, updateInvoiceSchema } from './invoices.schemas.ts';
 import * as service from './invoices.service.ts';
 
 export const invoicesRouter = Router();
@@ -35,6 +35,11 @@ for (const action of service.INVOICE_ACTIONS) {
     ok(res, await service.act(getAuth(req), id, action));
   });
 }
+
+invoicesRouter.post('/:id/email', requirePermission('invoices:update'), async (req, res) => {
+  const { id } = parse(idParams, req.params);
+  ok(res, await service.email(getAuth(req), id, parse(emailInvoiceSchema, req.body).email));
+});
 
 invoicesRouter.delete('/:id', requirePermission('invoices:delete'), async (req, res) => {
   const { id } = parse(idParams, req.params);

@@ -196,6 +196,8 @@ export function createApi(options: ApiOptions) {
       changeLogin('/auth/change-password', input),
     changeEmail: (input: { currentPassword: string; email: string }) => changeLogin('/auth/change-email', input),
     me: () => request<{ user: User; company: Company }>('GET', '/auth/me'),
+    /** Opens a private link from an email. Needs no login. */
+    openLink: <T>(what: 'invoice' | 'quote', token: string) => send<T>('POST', `/public/${what}`, { token }),
     forgotPassword: (email: string) => send('POST', '/auth/forgot-password', { email }),
     resetPassword: (input: { token: string; password: string }) => send('POST', '/auth/reset-password', input),
   };

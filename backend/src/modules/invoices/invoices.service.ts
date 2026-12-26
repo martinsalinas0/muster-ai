@@ -2,10 +2,15 @@ import type { AuthContext } from '../../auth/roles.ts';
 import type { Scope } from '../../auth/permissions.ts';
 import { pool, withTransaction, type Queryable } from '../../db/pool.ts';
 import { belongsToCompany } from '../../db/tenant.ts';
-import { conflict, invalidReference, notFound, validationError } from '../../lib/errors.ts';
+import { forgetCustomerEmail, recordCustomerEmail } from '../../lib/customer-emails.ts';
+import { mailer } from '../../lib/email.ts';
+import { conflict, emailFailed, invalidReference, notFound, validationError } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
+import { generateOpaqueToken } from '../../lib/tokens.ts';
+import { findCompany } from '../auth/auth.repo.ts';
 import { findById as findJob } from '../jobs/jobs.repo.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
+import { invoiceEmail } from './invoices.emails.ts';
 import * as repo from './invoices.repo.ts';
 import type {
   CreateInvoiceInput,
@@ -19,6 +24,13 @@ import { MAX_CENTS, lineCents, totalsOf } from './invoices.totals.ts';
 const visibility = (auth: AuthContext, scope: Scope): repo.Visibility =>
   scope === 'own' ? { ownUserId: auth.userId } : {};
 
+/** A customer is not told which address their invoice was emailed to. */
+function present<T extends repo.Invoice>(invoice: T, scope: Scope) {
+  if (scope === 'all') return invoice;
+  const { customerEmail: _, emailedAt: _at, emailedTo: _to, ...visible } = invoice;
+  return visible;
+}
+
 async function load(db: Queryable, companyId: string, id: string, vis: repo.Visibility = {}) {
   const invoice = await repo.findById(db, companyId, id, vis);
   if (!invoice) throw notFound('Invoice');
@@ -27,11 +39,27 @@ async function load(db: Queryable, companyId: string, id: string, vis: repo.Visi
 
 export async function list(auth: AuthContext, scope: Scope, q: ListInvoicesInput) {
   const { items, total } = await repo.list(pool, auth.companyId, q, visibility(auth, scope));
-  return paginated(items, q, total);
+  return paginated(
+    items.map((i) => present(i, scope)),
+    q,
+    total,
+  );
 }
 
-export const get = (auth: AuthContext, scope: Scope, id: string) =>
-  load(pool, auth.companyId, id, visibility(auth, scope));
+export const get = async (auth: AuthContext, scope: Scope, id: string) =>
+  present(await load(pool, auth.companyId, id, visibility(auth, scope)), scope);
+
+/** What the holder of a private link sees: the invoice itself, without any ids. */
+export async function getForLink(companyId: string, id: string) {
+  const [invoice, company] = await Promise.all([load(pool, companyId, id), findCompany(pool, companyId)]);
+  const { number, customerName, customerAddress, jobTitle, issuedOn, dueOn, message, taxMillipercent, items } = invoice;
+  const { subtotalCents, taxCents, totalCents, paidAt, status } = invoice;
+  return {
+    companyName: company!.name,
+    ...{ number, status, customerName, customerAddress, jobTitle, issuedOn, dueOn, message, taxMillipercent, items },
+    ...{ subtotalCents, taxCents, totalCents, paidAt },
+  };
+}
 
 const priced = (items: readonly InvoiceItemInput[]): repo.InvoiceItem[] =>
   items.map((item) => ({ ...item, amountCents: lineCents(item.quantity, item.unitPriceCents) }));
@@ -147,6 +175,35 @@ export function act({ companyId }: AuthContext, id: string, action: InvoiceActio
     const invoice = await lock(client, companyId, id);
     if (invoice.status !== from) throw conflict(refusal);
     await repo.setStatus(client, companyId, id, to);
+    return load(client, companyId, id);
+  });
+}
+
+/**
+ * Emails the customer a private link, which replaces any earlier one. A draft
+ * becomes sent, but only once the email has left.
+ */
+export async function email({ companyId }: AuthContext, id: string, to: string) {
+  const { token, hash } = generateOpaqueToken();
+  const { invoice, previous, noteId, company } = await withTransaction(async (client) => {
+    const invoice = await lock(client, companyId, id);
+    if (invoice.status === 'void') throw conflict('A void invoice cannot be emailed');
+    const noteId = await recordCustomerEmail(client, companyId, id);
+    const previous = await repo.setLink(client, companyId, id, hash);
+    return { invoice, previous, noteId, company: await findCompany(client, companyId) };
+  });
+  try {
+    await mailer.send(invoiceEmail(to, company!.name, invoice, token));
+  } catch (err) {
+    console.error('Could not email an invoice', err);
+    await repo.restoreLink(pool, companyId, id, hash, previous);
+    await forgetCustomerEmail(pool, companyId, noteId);
+    throw emailFailed();
+  }
+  return withTransaction(async (client) => {
+    const { status } = await lock(client, companyId, id);
+    if (status === 'draft') await repo.setStatus(client, companyId, id, 'sent');
+    await repo.markEmailed(client, companyId, id, to);
     return load(client, companyId, id);
   });
 }

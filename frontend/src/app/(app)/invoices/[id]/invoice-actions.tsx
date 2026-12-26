@@ -4,19 +4,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Confirm, ConfirmDelete } from '@/components/confirm';
+import { EmailForm } from '@/components/email-form';
+import { PrintButton } from '@/components/print-button';
 import { Button, FormError, buttonClass } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { FullInvoice } from '@/lib/invoices';
+import { formatTime } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
-
-/** Printing is also how to save an invoice as a PDF. */
-export function PrintButton() {
-  return (
-    <Button kind="secondary" inline onClick={() => window.print()}>
-      Print
-    </Button>
-  );
-}
 
 const done = {
   send: 'Marked as sent',
@@ -30,7 +24,7 @@ type Action = keyof typeof done;
 export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; onChanged: (invoice: FullInvoice) => void }) {
   const router = useRouter();
   const status = useRef<HTMLParagraphElement>(null);
-  const [asking, setAsking] = useState<'void' | 'delete' | null>(null);
+  const [asking, setAsking] = useState<'email' | 'void' | 'delete' | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +51,7 @@ export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; o
     }
   }
 
-  function ask(what: 'void' | 'delete') {
+  function ask(what: 'email' | 'void' | 'delete') {
     setMessage('');
     setError(null);
     setAsking(what);
@@ -66,8 +60,13 @@ export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; o
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
+        {!is('void') && asking !== 'email' && (
+          <Button kind={is('draft') ? 'primary' : 'secondary'} inline onClick={() => ask('email')}>
+            {invoice.emailedAt ? 'Email again' : 'Email invoice'}
+          </Button>
+        )}
         {is('draft') && (
-          <Button inline pending={pending} onClick={() => run('send')}>
+          <Button kind="secondary" inline pending={pending} onClick={() => run('send')}>
             Mark as sent
           </Button>
         )}
@@ -103,11 +102,30 @@ export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; o
       </div>
       {is('draft') && (
         <p className="text-stone-600">
-          Only you can see a draft. Muster does not email invoices yet: marking it as sent shows it to the customer if they
-          have a login. Otherwise, print it or save it as a PDF.
+          The customer cannot see a draft. Email it, or mark it as sent if you deliver it yourself.
+        </p>
+      )}
+      {invoice.emailedAt && (
+        <p className="break-words text-stone-600">
+          Last emailed to {invoice.emailedTo} on {formatTime(invoice.emailedAt)}.
         </p>
       )}
       <FormError>{error}</FormError>
+      {asking === 'email' && (
+        <EmailForm<FullInvoice>
+          path={`${path}/email`}
+          defaultEmail={invoice.emailedTo ?? invoice.customerEmail ?? null}
+          submit="Send email"
+          hint="They get a private link that opens this invoice without a login. It replaces any link you sent before."
+          onCancel={() => setAsking(null)}
+          onSent={(sent, email) => {
+            onChanged(sent);
+            setMessage(`Emailed to ${email}`);
+            setAsking(null);
+            status.current?.focus();
+          }}
+        />
+      )}
       {asking === 'void' && (
         <Confirm
           key="void"

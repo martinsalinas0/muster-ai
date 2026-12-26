@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Detail } from '@/components/detail';
+import { TotalRow } from '@/components/invoice-view';
 import { PersonPicker } from '@/components/person-picker';
 import { Button, Field, FormError, Notice, TextArea, buttonClass, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -222,15 +223,6 @@ export function InvoiceForm({ invoice, job }: { invoice?: FullInvoice; job?: Job
           </Link>
         </div>
       </form>
-    </div>
-  );
-}
-
-export function TotalRow({ label, cents, strong }: { label: string; cents: number; strong?: boolean }) {
-  return (
-    <div className={`flex justify-between gap-6 ${strong ? 'border-t-2 border-charcoal pt-1 text-xl font-bold' : ''}`}>
-      <dt>{label}</dt>
-      <dd className="tabular-nums">{formatMoney(cents)}</dd>
     </div>
   );
 }

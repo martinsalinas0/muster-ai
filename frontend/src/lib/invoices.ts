@@ -28,6 +28,10 @@ export interface Invoice {
   customerId: string;
   customerName: string;
   customerAddress: string | null;
+  /** This and where it was emailed are only there for owners and admins. */
+  customerEmail?: string | null;
+  emailedAt?: string | null;
+  emailedTo?: string | null;
   jobId: string | null;
   jobTitle: string | null;
   issuedOn: string;
@@ -46,6 +50,11 @@ export interface Invoice {
 export interface FullInvoice extends Invoice {
   items: InvoiceItem[];
 }
+
+/** What it takes to show an invoice, which is also what a private link gets. */
+export type InvoiceDocument = Omit<FullInvoice, 'id' | 'customerId' | 'jobId' | 'sentAt' | 'voidedAt'> & {
+  voidedAt?: string | null;
+};
 
 const two = (n: number) => String(n).padStart(2, '0');
 

@@ -262,6 +262,7 @@ export const TENANT_TABLES = [
   'invoice_items',
   'invoices',
   'invoice_counters',
+  'customer_emails',
   'job_notes',
   'jobs',
   'contractors',

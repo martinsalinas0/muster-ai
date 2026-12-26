@@ -41,6 +41,7 @@ The value is fixed when the app is built.
 | `/signup` | logged out | Create a company and its owner |
 | `/login` | logged out | Log in |
 | `/forgot-password` | anyone | Ask for a reset link |
+| `/invoice#token=...` | anyone with a link | One invoice, opened from an email |
 | `/reset-password#token=...` | anyone with a link | Choose a new password |
 
 ## Where things are

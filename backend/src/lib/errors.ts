@@ -34,6 +34,9 @@ export const invalidResetToken = () =>
 export const tooManyResetLinks = () =>
   new AppError(429, 'RATE_LIMITED', 'Too many reset links were sent to this person; try again in an hour');
 
+export const tooManyEmails = () =>
+  new AppError(429, 'RATE_LIMITED', 'Too many emails were sent to customers today; try again tomorrow');
+
 export const emailFailed = () => new AppError(502, 'EMAIL_FAILED', 'The email could not be sent');
 
 export const forbidden = (message = 'You do not have permission to perform this action') =>

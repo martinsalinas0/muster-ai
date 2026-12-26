@@ -21,6 +21,7 @@ export interface Invoice extends Totals {
   customerId: string;
   customerName: string;
   customerAddress: string | null;
+  customerEmail: string | null;
   jobId: string | null;
   jobTitle: string | null;
   /** Dates without a time, such as 2027-01-31. */
@@ -31,6 +32,8 @@ export interface Invoice extends Totals {
   sentAt: Date | null;
   paidAt: Date | null;
   voidedAt: Date | null;
+  emailedAt: Date | null;
+  emailedTo: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -39,10 +42,11 @@ export interface Invoice extends Totals {
 const COLUMNS = `i.id, i.number, i.status, i.customer_id AS "customerId", cu.name AS "customerName",
   NULLIF(concat_ws(', ', cu.address_line1, cu.address_line2, cu.city,
     NULLIF(concat_ws(' ', cu.state, cu.postal_code), '')), '') AS "customerAddress",
+  cu.email AS "customerEmail",
   j.id AS "jobId", j.title AS "jobTitle", i.issued_on::text AS "issuedOn", i.due_on::text AS "dueOn",
   i.message, i.tax_millipercent AS "taxMillipercent", i.subtotal_cents AS "subtotalCents",
   i.tax_cents AS "taxCents", i.total_cents AS "totalCents", i.sent_at AS "sentAt", i.paid_at AS "paidAt",
-  i.voided_at AS "voidedAt", i.created_at AS "createdAt", i.updated_at AS "updatedAt"`;
+  i.voided_at AS "voidedAt", i.emailed_at AS "emailedAt", i.emailed_to AS "emailedTo", i.created_at AS "createdAt", i.updated_at AS "updatedAt"`;
 
 // If a job was moved to another customer, its title must not show on this one's invoice.
 const FROM = `FROM invoices i
@@ -197,9 +201,44 @@ export async function setStatus(db: Queryable, companyId: string, id: string, st
     `UPDATE invoices SET status = $3::text,
        sent_at = COALESCE(sent_at, now()),
        paid_at = CASE WHEN $3::text = 'paid' THEN now() END,
-       voided_at = CASE WHEN $3::text = 'void' THEN now() END
+       voided_at = CASE WHEN $3::text = 'void' THEN now() END,
+       link_token_hash = CASE WHEN $3::text <> 'void' THEN link_token_hash END
      WHERE company_id = $1 AND id = $2`,
     [id, status],
+  );
+}
+
+/** Makes this the invoice's only private link and returns the hash it replaces. */
+export async function setLink(db: Queryable, companyId: string, id: string, tokenHash: string): Promise<string | null> {
+  const { rows } = await tenantQuery<{ link_token_hash: string | null }>(
+    db,
+    companyId,
+    'SELECT link_token_hash FROM invoices WHERE company_id = $1 AND id = $2 FOR UPDATE',
+    [id],
+  );
+  await tenantQuery(db, companyId, 'UPDATE invoices SET link_token_hash = $3 WHERE company_id = $1 AND id = $2', [
+    id,
+    tokenHash,
+  ]);
+  return rows[0]?.link_token_hash ?? null;
+}
+
+/** Puts the previous link back after a failed email, unless yet another replaced it. */
+export async function restoreLink(db: Queryable, companyId: string, id: string, failed: string, previous: string | null) {
+  await tenantQuery(
+    db,
+    companyId,
+    'UPDATE invoices SET link_token_hash = $4 WHERE company_id = $1 AND id = $2 AND link_token_hash = $3',
+    [id, failed, previous],
+  );
+}
+
+export async function markEmailed(db: Queryable, companyId: string, id: string, to: string) {
+  await tenantQuery(
+    db,
+    companyId,
+    'UPDATE invoices SET emailed_at = now(), emailed_to = $3 WHERE company_id = $1 AND id = $2',
+    [id, to],
   );
 }
 
