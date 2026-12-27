@@ -4,12 +4,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { PersonPicker } from '@/components/person-picker';
+import { ProfilePhotoChoice } from '@/components/photo-choice';
 import { Button, Field, FormError, Select, TextArea, buttonClass, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { calendarHref, type Slot } from '@/lib/calendar';
 import { jobValues, readJobForm } from '@/lib/job-form';
 import { JOB_STATUSES, statusNames, type Job } from '@/lib/jobs';
 import { addressOf, canAdd, type Person } from '@/lib/people';
+import { isManager } from '@/lib/roles';
 import { useSession } from '@/lib/session';
 import { useForm } from '@/lib/use-form';
 import { AddCustomer } from './add-customer';
@@ -28,6 +30,7 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
   const [employee, setEmployee] = useState(() => person(job?.assignedEmployeeId, job?.assignedEmployeeName));
   const [contractor, setContractor] = useState(() => person(job?.contractorId, job?.contractorName));
   const [address, setAddress] = useState(initial.serviceAddress);
+  const [photoIds, setPhotoIds] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   // Stays true while the next page opens, so a job is not created twice.
   const [saved, setSaved] = useState(false);
@@ -37,7 +40,7 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
     const read = readJobForm(values, job);
     if ('errors' in read) throw new ApiError(0, 'VALIDATION_ERROR', 'Invalid form', read.errors);
     let id = job?.id;
-    if (!job) id = (await api.request<Job>('POST', '/jobs', read.body)).id;
+    if (!job) id = (await api.request<Job>('POST', '/jobs', { ...read.body, ...(photoIds.length > 0 && { profilePhotoIds: photoIds }) })).id;
     else if (Object.keys(read.body).length > 0) await api.request('PATCH', `/jobs/${job.id}`, read.body);
     setSaved(true);
     router.replace(`/jobs/${id}`);
@@ -69,7 +72,10 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
             name="customerId"
             path="/customers"
             value={customer}
-            onChange={setCustomer}
+            onChange={(next) => {
+              setCustomer(next);
+              setPhotoIds([]);
+            }}
             required
             error={form.fields.customerId}
           />
@@ -159,6 +165,15 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
           hint="The customer and the contractor can see this. Use notes for anything internal."
           error={form.fields.description}
         />
+        {!job && customer && state.status === 'user' && isManager(state.user) && (
+          <ProfilePhotoChoice key={customer.id} customerId={customer.id} chosen={photoIds} onChange={setPhotoIds} />
+        )}
+        {job && customer && customer.id !== job.customerId && (
+          <p className="text-stone-600">
+            With a new customer, this job loses its photos from the old customer&apos;s profile, and the new customer
+            will not see photos already added to the job.
+          </p>
+        )}
         <FormError>{form.message}</FormError>
         <div className="grid gap-3 sm:grid-cols-2">
           <Button pending={form.pending || saved}>{job ? 'Save changes' : 'Create job'}</Button>
@@ -172,6 +187,7 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
           onClose={() => setAdding(false)}
           onAdded={(added) => {
             setCustomer(added);
+            setPhotoIds([]);
             setAdding(false);
           }}
         />

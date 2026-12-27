@@ -29,7 +29,7 @@ The value is fixed when the app is built.
 | `/calendar` | owner, admin, employee | Scheduled jobs by day, week, month, or as a list, for everyone or one person. Choosing an empty time starts a new job. Cancelled jobs are left out |
 | `/jobs` | logged in | Jobs (customers and contractors: their own), with search, a status filter, and pages, all kept in the address |
 | `/jobs/new` | owner, admin, employee | Create a job, and its customer if needed; `?start=` and `?end=` fill in a time picked on the calendar |
-| `/jobs/[id]` | logged in | One job and its notes; change its status, write notes and choose who sees them. Only owners and admins delete. Customers and contractors get a simpler page with the notes shared with them; contractors can change the status |
+| `/jobs/[id]` | logged in | One job, its photos, and its notes; change its status, write notes and choose who sees them. Only owners and admins delete. Customers and contractors get a simpler page with the notes shared with them; contractors can change the status |
 | `/jobs/[id]/edit` | owner, admin, employee | Edit a job; only the changed fields are sent |
 | `/invoices` | owner, admin, customer | Invoices (customers: their own, once sent), with search and a status filter |
 | `/invoices/new` | owner, admin | Create a draft; `?job=` or `?quote=` fills it in from a job or an accepted quote |
@@ -40,7 +40,7 @@ The value is fixed when the app is built.
 | `/quotes/[id]` | owner, admin, customer | One quote, ready to print. Customers accept or decline it; owners and admins email it, record an answer, make an invoice from it, or delete a draft |
 | `/quotes/[id]/edit` | owner, admin | Edit a quote that is not accepted |
 | `/customers`, `/employees`, `/contractors` | owner, admin, employee | Lists with search and pages |
-| `/customers/[id]` and so on | owner, admin, employee | One person. Employees see only what is switched on for them about customers. Owners also manage their login, deactivate, delete, and choose admins |
+| `/customers/[id]` and so on | owner, admin, employee | One person, and a customer's profile photos. Employees see only what is switched on for them about customers. Owners also manage their login, deactivate, delete, and choose admins |
 | `/customers/new`, `/customers/[id]/edit` and so on | owner, admin (only owners edit employees) | Add or edit a person |
 | `/permissions` | owner, admin | Choose what employees and contractors see of customers besides the name |
 | `/account` | logged in | Change your own login email and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers |
@@ -57,6 +57,7 @@ The value is fixed when the app is built.
 - `src/lib/session.tsx`: who is logged in (`useSession`)
 - `src/lib/use-form.ts`: submitting a form and showing its errors
 - `src/components/gate.tsx`: `UserOnly`, `StaffOnly`, and `GuestOnly` pages
+- `src/lib/photos.ts`: shrinking a picture before it is sent
 - `src/lib/use-load.ts`: loading data for a page
 - `src/lib/dashboard.ts`: the dashboard's data and month names
 - `src/lib/calendar.ts`: the dates each calendar view covers and where a job sits on it. The

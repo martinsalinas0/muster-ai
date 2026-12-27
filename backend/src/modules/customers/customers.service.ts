@@ -4,10 +4,12 @@ import type { Scope } from '../../auth/permissions.ts';
 import { conflict, notFound } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { hashPassword } from '../../lib/passwords.ts';
+import { removePhotoFiles } from '../../lib/photo-storage.ts';
 import { insertUser } from '../auth/auth.repo.ts';
 import type { CustomerAccess } from '../customer-access/customer-access.repo.ts';
 import { customerAccessOf } from '../customer-access/customer-access.service.ts';
 import { customerHasInvoices } from '../invoices/invoices.repo.ts';
+import { idsIn as photoIdsIn } from '../photos/photos.repo.ts';
 import { customerHasQuotes } from '../quotes/quotes.repo.ts';
 import { deleteUser, isForeignKeyViolation, isUniqueViolation, renameUser } from '../users/users.repo.ts';
 import * as repo from './customers.repo.ts';
@@ -96,6 +98,7 @@ export async function update(auth: AuthContext, id: string, input: UpdateCustome
 
 /** Deletes a customer and its login. Refuses while the customer has jobs, invoices, or quotes. */
 export async function remove(auth: AuthContext, id: string) {
+  let photoIds: string[] = [];
   try {
     await withTransaction(async (client) => {
       const existing = await repo.findById(client, auth.companyId, id);
@@ -109,6 +112,7 @@ export async function remove(auth: AuthContext, id: string) {
       if (await customerHasQuotes(client, auth.companyId, id)) {
         throw conflict('Customer has quotes and cannot be deleted');
       }
+      photoIds = await photoIdsIn(client, auth.companyId, { in: 'profile', id });
       const deleted = await repo.remove(client, auth.companyId, id);
       if (deleted?.user_id) await deleteUser(client, auth.companyId, deleted.user_id);
     });
@@ -117,5 +121,6 @@ export async function remove(auth: AuthContext, id: string) {
     if (isForeignKeyViolation(err)) throw conflict('Customer has jobs, invoices, or quotes and cannot be deleted');
     throw err;
   }
+  removePhotoFiles(auth.companyId, photoIds);
   return { id, deleted: true as const };
 }

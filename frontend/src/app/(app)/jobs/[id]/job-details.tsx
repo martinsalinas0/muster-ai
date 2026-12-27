@@ -11,6 +11,7 @@ import type { Kind } from '@/lib/people';
 import { WithJob } from '../with-job';
 import { JobActions } from './job-actions';
 import { JobInvoices } from './job-invoices';
+import { JobPhotos } from './job-photos';
 import { JobNotes } from './job-notes';
 
 function PersonLink({ kind, id, name }: { kind: Kind; id: string | null; name: string | null }) {
@@ -63,6 +64,7 @@ function Details({ loaded }: { loaded: Job }) {
         {job.description ?? <span className="text-stone-600">None</span>}
       </p>
       <UserOnly>{({ user }) => isManager(user) && <JobInvoices jobId={job.id} />}</UserOnly>
+      <JobPhotos jobId={job.id} customerId={job.customerId} />
       <JobNotes job={job} />
     </>
   );

@@ -39,6 +39,11 @@ export const tooManyEmails = () =>
 
 export const emailFailed = () => new AppError(502, 'EMAIL_FAILED', 'The email could not be sent');
 
+export const photosNotSetUp = () => new AppError(503, 'PHOTOS_NOT_SET_UP', 'Photos are not set up yet');
+
+export const photoStorageFailed = () =>
+  new AppError(502, 'PHOTO_STORAGE_FAILED', 'The photo storage could not be reached');
+
 export const forbidden = (message = 'You do not have permission to perform this action') =>
   new AppError(403, 'FORBIDDEN', message);
 

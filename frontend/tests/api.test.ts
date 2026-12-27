@@ -175,3 +175,17 @@ describe('api client', () => {
     expect(await codeOf(api.login(credentials))).toBe('NETWORK');
   });
 });
+
+describe('pictures', () => {
+  it('are sent as they are and loaded as files, renewing an expired token', async () => {
+    const { api, server, calls } = setup();
+    await api.login(credentials);
+    await api.request('POST', '/photos', new Blob(['x'], { type: 'image/jpeg' }));
+    const sent = calls.at(-1)!.init;
+    expect(sent.body).toBeInstanceOf(Blob);
+    expect((sent.headers as Record<string, string>)['Content-Type']).toBe('image/jpeg');
+    server.valid = 'none';
+    expect(await api.file('/photos/1/file')).toBeInstanceOf(Blob);
+    expect(server.refreshes).toBe(1);
+  });
+});

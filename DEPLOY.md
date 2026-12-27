@@ -61,6 +61,7 @@ verified, create a new API key for the live app that can only send email.
 | `CORS_ORIGINS` | `https://app.prossfora.com` |
 | `RESEND_API_KEY` | The new Resend key |
 | `EMAIL_FROM` | `Muster <no-reply@prossfora.com>`, on the verified domain |
+| `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | A bucket for live photos only, with public access off, and its own token with Object Read & Write on that bucket |
 | `NEXT_PUBLIC_API_URL` | `https://api.prossfora.com` |
 
 Render makes `JWT_ACCESS_SECRET` itself. Type these only into Render: never
