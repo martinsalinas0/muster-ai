@@ -16,7 +16,7 @@ import { WithJob } from '../with-job';
 import { JobChecklist } from './job-checklist';
 import { JobEquipment } from './job-equipment';
 import { CustomerPhotos, JobPhotos } from './job-photos';
-import { NotePager } from './note-pager';
+import { NotePager } from '@/components/note-pager';
 import { StatusMenu } from './status-menu';
 import { VisitEmails } from './visit-emails';
 

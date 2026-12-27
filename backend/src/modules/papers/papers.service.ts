@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type { AuthContext } from '../../auth/roles.ts';
 import { pool, withTransaction, type Queryable } from '../../db/pool.ts';
 import { belongsToCompany } from '../../db/tenant.ts';
-import { conflict, notFound, unauthorized, validationError } from '../../lib/errors.ts';
+import { conflict, notFound, validationError } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { paperKey, photoStorage, removeFiles, type FileType } from '../../lib/photo-storage.ts';
-import { findUserById } from '../auth/auth.repo.ts';
 import { isForeignKeyViolation, isUniqueViolation } from '../users/users.repo.ts';
+import { nameOf } from '../users/caller.ts';
 import * as repo from './papers.repo.ts';
 import type { CreatePaperInput, ListPapersInput, PaperKind, UpdatePaperInput } from './papers.schemas.ts';
 
@@ -25,12 +25,6 @@ function checkFields(kind: PaperKind, input: UpdatePaperInput) {
     .filter((field) => input[field] !== undefined)
     .map((path) => ({ path, message: kind === 'w9' ? 'Not kept for a W-9' : 'Only for a W-9' }));
   if (problems.length > 0) throw validationError(problems);
-}
-
-async function nameOf(db: Queryable, { companyId, userId }: AuthContext): Promise<string> {
-  const user = await findUserById(db, companyId, userId);
-  if (!user) throw unauthorized('User no longer exists');
-  return user.name;
 }
 
 async function checkContractor(auth: AuthContext, whose: repo.Whose) {

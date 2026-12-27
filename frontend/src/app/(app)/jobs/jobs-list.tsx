@@ -19,6 +19,8 @@ export function JobsList({ user, company }: { user: User; company: Company }) {
   const filters = readJobFilters(useSearchParams());
   const { data, error, loading, reload } = useLoad<Page<SharedJob>>(jobsPath(filters));
 
+  const searches = isStaff(user) ? 'Title, address, or customer' : 'Title or address';
+
   function onFilter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -50,8 +52,8 @@ export function JobsList({ user, company }: { user: User; company: Company }) {
         <input
           type="search"
           name="search"
-          aria-label="Search by title or address"
-          placeholder="Title or address"
+          aria-label={`Search by ${searches.toLowerCase()}`}
+          placeholder={searches}
           maxLength={200}
           defaultValue={filters.search}
           className={filterClass}

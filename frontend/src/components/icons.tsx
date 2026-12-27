@@ -19,6 +19,7 @@ const icon = (shape: ReactNode) =>
     );
   };
 
+export const SearchIcon = icon(<path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.5 16.5L21 21" />);
 export const HomeIcon = icon(<path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5" />);
 export const CalendarIcon = icon(<path d="M3 5h18v16H3zM3 10h18M8 2.5V7M16 2.5V7M8 14h2M14 14h2M8 17.5h2" />);
 export const RequestsIcon = icon(<path d="M3 13l3-9h12l3 9v7H3zM3 13h5l1.5 3h5l1.5-3h5" />);

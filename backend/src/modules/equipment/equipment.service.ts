@@ -2,12 +2,12 @@ import type { AuthContext } from '../../auth/roles.ts';
 import type { Scope } from '../../auth/permissions.ts';
 import { pool, withTransaction, type Queryable } from '../../db/pool.ts';
 import { belongsToCompany } from '../../db/tenant.ts';
-import { conflict, invalidReference, notFound, unauthorized } from '../../lib/errors.ts';
+import { conflict, invalidReference, notFound } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
-import { findUserById } from '../auth/auth.repo.ts';
 import { findById as findJob } from '../jobs/jobs.repo.ts';
 import { jobVisibility } from '../jobs/jobs.service.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
+import { nameOf } from '../users/caller.ts';
 import * as repo from './equipment.repo.ts';
 import type { CreateEquipmentInput, ListEquipmentInput, UpdateEquipmentInput } from './equipment.schemas.ts';
 
@@ -37,12 +37,6 @@ export async function get(auth: AuthContext, scope: Scope, id: string, db: Query
   const equipment = await repo.findById(db, auth.companyId, id, jobVisibility(auth, scope));
   if (!equipment) throw notFound('Equipment');
   return present(auth, equipment);
-}
-
-async function nameOf(db: Queryable, { companyId, userId }: AuthContext): Promise<string> {
-  const user = await findUserById(db, companyId, userId);
-  if (!user) throw unauthorized('User no longer exists');
-  return user.name;
 }
 
 /** Adds equipment to a customer, or to the customer of a job, which it is then linked to. */

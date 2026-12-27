@@ -20,6 +20,7 @@ import { myPapersRouter } from './modules/papers/papers.routes.ts';
 import { priceListRouter } from './modules/price-list/price-list.routes.ts';
 import { publicRouter } from './modules/public/public.routes.ts';
 import { quotesRouter } from './modules/quotes/quotes.routes.ts';
+import { searchRouter } from './modules/search/search.routes.ts';
 import { usersRouter } from './modules/users/users.routes.ts';
 import { workRequestsRouter } from './modules/work-requests/work-requests.routes.ts';
 
@@ -76,6 +77,7 @@ export function createApp(options: AppOptions = {}) {
   app.use('/equipment', equipmentRouter);
   app.use('/my/papers', myPapersRouter);
   app.use('/exports', exportsRouter);
+  app.use('/search', searchRouter);
   app.use('/users', usersRouter);
   app.use('/work-requests', workRequestsRouter);
   app.use(

@@ -15,9 +15,11 @@ import { findById as findCustomer } from '../customers/customers.repo.ts';
 import { findById as findEmployee } from '../employees/employees.repo.ts';
 import { unlinkAll as unlinkEquipment } from '../equipment/equipment.repo.ts';
 import * as photos from '../photos/photos.repo.ts';
+import { nameOf } from '../users/caller.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
 import { claim, finish } from '../work-requests/work-requests.service.ts';
 import { onTheWayEmail, visitEmail, visitTime, type VisitNews } from './jobs.emails.ts';
+import { changesBetween, record } from './jobs.history.ts';
 import * as repo from './jobs.repo.ts';
 import {
   REPEAT_ERROR,
@@ -158,12 +160,21 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
       if (workRequestId) {
         await finish(client, auth.companyId, workRequestId, { customerId: input.customerId, jobId: job.id });
       }
-      const next = isOver(status) ? await repo.createNext(client, auth.companyId, job.id) : undefined;
+      const byName = await nameOf(client, auth);
+      await record(client, auth.companyId, job.id, { byName, action: 'created' });
+      const next = isOver(status) ? await repeat(client, auth, job.id, byName) : undefined;
       return presentOne(client, auth, next ?? job);
     });
   } catch (err) {
     throw mapReferenceError(err);
   }
+}
+
+/** Creates the next visit of a repeating job, and says so in its history. */
+async function repeat(db: Queryable, auth: AuthContext, id: string, byName: string | null) {
+  const job = await repo.createNext(db, auth.companyId, id);
+  if (job?.nextJobId) await record(db, auth.companyId, job.nextJobId, { byName, action: 'repeated' });
+  return job;
 }
 
 /** completedAt follows the status: set on entering completed, cleared on leaving. */
@@ -205,7 +216,10 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
       }
       // Only when the visit ends, so that deleting the next one really stops the repeating.
       const ends = isOver(updated.status) && (!isOver(job.status) || Boolean(input.repeat));
-      const next = ends ? await repo.createNext(client, auth.companyId, id) : undefined;
+      const byName = await nameOf(client, auth);
+      const changes = await changesBetween(client, auth.companyId, job, updated);
+      if (changes.length > 0) await record(client, auth.companyId, id, { byName, action: 'changed', changes });
+      const next = ends ? await repeat(client, auth, id, byName) : undefined;
       return presentOne(client, auth, next ?? updated);
     });
   } catch (err) {
@@ -232,7 +246,7 @@ function newsOf(job: repo.Job): VisitNews {
 export async function emailCustomer(auth: AuthContext, scope: Scope, id: string, { kind, timeZone }: EmailCustomerInput) {
   const { companyId } = auth;
   const vis = jobVisibility(auth, scope);
-  const { job, news, message, noteId } = await withTransaction(async (client) => {
+  const { job, news, message, noteId, byName } = await withTransaction(async (client) => {
     const job = await repo.findById(client, companyId, id, vis, { forUpdate: true });
     if (!job) throw notFound('Job');
     const news = kind === 'visit' ? newsOf(job) : null;
@@ -243,7 +257,8 @@ export async function emailCustomer(auth: AuthContext, scope: Scope, id: string,
     const message = news
       ? visitEmail(to, name, news, visitTime(job.scheduledStart!, job.scheduledEnd, timeZone))
       : onTheWayEmail(to, name);
-    return { job, news, message, noteId: await recordCustomerEmail(client, companyId, id, 'visit') };
+    const byName = await nameOf(client, auth);
+    return { job, news, message, byName, noteId: await recordCustomerEmail(client, companyId, id, 'visit') };
   });
   try {
     await mailer.send(message);
@@ -255,6 +270,11 @@ export async function emailCustomer(auth: AuthContext, scope: Scope, id: string,
   return withTransaction(async (client) => {
     const current = await repo.findById(client, companyId, id, vis, { forUpdate: true });
     if (!current) throw notFound('Job');
+    await record(client, companyId, id, {
+      byName,
+      action: 'emailed',
+      changes: [{ field: 'email', from: null, to: news ?? 'on_the_way' }],
+    });
     // Someone may have changed the customer while the email was on its way.
     if (current.customerId !== job.customerId) return presentOne(client, auth, current);
     const at = new Date();

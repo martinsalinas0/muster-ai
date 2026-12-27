@@ -92,4 +92,7 @@ export type Repeat = z.output<typeof repeat>;
 export type CreateJobInput = z.output<typeof createJobSchema>;
 export type UpdateJobInput = z.output<typeof updateJobSchema>;
 export type EmailCustomerInput = z.output<typeof emailCustomerSchema>;
+export const listHistorySchema = z.strictObject(paginationShape);
+export type ListHistoryInput = z.output<typeof listHistorySchema>;
+
 export type ListJobsInput = z.output<typeof listJobsSchema>;
