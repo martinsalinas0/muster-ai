@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Problem, Waiting } from '@/components/gate';
+import { ExpiryBadges } from '@/components/expiry-badge';
 import { StatusBadge } from '@/components/status-badge';
-import { buttonClass } from '@/components/ui';
+import { buttonClass, linkClass } from '@/components/ui';
 import {
   barWidths,
   dashboardPath,
@@ -13,8 +14,8 @@ import {
   type Dashboard,
   type DashboardJob,
 } from '@/lib/dashboard';
-import { invoicesHref } from '@/lib/invoices';
-import { formatSchedule, jobQuery, workersOf, type JobStatus } from '@/lib/jobs';
+import { PAID_THIS_MONTH, invoicesHref } from '@/lib/invoices';
+import { formatSchedule, jobQuery, workersOf, type JobStatus, type JobView } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { requestsHref } from '@/lib/work-requests';
 import { useLoad } from '@/lib/use-load';
@@ -35,9 +36,9 @@ export function DashboardPage() {
 }
 
 const countInvoices = (n: number) => `${n} ${n === 1 ? 'invoice' : 'invoices'}`;
-const jobsWith = (status: JobStatus) => `/jobs${jobQuery({ search: '', status, page: 1 })}`;
+const jobsWith = (status: JobStatus | JobView) => `/jobs${jobQuery({ search: '', status, page: 1 })}`;
 
-function Content({ data: { counts, today, needsAttention, people, completed, money, newRequests } }: { data: Dashboard }) {
+function Content({ data: { counts, today, needsAttention, people, completed, money, newRequests, papers } }: { data: Dashboard }) {
   const [lastMonth, thisMonth] = completed.slice(-2);
   const [lastMoney, thisMoney] = money?.completed.slice(-2) ?? [];
   return (
@@ -47,28 +48,54 @@ function Content({ data: { counts, today, needsAttention, people, completed, mon
           {newRequests !== undefined && (
             <Tile label="New requests" value={newRequests} href={requestsHref({ status: 'new' })} alert={newRequests > 0} />
           )}
-          <Tile label="Today" value={counts.today} />
+          <Tile label="Today" value={counts.today} href={jobsWith('today')} />
           <Tile label="New" value={counts.new} href={jobsWith('new')} />
           <Tile label="Scheduled" value={counts.scheduled} href={jobsWith('scheduled')} />
           <Tile label="In progress" value={counts.inProgress} href={jobsWith('in_progress')} />
-          <Tile label="Late" value={counts.late} note="Past the scheduled day" alert={counts.late > 0} />
-          <Tile label="Not assigned" value={counts.unassigned} note="Nobody on the job" alert={counts.unassigned > 0} />
+          <Tile label="Late" value={counts.late} note="Past the scheduled day" href={jobsWith('late')} alert={counts.late > 0} />
+          <Tile label="Not assigned" value={counts.unassigned} note="Nobody on the job" href={jobsWith('unassigned')} alert={counts.unassigned > 0} />
           <Tile
             label="Completed this month"
             value={thisMonth?.jobs ?? 0}
             note={`${lastMonth?.jobs ?? 0} last month`}
+            href={jobsWith('completed_this_month')}
           />
         </Tiles>
       </Section>
 
       <div className="grid gap-10 md:grid-cols-2 md:gap-8">
         <Section title="Needs attention">
-          <JobList jobs={needsAttention} total={counts.needsAttention} empty="Nothing is late or waiting for someone." />
+          <JobList jobs={needsAttention} total={counts.needsAttention} all={jobsWith('needs_attention')} empty="Nothing is late or waiting for someone." />
         </Section>
         <Section title="Today's jobs">
-          <JobList jobs={today} total={counts.today} empty="No jobs scheduled today." />
+          <JobList jobs={today} total={counts.today} all={jobsWith('today')} empty="No jobs scheduled today." />
         </Section>
       </div>
+
+      {papers && papers.total > 0 && (
+        <Section title="Contractor paperwork" hint="Expired, or expires within 30 days.">
+          <ul className="border-t-2 border-charcoal">
+            {papers.items.map(({ id, kind, expiresOn, contractorId, contractorName }) => (
+              <li key={id} className="border-b border-stone-300">
+                <Link
+                  href={`/contractors/${contractorId}`}
+                  className="flex flex-wrap items-center justify-between gap-x-4 px-1 py-3 hover:bg-orange-50 focus-visible:outline-3 focus-visible:outline-orange-700"
+                >
+                  <span className="min-w-0 text-lg font-semibold break-words">{contractorName}</span>
+                  <ExpiryBadges expiries={[{ kind, expiresOn }]} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {papers.total > papers.items.length && (
+            <p className="mt-3">
+              <Link href="/contractors" className={linkClass}>
+                And {papers.total - papers.items.length} more
+              </Link>
+            </p>
+          )}
+        </Section>
+      )}
 
       {money && (
         <Section title="Invoices">
@@ -86,7 +113,11 @@ function Content({ data: { counts, today, needsAttention, people, completed, mon
               note={`${countInvoices(money.invoices.unpaidCount)}, with past due`}
               href={invoicesHref({ status: 'sent' })}
             />
-            <Tile label="Paid this month" value={formatDollars(money.invoices.paidThisMonthCents)} />
+            <Tile
+              label="Paid this month"
+              value={formatDollars(money.invoices.paidThisMonthCents)}
+              href={invoicesHref({ status: PAID_THIS_MONTH })}
+            />
           </Tiles>
         </Section>
       )}
@@ -98,13 +129,15 @@ function Content({ data: { counts, today, needsAttention, people, completed, mon
               label="Completed this month"
               value={formatDollars(thisMoney?.cents ?? 0)}
               note={`${formatDollars(lastMoney?.cents ?? 0)} last month`}
+              href={jobsWith('completed_this_month')}
             />
             <Tile
               label="Average job this month"
               value={money.averageCents === null ? 'None yet' : formatDollars(money.averageCents)}
               note="Completed jobs with a price"
+              href={jobsWith('completed_this_month')}
             />
-            <Tile label="Open jobs" value={formatDollars(money.openCents)} note="Priced, not finished yet" />
+            <Tile label="Open jobs" value={formatDollars(money.openCents)} note="Priced, not finished yet" href={jobsWith('open')} />
           </Tiles>
         </Section>
       )}
@@ -148,7 +181,8 @@ interface TileProps {
   label: string;
   value: number | string;
   note?: string;
-  href?: string;
+  /** Every card opens what it counts. */
+  href: string;
   /** Stands out, because someone should act on it. */
   alert?: boolean;
 }
@@ -166,21 +200,17 @@ function Tile({ label, value, note, href, alert }: TileProps) {
   );
   return (
     <li className="min-w-0">
-      {href ? (
-        <Link
-          href={href}
-          className={`${look} hover:border-charcoal focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-orange-700`}
-        >
-          {content}
-        </Link>
-      ) : (
-        <div className={look}>{content}</div>
-      )}
+      <Link
+        href={href}
+        className={`${look} hover:border-charcoal focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-orange-700`}
+      >
+        {content}
+      </Link>
     </li>
   );
 }
 
-function JobList({ jobs, total, empty }: { jobs: DashboardJob[]; total: number; empty: string }) {
+function JobList({ jobs, total, all, empty }: { jobs: DashboardJob[]; total: number; all: string; empty: string }) {
   if (jobs.length === 0) return <p className="border-l-4 border-stone-300 px-4 py-2 text-lg">{empty}</p>;
   return (
     <>
@@ -206,7 +236,13 @@ function JobList({ jobs, total, empty }: { jobs: DashboardJob[]; total: number; 
           </li>
         ))}
       </ul>
-      {total > jobs.length && <p className="mt-3 text-stone-600">And {total - jobs.length} more.</p>}
+      {total > jobs.length && (
+        <p className="mt-3">
+          <Link href={all} className={linkClass}>
+            Show all {total}
+          </Link>
+        </p>
+      )}
     </>
   );
 }

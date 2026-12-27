@@ -87,6 +87,12 @@ export async function list(
   if (vis.ownUserId) add(vis.ownUserId, ownFilter);
   if (q.status === 'overdue') {
     add(q.timeZone, (p) => `i.status = 'sent' AND i.due_on < (now() AT TIME ZONE ${p}::text)::date`);
+  } else if (q.status === 'paid_this_month') {
+    add(q.timeZone, (p) => {
+      const month = `date_trunc('month', now() AT TIME ZONE ${p}::text)`;
+      return `i.id IN (SELECT invoice_id FROM invoice_payments
+        WHERE company_id = $1 AND received_on >= ${month} AND received_on < ${month} + interval '1 month')`;
+    });
   } else if (q.status) add(q.status, (p) => `i.status = ${p}`);
   if (q.customerId) add(q.customerId, (p) => `i.customer_id = ${p}`);
   if (q.jobId) add(q.jobId, (p) => `i.job_id = ${p}`);

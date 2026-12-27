@@ -112,7 +112,16 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /contractors/:id/login | Give a login to a contractor who has none (`email`, `password`) |
 | PATCH | /contractors/:id | Update a contractor, including `isActive` |
 | DELETE | /contractors/:id | Delete a contractor and their login; their jobs keep no contractor |
-| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `equipmentId`, `scheduledFrom`, `scheduledTo`); with either date, only scheduled jobs, earliest first |
+| GET | /contractors/:contractorId/papers | List a contractor's licenses, insurance, and W-9 (`page`, `pageSize`) |
+| POST | /contractors/:contractorId/papers | Add one: `kind` `license` or `insurance` with `number`, `issuer`, `expiresOn`, or `kind` `w9` with only `receivedOn`; 409 for a second W-9 |
+| PATCH | /contractors/:contractorId/papers/:paperId | Change any of these but its `kind` |
+| DELETE | /contractors/:contractorId/papers/:paperId | Delete it and its copy |
+| PUT | /contractors/:contractorId/papers/:paperId/file | Add or replace the copy; the body is the file itself, `image/jpeg` or `application/pdf`, up to 10 MB. 409 for a W-9 |
+| GET | /contractors/:contractorId/papers/:paperId/file | Download the copy |
+| DELETE | /contractors/:contractorId/papers/:paperId/file | Delete only the copy |
+| GET | /my/papers, /my/papers/:paperId/file | The same for the contractor who is logged in, to look at |
+| GET | /exports/:kind | A CSV file, not JSON: `invoices`, `invoice-lines`, or `payments` (`from` and `to`, both included, at most two years), or `customers` |
+| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `equipmentId`, `view`, `timeZone`, `scheduledFrom`, `scheduledTo`); with either date, only scheduled jobs, earliest first |
 | POST | /jobs | Create a job (`customerId`, `title` required); `workRequestId` answers a work request with it, and `checklistId` copies a saved checklist onto it |
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
@@ -136,7 +145,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /price-list | List services and parts by name (`page`, `pageSize`, `search`, `kind=service\|part`, `isActive=true\|false`) |
 | POST | /price-list | Add one (`kind`, `name`, `unitPriceCents`; optional `taxable`, true unless given); 409 if the name is already there |
 | PATCH | /price-list/:id | Change `name`, `unitPriceCents`, `taxable`, or `isActive`; `false` takes it off the list, and nothing is ever deleted |
-| GET | /invoices | List invoices (`page`, `pageSize`, `search` by number or customer, `status`, `customerId`, `jobId`); `status=overdue` uses `timeZone` |
+| GET | /invoices | List invoices (`page`, `pageSize`, `search` by number or customer, `status`, `customerId`, `jobId`); `status=overdue` and `status=paid_this_month` use `timeZone` |
 | POST | /invoices | Create a draft (`customerId`, `issuedOn`, `dueOn`, `items` required; optional `jobId`, `taxMillipercent`, `depositCents`, `message`) |
 | GET | /invoices/:id | Get an invoice with its items |
 | PATCH | /invoices/:id | Edit a draft or an unpaid invoice; `items` replaces all lines |
@@ -228,6 +237,9 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Employees: choose admins | yes | no | no | no | no |
 | Contractors: read | all | all | all | own record | no |
 | Contractors: create, update, delete | yes | yes | no | no | no |
+| Contractor paperwork: read | all | all | only what expires and when | own | no |
+| Contractor paperwork: add, change, delete | yes | yes | no | no | no |
+| Export files for the accountant | yes | yes | no | no | no |
 | Jobs: read | all | all | all | assigned jobs | own jobs |
 | Jobs: create, update | yes | yes | yes | no | no |
 | Jobs: change status | yes | yes | yes | assigned jobs | no |
@@ -326,6 +338,21 @@ contractor, for as long as the job is theirs. Its `notes` are left out for contr
 customers, and customers are not told who changed it. `warrantyUntil` is the last day of the
 warranty. A job that moves to another customer loses its equipment, but keeps its steps. A
 customer can have up to 200 pieces, and deleting the customer deletes them.
+
+A contractor's licenses and insurance have an `expiresOn`, the last day they count, and a
+copy in the private bucket. Employees get only `expiries` (`kind`, `expiresOn`) with a
+contractor. The web app warns when a paper runs out before a job, and the API allows it. A
+W-9 is never stored, only the day it was received: it shows a Social Security number.
+Replacing or deleting a copy, or deleting the contractor, removes the file.
+
+Exports go by invoice date, and payments by the day received. Drafts are left out. Void
+invoices are listed with amounts of 0.00, so sums stay right. Text that a spreadsheet would
+run as a formula gets a `'` in front. Customers' `notes` are left out.
+
+The dashboard's cards open the lists they count, with `view` on `GET /jobs` (`today`, `late`,
+`unassigned`, `needs_attention`, `open`, `completed_this_month`) and `status=paid_this_month`
+on `GET /invoices`, for any invoice that got a payment this month. Both use `timeZone`.
+Owners and admins also get `papers`, what has expired or expires within 30 days.
 
 On the dashboard, a job needs attention when it is open (`new`, `scheduled`, or
 `in_progress`) and either its last scheduled day has passed or nobody is

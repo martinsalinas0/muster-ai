@@ -18,6 +18,7 @@ import {
   JobsIcon,
   LogOutIcon,
   MenuIcon,
+  ExportIcon,
   PeopleIcon,
   PermissionsIcon,
   PricesIcon,
@@ -34,6 +35,7 @@ const icons = {
   quotes: QuotesIcon,
   invoices: InvoicesIcon,
   prices: PricesIcon,
+  export: ExportIcon,
   people: PeopleIcon,
 };
 

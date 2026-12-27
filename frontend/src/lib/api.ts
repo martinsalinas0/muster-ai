@@ -93,7 +93,7 @@ export function createApi(options: ApiOptions) {
   let refreshing: Promise<SessionData> | null = null;
   let onLost: () => void = () => {};
 
-  /** Sends JSON, or a picture as it is. With `asFile`, a good answer is a picture too. */
+  /** Sends JSON, or a picture as it is. With `asFile`, a good answer is a file too. */
   async function send<T>(method: string, path: string, body?: unknown, token?: string, asFile = false): Promise<T> {
     let status: number;
     let json: unknown;
@@ -200,7 +200,7 @@ export function createApi(options: ApiOptions) {
 
   return {
     request,
-    /** Loads a picture. Its address needs the access token, so a page cannot link to it. */
+    /** Loads a file, such as a picture. Its address needs the access token, so a page cannot link to it. */
     file: (path: string) => withToken((token) => send<Blob>('GET', path, undefined, token, true)),
     refresh,
     /** Called when the session ends without the user asking for it. */

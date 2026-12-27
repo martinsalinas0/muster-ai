@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { FormEvent } from 'react';
+import { ExpiryBadges } from '@/components/expiry-badge';
 import { Problem, UserOnly, Waiting, isManager } from '@/components/gate';
 import { Pager, SearchButton, filterClass } from '@/components/list';
 import { buttonClass, linkClass } from '@/components/ui';
@@ -135,6 +136,7 @@ function Results({ kind, data, filters }: { kind: Kind; data: Page<Person>; filt
                   <span className="mr-3 text-lg leading-snug font-semibold">{person.name}</span>
                   {person.isActive === false && <InactiveBadge />}
                   {role && <span className="block text-stone-600">{role}</span>}
+                  <ExpiryBadges expiries={person.expiries} />
                 </span>
                 <span className="block min-w-0 break-words">{person.phone}</span>
                 <span className="block min-w-0 break-words">{person.email}</span>

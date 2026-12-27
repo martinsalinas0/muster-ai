@@ -54,6 +54,7 @@ describe('contractors CRUD (owner)', () => {
       trade: 'Drywall',
       isActive: true,
       notes: 'Net 30',
+      expiries: [],
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });

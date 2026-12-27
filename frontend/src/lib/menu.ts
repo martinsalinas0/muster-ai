@@ -13,7 +13,7 @@ export interface MenuLink {
 }
 
 export interface Category extends MenuLink {
-  id: 'home' | 'calendar' | 'requests' | 'jobs' | 'checklists' | 'quotes' | 'invoices' | 'prices' | 'people';
+  id: 'home' | 'calendar' | 'requests' | 'jobs' | 'checklists' | 'quotes' | 'invoices' | 'prices' | 'export' | 'people';
   /** Empty when the category is a plain link. */
   links: MenuLink[];
   /** The links show one list by status, instead of each being its own section. */
@@ -80,6 +80,7 @@ export function staffMenu(user: User): Category[] {
     jobs,
     ...(isManager(user) ? [{ id: 'checklists', label: 'Checklists', href: '/checklists', links: [] } satisfies Category] : []),
     ...(seesInvoices(user) ? money : []),
+    ...(isManager(user) ? [{ id: 'export', label: 'Export', href: '/export', links: [] } satisfies Category] : []),
     {
       id: 'people',
       label: 'People',

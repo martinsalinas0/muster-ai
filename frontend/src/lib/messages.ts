@@ -19,9 +19,9 @@ export function messageFor(err: unknown): string {
     case 'EMAIL_FAILED':
       return 'The email could not be sent. Check the address and try again.';
     case 'PHOTOS_NOT_SET_UP':
-      return 'Photos are not set up yet.';
+      return 'Photos and files are not set up yet.';
     case 'PHOTO_STORAGE_FAILED':
-      return 'The photos cannot be reached right now. Try again in a moment.';
+      return 'Photos and files cannot be reached right now. Try again in a moment.';
     case 'PAYLOAD_TOO_LARGE':
       return 'This is too large to send.';
     case 'INTERNAL_ERROR':

@@ -1,5 +1,6 @@
 import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
+import { jobViews } from '../jobs/jobs.views.ts';
 import type { JobStatus } from '../jobs/jobs.schemas.ts';
 
 /** Months in the history, including the current one. */
@@ -7,14 +8,7 @@ const MONTHS = 6;
 const LIST_LIMIT = 6;
 
 // In every query below, $1 is the company and $2 the time zone.
-const TODAY = `(date_trunc('day', now() AT TIME ZONE $2::text) AT TIME ZONE $2::text)`;
-const TOMORROW = `((date_trunc('day', now() AT TIME ZONE $2::text) + interval '1 day') AT TIME ZONE $2::text)`;
-
-const OPEN = `j.status IN ('new', 'scheduled', 'in_progress')`;
-const LAST_DAY = 'COALESCE(j.scheduled_end, j.scheduled_start)';
-const IS_TODAY = `(j.status <> 'cancelled' AND COALESCE(j.scheduled_start, j.scheduled_end) < ${TOMORROW} AND ${LAST_DAY} >= ${TODAY})`;
-const IS_LATE = `(${OPEN} AND COALESCE(${LAST_DAY} < ${TODAY}, false))`;
-const IS_UNASSIGNED = `(${OPEN} AND j.assigned_employee_id IS NULL AND j.contractor_id IS NULL)`;
+const VIEWS = jobViews('j', '$2');
 
 export interface JobCounts {
   new: number;
@@ -33,10 +27,10 @@ export async function countJobs(db: Queryable, companyId: string, timeZone: stri
     `SELECT count(*) FILTER (WHERE j.status = 'new')::int AS new,
             count(*) FILTER (WHERE j.status = 'scheduled')::int AS scheduled,
             count(*) FILTER (WHERE j.status = 'in_progress')::int AS "inProgress",
-            count(*) FILTER (WHERE ${IS_TODAY})::int AS today,
-            count(*) FILTER (WHERE ${IS_LATE})::int AS late,
-            count(*) FILTER (WHERE ${IS_UNASSIGNED})::int AS unassigned,
-            count(*) FILTER (WHERE ${IS_LATE} OR ${IS_UNASSIGNED})::int AS "needsAttention"
+            count(*) FILTER (WHERE ${VIEWS.today})::int AS today,
+            count(*) FILTER (WHERE ${VIEWS.late})::int AS late,
+            count(*) FILTER (WHERE ${VIEWS.unassigned})::int AS unassigned,
+            count(*) FILTER (WHERE ${VIEWS.needs_attention})::int AS "needsAttention"
      FROM jobs j WHERE j.company_id = $1`,
     [timeZone],
   );
@@ -63,13 +57,13 @@ export async function listJobs(
   timeZone: string,
   which: 'today' | 'needsAttention',
 ): Promise<DashboardJob[]> {
-  const filter = which === 'today' ? IS_TODAY : `(${IS_LATE} OR ${IS_UNASSIGNED})`;
+  const filter = which === 'today' ? VIEWS.today : VIEWS.needs_attention;
   const { rows } = await tenantQuery<DashboardJob>(
     db,
     companyId,
     `SELECT j.id, j.title, j.status, j.scheduled_start AS "scheduledStart", j.scheduled_end AS "scheduledEnd",
             cu.name AS "customerName", co.name AS "contractorName", e.name AS "assignedEmployeeName",
-            ${IS_LATE} AS "isLate", ${IS_UNASSIGNED} AS "isUnassigned"
+            ${VIEWS.late} AS "isLate", ${VIEWS.unassigned} AS "isUnassigned"
      FROM jobs j
      JOIN customers cu ON cu.company_id = j.company_id AND cu.id = j.customer_id
      LEFT JOIN contractors co ON co.company_id = j.company_id AND co.id = j.contractor_id
@@ -141,7 +135,32 @@ export async function sumOpenCents(db: Queryable, companyId: string): Promise<nu
   const { rows } = await tenantQuery<{ cents: number }>(
     db,
     companyId,
-    `SELECT COALESCE(sum(j.amount_cents), 0)::float8 AS cents FROM jobs j WHERE j.company_id = $1 AND ${OPEN}`,
+    `SELECT COALESCE(sum(j.amount_cents), 0)::float8 AS cents FROM jobs j WHERE j.company_id = $1 AND ${VIEWS.open}`,
   );
   return rows[0]!.cents;
+}
+
+const WARN_DAYS = 30;
+
+export interface ExpiringPaper {
+  id: string;
+  kind: 'license' | 'insurance';
+  expiresOn: string;
+  contractorId: string;
+  contractorName: string;
+}
+
+/** Papers of active contractors that have run out or soon will, the most urgent first. */
+export async function expiringPapers(db: Queryable, companyId: string, timeZone: string) {
+  const { rows } = await tenantQuery<ExpiringPaper & { total: number }>(
+    db,
+    companyId,
+    `SELECT p.id, p.kind, p.expires_on::text AS "expiresOn", k.id AS "contractorId", k.name AS "contractorName",
+            count(*) OVER ()::int AS total
+       FROM contractor_papers p JOIN contractors k ON k.company_id = p.company_id AND k.id = p.contractor_id
+      WHERE p.company_id = $1 AND k.is_active AND p.expires_on <= (now() AT TIME ZONE $2::text)::date + ${WARN_DAYS}
+      ORDER BY p.expires_on, k.name, p.id LIMIT ${LIST_LIMIT}`,
+    [timeZone],
+  );
+  return { total: rows[0]?.total ?? 0, items: rows.map(({ total: _, ...paper }) => paper) };
 }

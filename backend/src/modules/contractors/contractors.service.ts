@@ -5,18 +5,20 @@ import { conflict, notFound } from '../../lib/errors.ts';
 import { assertStillNamed, changesName } from '../../lib/names.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { hashPassword } from '../../lib/passwords.ts';
+import { paperKey, removeFiles } from '../../lib/photo-storage.ts';
 import { insertUser, revokeAllUserRefreshTokens } from '../auth/auth.repo.ts';
 import { deleteUser, isUniqueViolation, lockPerson, renameUser } from '../users/users.repo.ts';
+import { remove as removePapers } from '../papers/papers.repo.ts';
 import * as repo from './contractors.repo.ts';
 import type { CreateContractorInput, ListContractorsInput, UpdateContractorInput } from './contractors.schemas.ts';
 
 const visibility = (auth: AuthContext, scope: Scope): repo.Visibility =>
   scope === 'own' ? { onlyUserId: auth.userId } : {};
 
-/** Notes are internal to the company: a contractor never sees their own. */
-function present(contractor: repo.Contractor, scope: Scope): Omit<repo.Contractor, 'notes'> {
+/** Notes are internal to the company: a contractor never sees their own. They get their papers from /my/papers. */
+function present(contractor: repo.Contractor, scope: Scope): Omit<repo.Contractor, 'notes' | 'expiries'> {
   if (scope === 'all') return contractor;
-  const { notes: _, ...visible } = contractor;
+  const { notes: _, expiries: __, ...visible } = contractor;
   return visible;
 }
 
@@ -101,10 +103,15 @@ export async function update(auth: AuthContext, id: string, input: UpdateContrac
 
 /** Deletes a contractor and its login. Their jobs keep no contractor. */
 export async function remove(auth: AuthContext, id: string) {
-  await withTransaction(async (client) => {
+  const files = await withTransaction(async (client) => {
+    // Held first, so no paper is added in between.
+    if (!(await lockPerson(client, auth.companyId, 'contractors', id))) throw notFound('Contractor');
+    const papers = await removePapers(client, auth.companyId, id, null);
     const deleted = await repo.remove(client, auth.companyId, id);
     if (!deleted) throw notFound('Contractor');
     if (deleted.user_id) await deleteUser(client, auth.companyId, deleted.user_id);
+    return papers.files;
   });
+  removeFiles(files.map((file) => paperKey(auth.companyId, file.id, file.type)));
   return { id, deleted: true as const };
 }

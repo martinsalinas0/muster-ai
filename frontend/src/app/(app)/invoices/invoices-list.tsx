@@ -9,6 +9,7 @@ import { Pager, SearchButton, filterClass } from '@/components/list';
 import { buttonClass, linkClass } from '@/components/ui';
 import {
   INVOICE_STATUSES,
+  PAID_THIS_MONTH,
   formatDate,
   invoiceStatusNames,
   invoicesHref,
@@ -79,6 +80,7 @@ function List({ manages, companyName }: { manages: boolean; companyName: string 
               {invoiceStatusNames[s]}
             </option>
           ))}
+          <option value={PAID_THIS_MONTH}>Payment this month</option>
         </select>
         <SearchButton />
       </form>

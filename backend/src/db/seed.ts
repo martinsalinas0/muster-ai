@@ -302,6 +302,14 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
       [companyId, customerIds[0], `${c.owner.firstName} ${c.owner.lastName}`],
     );
 
+    // Insurance that runs out soon, which shows the warning.
+    await db.query(
+      `INSERT INTO contractor_papers (company_id, contractor_id, kind, number, issuer, expires_on, updated_by_name)
+       VALUES ($1, $2, 'license', 'LIC-20418', 'Oregon CCB', now()::date + 400, $3),
+              ($1, $2, 'insurance', 'POL-77310', 'Harbor Mutual', now()::date + 20, $3)`,
+      [companyId, contractorIds[0], `${c.owner.firstName} ${c.owner.lastName}`],
+    );
+
     // One request from someone who is not a customer yet.
     await db.query(
       `INSERT INTO work_requests
@@ -318,6 +326,7 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
 }
 
 export const TENANT_TABLES = [
+  'contractor_papers',
   'job_equipment',
   'equipment',
   'job_checklist_items',

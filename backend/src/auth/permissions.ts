@@ -34,6 +34,13 @@ const PERMISSIONS = {
   'contractors:update': { owner: 'all', admin: 'all' },
   'contractors:delete': { owner: 'all', admin: 'all' },
 
+  // Licenses, insurance, and W-9s. "own" is the contractor's own, to look at.
+  'contractor_papers:read': { owner: 'all', admin: 'all', contractor: 'own' },
+  'contractor_papers:manage': { owner: 'all', admin: 'all' },
+
+  // Files for the accountant: invoices, payments, and customers.
+  'exports:read': { owner: 'all', admin: 'all' },
+
   'jobs:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: 'own' },
   'jobs:create': { owner: 'all', admin: 'all', employee: 'all' },
   'jobs:update': { owner: 'all', admin: 'all', employee: 'all' },

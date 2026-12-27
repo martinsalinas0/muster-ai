@@ -41,7 +41,7 @@ const LONGEST_SIDE = 1600;
  * Redraws a picture as a smaller JPEG. This also drops hidden data, such as
  * where the photo was taken, which a customer or contractor could read.
  */
-export async function shrinkPhoto(file: File): Promise<Blob> {
+export async function shrinkPhoto(file: File, longestSide = LONGEST_SIDE): Promise<Blob> {
   const address = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -52,10 +52,10 @@ export async function shrinkPhoto(file: File): Promise<Blob> {
       throw new PhotoError(`${file.name} is not a picture this browser can open. Try a JPEG or PNG.`);
     }
     const { width, height } = fitInside(
-      image.naturalWidth || LONGEST_SIDE,
-      image.naturalHeight || LONGEST_SIDE,
-      LONGEST_SIDE,
-      LONGEST_SIDE,
+      image.naturalWidth || longestSide,
+      image.naturalHeight || longestSide,
+      longestSide,
+      longestSide,
     );
     const canvas = document.createElement('canvas');
     canvas.width = width;

@@ -35,6 +35,8 @@ The value is fixed when the app is built.
 | `/equipment` | customer | Their own equipment, to look at |
 | `/equipment/new` | all but customers | Add equipment for a customer (`?customer=`) or from a job (`?job=`); contractors only from their jobs |
 | `/equipment/[id]`, `/equipment/[id]/edit` | logged in; customers cannot edit | One piece of equipment, its warranty, and the jobs done on it. Only owners and admins delete |
+| `/paperwork` | contractor | Their own license, insurance, and W-9 record, to look at and download |
+| `/export` | owner, admin | Download invoices, their lines, payments, and customers for the accountant |
 | `/requests` | owner, admin, customer | Work requests with a status filter, and the public link to copy; only owners switch or replace it. Customers see and send their own |
 | `/requests/new` | customer | Ask for work |
 | `/requests/[id]` | owner, admin | One request: say who the customer is, then make a quote or job from it, decline it, or delete it |
@@ -48,7 +50,7 @@ The value is fixed when the app is built.
 | `/quotes/[id]/edit` | owner, admin | Edit a quote that is not accepted |
 | `/price-list/services`, `/price-list/parts` | owner, admin | Saved services and parts with their prices. Invoices and quotes pick lines from them, and can save a line to them |
 | `/customers`, `/employees`, `/contractors` | owner, admin, employee | Lists with search and pages |
-| `/customers/[id]` and so on | owner, admin, employee | One person, and a customer's equipment and profile photos. Employees see only what is switched on for them about customers. Owners also manage their login, deactivate, delete, and choose admins |
+| `/customers/[id]` and so on | owner, admin, employee | One person, a customer's equipment and profile photos, and a contractor's paperwork (owners and admins). Employees see only what is switched on for them about customers. Owners also manage their login, deactivate, delete, and choose admins |
 | `/customers/new`, `/customers/[id]/edit` and so on | owner, admin (only owners edit employees) | Add or edit a person |
 | `/permissions` | owner, admin | Choose what employees and contractors see of customers besides the name |
 | `/account` | logged in | Change your own login email and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers and work requests |
@@ -74,6 +76,9 @@ The value is fixed when the app is built.
 - `src/lib/clashes.ts`: finds jobs that book the same person at the same time
 - `src/lib/checklists.ts`: the checklist form, and what is left to tick
 - `src/lib/equipment.ts`: the equipment form, and the wording of a warranty
+- `src/lib/papers.ts`: contractors' papers, and the wording of what runs out
+- `src/lib/exports.ts`: the files for the accountant and their dates
+- `src/lib/save-file.ts`: hands a file to the browser as a download
 - `src/lib/visits.ts`: which emails about a visit can be sent now
 - `src/lib/job-form.ts`: turns the job form into an API request (prices, times)
 - `src/lib/invoices.ts`: statuses, totals while typing, and the invoice form

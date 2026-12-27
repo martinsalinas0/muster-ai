@@ -7,7 +7,7 @@ import { Problem, Waiting, isStaff } from '@/components/gate';
 import { Pager, SearchButton, filterClass } from '@/components/list';
 import { StatusBadge } from '@/components/status-badge';
 import { buttonClass, linkClass } from '@/components/ui';
-import { JOB_STATUSES, formatSchedule, jobQuery, readJobFilters, statusNames, workersOf, type Page, type SharedJob } from '@/lib/jobs';
+import { JOB_STATUSES, JOB_VIEWS, formatSchedule, jobQuery, jobsPath, readJobFilters, statusNames, viewNames, workersOf, type Page, type SharedJob } from '@/lib/jobs';
 import type { Company, User } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import { useLoad } from '@/lib/use-load';
@@ -17,7 +17,7 @@ const columns = 'md:grid md:grid-cols-[minmax(0,5fr)_7rem_minmax(0,4fr)_minmax(0
 export function JobsList({ user, company }: { user: User; company: Company }) {
   const router = useRouter();
   const filters = readJobFilters(useSearchParams());
-  const { data, error, loading, reload } = useLoad<Page<SharedJob>>(`/jobs${jobQuery(filters)}`);
+  const { data, error, loading, reload } = useLoad<Page<SharedJob>>(jobsPath(filters));
 
   function onFilter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -69,6 +69,15 @@ export function JobsList({ user, company }: { user: User; company: Company }) {
               {statusNames[s]}
             </option>
           ))}
+          {isStaff(user) && (
+            <optgroup label="More">
+              {JOB_VIEWS.map((view) => (
+                <option key={view} value={view}>
+                  {viewNames[view]}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
         <SearchButton />
       </form>

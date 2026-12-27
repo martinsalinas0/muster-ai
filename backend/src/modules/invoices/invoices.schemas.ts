@@ -82,7 +82,8 @@ export const listInvoicesSchema = z.strictObject({
   ...paginationShape,
   search: z.string().trim().min(1).max(200).optional(),
   // "overdue" is a sent invoice whose due date has passed.
-  status: z.enum([...INVOICE_STATUSES, 'overdue']).optional(),
+  // "paid_this_month" is any invoice that money was received for this month.
+  status: z.enum([...INVOICE_STATUSES, 'overdue', 'paid_this_month']).optional(),
   customerId: reference.optional(),
   jobId: reference.optional(),
   timeZone: timeZoneQuery,

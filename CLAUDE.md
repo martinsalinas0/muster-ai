@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -123,6 +123,13 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Equipment (`modules/equipment`) is linked to jobs in `job_equipment`, and a contractor sees only
   what is linked to their own jobs. Contractors and customers never get its `notes`. A job that
   changes customer loses its links.
+- Contractor papers (`modules/papers`) are for owners and admins; contractors see their own at
+  `/my/papers`, and employees get only `expiries`. Never store a W-9 or a Social Security
+  number: a W-9 is only the day it was received. Remove a file with `removeFiles` once committed.
+- Every export (`modules/exports`) is for owners and admins and goes through `src/lib/csv.ts`,
+  which stops a spreadsheet from running what people typed.
+- What the dashboard counts is defined once, in `modules/jobs/jobs.views.ts`, so every card opens
+  a list with the same number.
 - Quotes follow the same access rules as invoices, and customers may also accept or
   decline their own. Accepting creates the job in the same transaction and must name
   the `revision` that was seen. Never copy a price or the message into the job's

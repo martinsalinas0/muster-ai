@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Confirm, ConfirmDelete } from '@/components/confirm';
 import { Detail, None } from '@/components/detail';
+import { ExpiryBadges } from '@/components/expiry-badge';
 import { UserOnly, isManager } from '@/components/gate';
 import { PhoneLink } from '@/components/phone-link';
 import { Button, FormError, buttonClass, linkClass } from '@/components/ui';
@@ -15,6 +16,7 @@ import { messageFor } from '@/lib/messages';
 import { KINDS, addressOf, canManage, otherName, type Kind, type Person } from '@/lib/people';
 import { InactiveBadge } from '../inactive-badge';
 import { AdminSwitch } from './admin-switch';
+import { ContractorPapers } from './contractor-papers';
 import { CustomerEquipment } from './customer-equipment';
 import { ProfilePhotos } from './profile-photos';
 import { PersonLogin } from './person-login';
@@ -48,6 +50,7 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
           </p>
           {person.isActive === false && <InactiveBadge />}
           <h1 className="mt-2 text-4xl break-words">{person.name}</h1>
+          <ExpiryBadges expiries={person.expiries} />
           {canManage(user, kind) && (
             <Actions kind={kind} person={person} canDelete={isManager(user)} onChanged={setPerson} />
           )}
@@ -82,6 +85,7 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
               </p>
             </>
           )}
+          {kind === 'contractors' && isManager(user) && <ContractorPapers contractor={person} />}
           {kind === 'customers' && <CustomerEquipment customerId={person.id} />}
           {kind === 'customers' && <ProfilePhotos customerId={person.id} canAdd={isManager(user)} />}
           {user.role === 'owner' && kind === 'employees' && <AdminSwitch person={person} onChanged={setPerson} />}

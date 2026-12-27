@@ -5,6 +5,12 @@ import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
 import type { ListContractorsInput, UpdateContractorInput } from './contractors.schemas.ts';
 
+/** When a license or insurance runs out. */
+export interface Expiry {
+  kind: 'license' | 'insurance';
+  expiresOn: string;
+}
+
 interface ContractorRow extends NameRow {
   id: string;
   user_id: string | null;
@@ -13,6 +19,7 @@ interface ContractorRow extends NameRow {
   trade: string | null;
   is_active: boolean;
   notes: string | null;
+  expiries: Expiry[];
   created_at: Date;
   updated_at: Date;
 }
@@ -26,6 +33,8 @@ export interface Contractor extends NameParts {
   trade: string | null;
   isActive: boolean;
   notes: string | null;
+  /** The soonest first. */
+  expiries: Expiry[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -33,7 +42,11 @@ export interface Contractor extends NameParts {
 /** Unique index behind the one-email-per-company rule. */
 export const EMAIL_CONSTRAINT = 'contractors_company_email_lower_key';
 
-const COLUMNS = `id, user_id, ${NAME_COLUMNS}, email, phone, trade, is_active, notes, created_at, updated_at`;
+const COLUMNS = `id, user_id, ${NAME_COLUMNS}, email, phone, trade, is_active, notes, created_at, updated_at,
+  (SELECT COALESCE(json_agg(json_build_object('kind', p.kind, 'expiresOn', p.expires_on) ORDER BY p.expires_on), '[]')
+     FROM contractor_papers p
+    WHERE p.company_id = contractors.company_id AND p.contractor_id = contractors.id
+      AND p.expires_on IS NOT NULL) AS expiries`;
 
 const UPDATABLE: Record<string, string> = {
   ...UPDATABLE_NAMES,
@@ -53,6 +66,7 @@ const toContractor = (r: ContractorRow): Contractor => ({
   trade: r.trade,
   isActive: r.is_active,
   notes: r.notes,
+  expiries: r.expiries,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -117,7 +131,7 @@ export async function findById(db: Queryable, companyId: string, id: string, vis
 export async function insert(
   db: Queryable,
   companyId: string,
-  c: Omit<Contractor, 'id' | 'name' | 'isActive' | 'createdAt' | 'updatedAt'>,
+  c: Omit<Contractor, 'id' | 'name' | 'isActive' | 'expiries' | 'createdAt' | 'updatedAt'>,
 ): Promise<Contractor> {
   const { rows } = await tenantQuery<ContractorRow>(
     db,

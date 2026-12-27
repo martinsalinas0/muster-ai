@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney, formatSchedule, jobQuery, readJobFilters, workersOf, type SharedJob } from '../src/lib/jobs';
+import { formatMoney, formatSchedule, jobQuery, jobsPath, readJobFilters, workersOf, type SharedJob } from '../src/lib/jobs';
 
 const read = (query: string) => readJobFilters(new URLSearchParams(query));
 
@@ -7,6 +7,13 @@ describe('job filters in the page address', () => {
   it('survives a round trip, including special characters', () => {
     const filters = { search: '50% & "oak" #2', status: 'in_progress' as const, page: 3 };
     expect(read(jobQuery(filters))).toEqual(filters);
+  });
+
+  it('asks the API for a list the dashboard counts, in the device time zone', () => {
+    const late = { search: '', status: 'late' as const, page: 2 };
+    expect(read(jobQuery(late))).toEqual(late);
+    expect(jobsPath(late, 'America/Chicago')).toBe('/jobs?page=2&view=late&timeZone=America%2FChicago');
+    expect(jobsPath({ ...late, status: 'new', page: 1 })).toBe('/jobs?status=new');
   });
 
   it('leaves defaults out', () => {
