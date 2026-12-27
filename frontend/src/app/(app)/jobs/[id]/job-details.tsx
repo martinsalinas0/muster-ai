@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { Address } from '@/components/address';
 import { Detail, None } from '@/components/detail';
 import { UserOnly, isManager } from '@/components/gate';
 import { StatusBadge } from '@/components/status-badge';
@@ -57,13 +58,24 @@ function Details({ loaded }: { loaded: Job }) {
         <Detail label="Scheduled">
           {formatSchedule(job.scheduledStart, job.scheduledEnd) ?? <None>Not scheduled</None>}
         </Detail>
-        <Detail label="Address">{job.serviceAddress ?? <None>None</None>}</Detail>
+        <Detail label="Address">
+          <Address address={job.serviceAddress} />
+        </Detail>
         <Detail label="Employee">
           <PersonLink kind="employees" id={job.assignedEmployeeId} name={job.assignedEmployeeName} />
         </Detail>
         <Detail label="Contractor">
           <PersonLink kind="contractors" id={job.contractorId} name={job.contractorName} />
         </Detail>
+        {job.crew.length > 0 && (
+          <Detail label="Also on this job">
+            {job.crew.map(({ kind, id, name }) => (
+              <span key={id} className="block">
+                <PersonLink kind={`${kind}s`} id={id} name={name} />
+              </span>
+            ))}
+          </Detail>
+        )}
         {(job.repeat || job.nextJobId) && (
           <Detail label="Repeats">
             {job.repeat ? repeatText(job.repeat) : 'Yes'}

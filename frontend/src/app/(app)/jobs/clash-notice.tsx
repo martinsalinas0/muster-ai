@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { linkClass } from '@/components/ui';
-import { findClashes, type Clash } from '@/lib/clashes';
+import { bookingOfJob, findClashes, type Booking, type Clash } from '@/lib/clashes';
 import { findAway } from '@/lib/days-off';
 import type { Warnings } from '@/lib/job-warnings';
 import { formatSchedule, isOver, type Job } from '@/lib/jobs';
@@ -62,7 +62,7 @@ export function WarningNotices({ warnings: { clashes, expired, away } }: { warni
       )}
       {expired.length > 0 && (
         <div role="alert" className="rounded-sm border-2 border-orange-700 bg-orange-50 p-4">
-          <p className="text-lg font-semibold">The contractor&apos;s paperwork</p>
+          <p className="text-lg font-semibold">Contractor paperwork</p>
           <ul className="mt-2 space-y-1">
             {expired.map((problem, i) => (
               <li key={i}>{problem}</li>
@@ -77,16 +77,21 @@ export function WarningNotices({ warnings: { clashes, expired, away } }: { warni
 
 const NOTHING: Pick<Warnings, 'clashes' | 'away'> = { clashes: [], away: [] };
 
+async function check(booking: Booking) {
+  const [clashes, away] = await Promise.all([findClashes(booking), findAway(booking)]);
+  return { clashes, away };
+}
+
 /** The clash and days off warnings on a job's page. Says nothing if it cannot be checked. */
 export function JobClashes({ job }: { job: Job }) {
-  const { id, scheduledStart, scheduledEnd, assignedEmployeeId, contractorId } = job;
+  // As text, so that it is checked again only when the times or people change.
+  const booking = JSON.stringify(bookingOfJob(job));
   const over = isOver(job.status);
   const [{ clashes, away }, setFound] = useState(NOTHING);
 
   useEffect(() => {
     let current = true;
-    const booking = { id, scheduledStart, scheduledEnd, assignedEmployeeId, contractorId };
-    const found = over ? Promise.resolve(NOTHING) : Promise.all([findClashes(booking), findAway(booking)]).then(([clashes, away]) => ({ clashes, away }));
+    const found = over ? Promise.resolve(NOTHING) : check(JSON.parse(booking));
     found.then(
       (all) => current && setFound(all),
       () => current && setFound(NOTHING),
@@ -94,7 +99,7 @@ export function JobClashes({ job }: { job: Job }) {
     return () => {
       current = false;
     };
-  }, [id, over, scheduledStart, scheduledEnd, assignedEmployeeId, contractorId]);
+  }, [over, booking]);
 
   if (clashes.length === 0 && away.length === 0) return null;
   return (

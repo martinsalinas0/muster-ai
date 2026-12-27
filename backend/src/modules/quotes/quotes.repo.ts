@@ -34,6 +34,7 @@ export interface Quote extends Totals {
   answeredBy: 'customer' | 'company' | null;
   emailedAt: Date | null;
   emailedTo: string | null;
+  remindedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -47,7 +48,7 @@ const COLUMNS = `q.id, q.number, q.title, q.status, q.revision, q.customer_id AS
   q.tax_millipercent AS "taxMillipercent", q.subtotal_cents AS "subtotalCents", q.tax_cents AS "taxCents",
   q.total_cents AS "totalCents", q.deposit_cents AS "depositCents", q.sent_at AS "sentAt",
   q.answered_at AS "answeredAt", q.answered_by AS "answeredBy", q.emailed_at AS "emailedAt",
-  q.emailed_to AS "emailedTo", q.created_at AS "createdAt", q.updated_at AS "updatedAt"`;
+  q.emailed_to AS "emailedTo", q.reminded_at AS "remindedAt", q.created_at AS "createdAt", q.updated_at AS "updatedAt"`;
 
 // If the job was moved to another customer, its title must not show on this one's quote.
 const FROM = `FROM quotes q
@@ -258,13 +259,25 @@ export async function restoreLink(db: Queryable, companyId: string, id: string, 
   );
 }
 
-export async function markEmailed(db: Queryable, companyId: string, id: string, to: string) {
+export async function markEmailed(db: Queryable, companyId: string, id: string, to: string, isReminder: boolean) {
   await tenantQuery(
     db,
     companyId,
-    'UPDATE quotes SET emailed_at = now(), emailed_to = $3 WHERE company_id = $1 AND id = $2',
-    [id, to],
+    `UPDATE quotes SET emailed_at = now(), emailed_to = $3, reminded_at = CASE WHEN $4 THEN now() ELSE reminded_at END
+     WHERE company_id = $1 AND id = $2`,
+    [id, to, isReminder],
   );
+}
+
+/** Whether the customer can still answer it, by the date in that time zone. */
+export async function isWaiting(db: Queryable, companyId: string, id: string, timeZone: string): Promise<boolean> {
+  const { rowCount } = await tenantQuery(
+    db,
+    companyId,
+    `SELECT 1 FROM quotes WHERE company_id = $1 AND id = $2 AND status = 'sent' AND expires_on >= (now() AT TIME ZONE $3::text)::date`,
+    [id, timeZone],
+  );
+  return rowCount === 1;
 }
 
 export async function remove(db: Queryable, companyId: string, id: string) {

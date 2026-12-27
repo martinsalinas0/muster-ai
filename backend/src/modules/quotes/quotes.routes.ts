@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { created, ok } from '../../lib/http.ts';
 import { idParams, parse } from '../../lib/validation.ts';
 import { authenticate, getAuth, requirePermission, requireScope } from '../../middleware/authenticate.ts';
-import { answerSchema, createQuoteSchema, emailQuoteSchema, listQuotesSchema, updateQuoteSchema } from './quotes.schemas.ts';
+import { answerSchema, createQuoteSchema, emailQuoteSchema, listQuotesSchema, remindSchema, updateQuoteSchema } from './quotes.schemas.ts';
 import * as service from './quotes.service.ts';
 
 export const quotesRouter = Router();
@@ -37,6 +37,12 @@ quotesRouter.post('/:id/send', requirePermission('quotes:update'), async (req, r
 quotesRouter.post('/:id/email', requirePermission('quotes:update'), async (req, res) => {
   const { id } = parse(idParams, req.params);
   ok(res, await service.email(getAuth(req), id, parse(emailQuoteSchema, req.body).email));
+});
+
+quotesRouter.post('/:id/remind', requirePermission('quotes:update'), async (req, res) => {
+  const { id } = parse(idParams, req.params);
+  const { email, timeZone } = parse(remindSchema, req.body);
+  ok(res, await service.email(getAuth(req), id, email, timeZone));
 });
 
 for (const answer of service.QUOTE_ANSWERS) {

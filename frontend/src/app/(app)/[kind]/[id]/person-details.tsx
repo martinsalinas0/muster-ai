@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { Address } from '@/components/address';
 import { Confirm, ConfirmDelete } from '@/components/confirm';
 import { Detail, None } from '@/components/detail';
 import { ExpiryBadges } from '@/components/expiry-badge';
@@ -72,7 +73,11 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
                 )}
               </Detail>
             )}
-            {person.addressLine1 !== undefined && <Detail label="Address">{address || <None>None</None>}</Detail>}
+            {person.addressLine1 !== undefined && (
+              <Detail label="Address">
+                <Address address={address || null} />
+              </Detail>
+            )}
             {kind === 'employees' && <Detail label="Job title">{person.jobTitle ?? <None>None</None>}</Detail>}
             {kind === 'employees' && <Detail label="Access">{person.role === 'admin' ? 'Admin' : 'Employee'}</Detail>}
             {kind === 'contractors' && <Detail label="Trade">{person.trade ?? <None>None</None>}</Detail>}

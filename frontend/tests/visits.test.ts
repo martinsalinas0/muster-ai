@@ -6,15 +6,16 @@ import { canBeOnTheWay, visitEmailLabel, type Visit } from '../src/lib/visits';
 const at = (hour: number) => `2030-01-10T${String(hour).padStart(2, '0')}:00:00.000Z`;
 
 describe('booked twice', () => {
-  const mine: Booking = { id: 'mine', scheduledStart: at(10), scheduledEnd: at(12), assignedEmployeeId: 'amy', contractorId: 'bob' };
+  const mine: Booking = { id: 'mine', scheduledStart: at(10), scheduledEnd: at(12), people: [{ kind: 'employee', id: 'amy' }, { kind: 'contractor', id: 'bob' }] };
   const job = (more: Partial<Job>) =>
-    ({ id: 'other', status: 'scheduled', scheduledStart: at(11), scheduledEnd: at(13), assignedEmployeeId: 'amy', assignedEmployeeName: 'Amy', contractorId: null, contractorName: null, ...more }) as Job;
+    ({ id: 'other', status: 'scheduled', scheduledStart: at(11), scheduledEnd: at(13), assignedEmployeeId: 'amy', assignedEmployeeName: 'Amy', contractorId: null, contractorName: null, crew: [], ...more }) as Job;
   const who = (more: Partial<Job>, booking = mine) => clashesAmong(booking, [job(more)]).map((c) => c.who);
 
   it('finds the same person at an overlapping time', () => {
     expect(who({})).toEqual(['Amy']);
     expect(who({ scheduledStart: at(9), scheduledEnd: at(14) })).toEqual(['Amy']);
     expect(who({ contractorId: 'bob', contractorName: 'Bob' })).toEqual(['Amy and Bob']);
+    expect(who({ assignedEmployeeId: 'cat', crew: [{ kind: 'employee', id: 'amy', name: 'Amy' }] })).toEqual(['Amy']);
   });
 
   it('leaves out other people, times that only touch, finished jobs, and the job itself', () => {
@@ -23,7 +24,7 @@ describe('booked twice', () => {
     expect(who({ scheduledStart: at(8), scheduledEnd: at(10) })).toEqual([]);
     for (const status of ['completed', 'cancelled'] as const) expect(who({ status })).toEqual([]);
     expect(who({ id: 'mine' })).toEqual([]);
-    expect(who({ assignedEmployeeId: null }, { ...mine, assignedEmployeeId: null, contractorId: null })).toEqual([]);
+    expect(who({ assignedEmployeeId: null }, { ...mine, people: [] })).toEqual([]);
   });
 
   it('takes a job without an end as one hour', () => {

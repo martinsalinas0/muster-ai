@@ -4,7 +4,7 @@ import type { Expiry } from './papers';
 export type DashboardJob = Pick<
   Job,
   'id' | 'title' | 'status' | 'scheduledStart' | 'scheduledEnd' | 'customerName' | 'contractorName' | 'assignedEmployeeName'
-> & { isLate: boolean; isUnassigned: boolean };
+> & { crew: { name: string }[]; isLate: boolean; isUnassigned: boolean };
 
 export interface Dashboard {
   counts: {

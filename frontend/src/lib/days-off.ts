@@ -39,10 +39,9 @@ export function daysOf(booking: Pick<Booking, 'scheduledStart' | 'scheduledEnd'>
 export async function findAway(booking: Booking): Promise<string[]> {
   const days = daysOf(booking);
   if (!days) return [];
-  const lists = await Promise.all([
-    booking.assignedEmployeeId ? loadAll<DaysOff>(daysOffPath({ ...days, employeeId: booking.assignedEmployeeId })) : [],
-    booking.contractorId ? loadAll<DaysOff>(daysOffPath({ ...days, contractorId: booking.contractorId })) : [],
-  ]);
+  const lists = await Promise.all(
+    booking.people.map(({ kind, id }) => loadAll<DaysOff>(daysOffPath({ ...days, [`${kind}Id`]: id }))),
+  );
   return lists.flat().map(awayText);
 }
 

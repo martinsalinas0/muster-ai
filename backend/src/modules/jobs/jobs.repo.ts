@@ -6,13 +6,14 @@ import { buildSet } from '../../lib/sql.ts';
 import { copySteps } from '../checklists/checklists.repo.ts';
 import { copyLinks } from '../equipment/equipment.repo.ts';
 import { jobViews } from './jobs.views.ts';
-import type { JobStatus, ListJobsInput, Repeat, UpdateJobInput } from './jobs.schemas.ts';
+import type { CrewMember, JobStatus, ListJobsInput, Repeat, UpdateJobInput } from './jobs.schemas.ts';
 
 interface JobRow {
   id: string;
   customer_id: string;
   contractor_id: string | null;
   assigned_employee_id: string | null;
+  crew: CrewMember[];
   title: string;
   description: string | null;
   status: JobStatus;
@@ -36,8 +37,11 @@ interface JobRow {
 export interface Job {
   id: string;
   customerId: string;
+  /** The main ones. */
   contractorId: string | null;
   assignedEmployeeId: string | null;
+  /** Everyone else on the job. */
+  crew: CrewMember[];
   title: string;
   description: string | null;
   status: JobStatus;
@@ -61,7 +65,10 @@ export interface Job {
 const COLUMNS = `id, customer_id, contractor_id, assigned_employee_id, title, description, status,
   scheduled_start, scheduled_end, service_address, amount_cents, completed_at,
   repeat_every, repeat_unit, repeat_time_zone, next_job_id,
-  visit_emailed_at, visit_emailed_start, visit_emailed_end, on_the_way_emailed_at, created_at, updated_at`;
+  visit_emailed_at, visit_emailed_start, visit_emailed_end, on_the_way_emailed_at, created_at, updated_at,
+  (SELECT COALESCE(json_agg(json_build_object('kind', CASE WHEN w.employee_id IS NULL THEN 'contractor' ELSE 'employee' END,
+      'id', COALESCE(w.employee_id, w.contractor_id)) ORDER BY w.position), '[]')
+   FROM job_crew w WHERE w.company_id = jobs.company_id AND w.job_id = jobs.id) AS crew`;
 
 const UPDATABLE: Record<string, string> = {
   customerId: 'customer_id',
@@ -90,11 +97,13 @@ const repeatColumns = (repeat: Repeat | null) => ({
   repeatTimeZone: repeat?.timeZone ?? null,
 });
 
-/** Foreign keys on jobs, by the request field they guard. */
+/** Foreign keys on jobs and their crew, by the request field they guard. */
 export const REFERENCE_CONSTRAINTS = {
   jobs_company_id_customer_id_fkey: 'customerId',
   jobs_company_id_contractor_id_fkey: 'contractorId',
   jobs_company_id_assigned_employee_id_fkey: 'assignedEmployeeId',
+  job_crew_employee_fkey: 'crew',
+  job_crew_contractor_fkey: 'crew',
 } as const;
 
 const toJob = (r: JobRow): Job => ({
@@ -102,6 +111,7 @@ const toJob = (r: JobRow): Job => ({
   customerId: r.customer_id,
   contractorId: r.contractor_id,
   assignedEmployeeId: r.assigned_employee_id,
+  crew: r.crew,
   title: r.title,
   description: r.description,
   status: r.status,
@@ -135,10 +145,15 @@ export const NEVER_EMAILED: Emailed = {
 /** Restricts a query to jobs of the caller's own customer or contractor record. */
 export type Visibility = { own?: { as: 'customer' | 'contractor'; userId: string } };
 
+/** Whether someone is on the job, as the main one or in the crew. */
+const isOn = (kind: CrewMember['kind'], id: string) =>
+  `(jobs.${kind === 'employee' ? 'assigned_employee_id' : 'contractor_id'} = ${id}
+    OR jobs.id IN (SELECT w.job_id FROM job_crew w WHERE w.company_id = $1 AND w.${kind}_id = ${id}))`;
+
 const ownFilter = (as: 'customer' | 'contractor', param: string) =>
   as === 'customer'
     ? `customer_id IN (SELECT id FROM customers WHERE company_id = $1 AND user_id = ${param})`
-    : `contractor_id IN (SELECT id FROM contractors WHERE company_id = $1 AND user_id = ${param})`;
+    : `EXISTS (SELECT 1 FROM contractors k WHERE k.company_id = $1 AND k.user_id = ${param} AND ${isOn('contractor', 'k.id')})`;
 
 export async function list(
   db: Queryable,
@@ -156,8 +171,8 @@ export async function list(
   if (own) add(own.userId, (p) => ownFilter(own.as, p));
   if (q.status) add(q.status, (p) => `status = ${p}`);
   if (q.customerId) add(q.customerId, (p) => `customer_id = ${p}`);
-  if (q.contractorId) add(q.contractorId, (p) => `contractor_id = ${p}`);
-  if (q.assignedEmployeeId) add(q.assignedEmployeeId, (p) => `assigned_employee_id = ${p}`);
+  if (q.contractorId) add(q.contractorId, (p) => isOn('contractor', p));
+  if (q.assignedEmployeeId) add(q.assignedEmployeeId, (p) => isOn('employee', p));
   if (q.view) {
     const { view } = q;
     // Not every view needs the time zone, and an unused parameter has no type.
@@ -220,7 +235,7 @@ export async function findById(
 export async function insert(
   db: Queryable,
   companyId: string,
-  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'nextJobId' | keyof Emailed>,
+  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'nextJobId' | 'crew' | keyof Emailed>,
 ): Promise<Job> {
   const { rows } = await tenantQuery<JobRow>(
     db,
@@ -249,19 +264,35 @@ export async function insert(
   return toJob(rows[0]!);
 }
 
+/** Replaces everyone in the crew. Run it before `update`, which returns the job with its crew. */
+export async function setCrew(db: Queryable, companyId: string, jobId: string, crew: readonly CrewMember[]): Promise<void> {
+  await tenantQuery(db, companyId, 'DELETE FROM job_crew WHERE company_id = $1 AND job_id = $2', [jobId]);
+  if (crew.length === 0) return;
+  const ids = (kind: CrewMember['kind']) => crew.map((member) => (member.kind === kind ? member.id : null));
+  await tenantQuery(
+    db,
+    companyId,
+    `INSERT INTO job_crew (company_id, job_id, employee_id, contractor_id, position)
+     SELECT $1, $2, m.employee_id, m.contractor_id, m.position
+     FROM unnest($3::uuid[], $4::uuid[]) WITH ORDINALITY AS m (employee_id, contractor_id, position)`,
+    [jobId, ids('employee'), ids('contractor')],
+  );
+}
+
+/** Changes the job itself; the crew has `setCrew`. */
 export async function update(
   db: Queryable,
   companyId: string,
   id: string,
   input: UpdateJobInput & Partial<Pick<Job, 'completedAt'> & Emailed>,
 ): Promise<Job | undefined> {
-  const { repeat, ...fields } = input;
+  const { repeat, crew: _, ...fields } = input;
   const changes = { ...fields, ...(repeat !== undefined && repeatColumns(repeat)) };
   const { clause, values } = buildSet(UPDATABLE, changes, 3);
   const { rows } = await tenantQuery<JobRow>(
     db,
     companyId,
-    `UPDATE jobs SET ${clause} WHERE company_id = $1 AND id = $2 RETURNING ${COLUMNS}`,
+    `UPDATE jobs SET ${clause || 'updated_at = now()'} WHERE company_id = $1 AND id = $2 RETURNING ${COLUMNS}`,
     [id, ...values],
   );
   return rows[0] ? toJob(rows[0]) : undefined;
@@ -313,6 +344,17 @@ export async function createNext(db: Queryable, companyId: string, id: string): 
      SELECT company_id, $3::uuid, photo_id FROM job_profile_photos WHERE company_id = $1 AND job_id = $2`,
     [id, nextId],
   );
+  await tenantQuery(
+    db,
+    companyId,
+    `INSERT INTO job_crew (company_id, job_id, employee_id, contractor_id, position)
+     SELECT w.company_id, $3::uuid, w.employee_id, w.contractor_id, w.position
+     FROM job_crew w
+     LEFT JOIN employees e ON e.company_id = w.company_id AND e.id = w.employee_id
+     LEFT JOIN contractors k ON k.company_id = w.company_id AND k.id = w.contractor_id
+     WHERE w.company_id = $1 AND w.job_id = $2 AND COALESCE(e.is_active, k.is_active)`,
+    [id, nextId],
+  );
   await copySteps(db, companyId, id, nextId);
   await copyLinks(db, companyId, id, nextId);
   const { rows } = await tenantQuery<JobRow>(
@@ -340,7 +382,8 @@ export async function findPeople(
   jobs: readonly Job[],
 ): Promise<ReadonlyMap<string, PersonOnJob>> {
   if (jobs.length === 0) return new Map();
-  const ids = (pick: (j: Job) => string | null) => [...new Set(jobs.map(pick).filter((id) => id !== null))];
+  const ids = (pick: (j: Job) => (string | null)[]) => [...new Set(jobs.flatMap(pick).filter((id) => id !== null))];
+  const crew = (j: Job, kind: CrewMember['kind']) => j.crew.filter((member) => member.kind === kind).map(({ id }) => id);
   const { rows } = await tenantQuery<PersonOnJob>(
     db,
     companyId,
@@ -351,7 +394,11 @@ export async function findPeople(
      SELECT id, name, NULL, NULL, NULL FROM contractors WHERE company_id = $1 AND id = ANY($3::uuid[])
      UNION ALL
      SELECT id, name, NULL, NULL, NULL FROM employees WHERE company_id = $1 AND id = ANY($4::uuid[])`,
-    [ids((j) => j.customerId), ids((j) => j.contractorId), ids((j) => j.assignedEmployeeId)],
+    [
+      ids((j) => [j.customerId]),
+      ids((j) => [j.contractorId, ...crew(j, 'contractor')]),
+      ids((j) => [j.assignedEmployeeId, ...crew(j, 'employee')]),
+    ],
   );
   return new Map(rows.map((r) => [r.id, r]));
 }

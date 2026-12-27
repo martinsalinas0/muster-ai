@@ -258,6 +258,36 @@ describe('private links', () => {
   });
 });
 
+describe('following up on a quote', () => {
+  const remind = (id: string, s: Session = owner, body: object = { email: TO, timeZone: 'UTC' }) => call(s, 'post', `/${id}/remind`, body);
+
+  it('emails a new link that can be answered, and remembers when', async () => {
+    const { id, number } = await make({ title: 'TYPED', message: 'SECRET' }, true);
+    await pool.query("UPDATE quotes SET expires_on = '2099-01-31' WHERE id = $1", [id]);
+    const res = await remind(id);
+    expect(res.status, res.text).toBe(200);
+    expect(res.body.data).toMatchObject({ status: 'sent', emailedTo: TO, remindedAt: expect.any(String) });
+    const sent = sentEmails.at(-1)!;
+    expect(sent.subject).toBe(`Reminder: quote #${number} from quo-a Services`);
+    expect(sent.text).toContain('January 31, 2099');
+    for (const typed of ['TYPED', 'SECRET', 'Heater', 'Test customer']) expect(sent.text).not.toContain(typed);
+    expect((await call(customer, 'get', `/${id}`)).text).not.toContain('remindedAt');
+    expect((await link('/accept', { token: lastToken(), revision: 1 })).status).toBe(200);
+    expect((await remind(id)).status).toBe(409);
+  });
+
+  it('refuses drafts and expired quotes, and other people', async () => {
+    const draft = await make();
+    expect((await remind(draft.id)).status).toBe(409);
+    const { id } = await make({}, true);
+    await pool.query("UPDATE quotes SET issued_on = '2020-01-01', expires_on = '2020-01-31' WHERE id = $1", [id]);
+    expect((await remind(id)).status).toBe(409);
+    expect((await remind(id, other)).status).toBe(404);
+    expect((await remind(id, customer)).status).toBe(403);
+    expect((await remind(id, owner, { email: TO })).status).toBe(400);
+  });
+});
+
 describe('telling the company about an answer', () => {
   const setting = (on: boolean, s = owner) =>
     request(app).patch('/auth/company').set(bearer(s)).send({ emailAdminsOnQuoteAnswer: on });

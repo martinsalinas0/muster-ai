@@ -10,6 +10,7 @@ const job: Job = {
   contractorName: 'Hill Country',
   assignedEmployeeId: null,
   assignedEmployeeName: null,
+  crew: [{ kind: 'employee', id: 'amy', name: 'Amy' }],
   title: 'Leak',
   description: 'Line one\nLine two',
   status: 'scheduled',
@@ -35,6 +36,11 @@ describe('assigning and scheduling on the job page', () => {
   it('sends only what changed', () => {
     expect(readQuickEdit({ assignedEmployeeId: 'e', contractorId: 'contractor' }, job)).toEqual({ body: { assignedEmployeeId: 'e' } });
     expect(readQuickEdit({ assignedEmployeeId: '', contractorId: '' }, job)).toEqual({ body: { contractorId: null } });
+    expect(readQuickEdit({ crew: 'employee:amy contractor:bob' }, job)).toEqual({
+      body: { crew: [{ kind: 'employee', id: 'amy' }, { kind: 'contractor', id: 'bob' }] },
+    });
+    // The main contractor is not listed twice.
+    expect(readQuickEdit({ crew: 'contractor:contractor' }, job)).toEqual({ body: { crew: [] } });
     const { scheduledStart, scheduledEnd } = jobValues(job);
     expect(readQuickEdit({ scheduledStart, scheduledEnd }, job)).toEqual({ body: {} });
   });
@@ -115,6 +121,7 @@ describe('a new job', () => {
         customerId: 'customer',
         assignedEmployeeId: null,
         contractorId: null,
+        crew: [],
         scheduledStart: null,
         scheduledEnd: null,
         serviceAddress: null,

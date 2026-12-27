@@ -22,7 +22,17 @@ const repeat = z.strictObject({
   timeZone: timeZoneQuery,
 });
 
+export const MAX_CREW = 20;
+
+const crewMember = z.strictObject({ kind: z.enum(['employee', 'contractor']), id: reference });
+
 const optionalFields = {
+  /** Everyone else on the job. Replaces the whole list. */
+  crew: z
+    .array(crewMember)
+    .max(MAX_CREW)
+    .refine((crew) => new Set(crew.map(({ id }) => id)).size === crew.length, 'Nobody can be on the job twice')
+    .optional(),
   repeat: repeat.nullable().optional(),
   contractorId: reference.nullable().optional(),
   assignedEmployeeId: reference.nullable().optional(),
@@ -88,6 +98,7 @@ export const listJobsSchema = z.strictObject({
   timeZone: timeZoneQuery,
 });
 
+export type CrewMember = z.output<typeof crewMember>;
 export type Repeat = z.output<typeof repeat>;
 export type CreateJobInput = z.output<typeof createJobSchema>;
 export type UpdateJobInput = z.output<typeof updateJobSchema>;

@@ -50,7 +50,8 @@ const ownFilter = (as: 'customer' | 'contractor', alias: string, param: string) 
     ? `${alias}.customer_id IN (SELECT id FROM customers WHERE company_id = $1 AND user_id = ${param})`
     : `${alias}.id IN (SELECT je.equipment_id FROM job_equipment je
          JOIN jobs j ON j.company_id = je.company_id AND j.id = je.job_id
-         JOIN contractors k ON k.company_id = j.company_id AND k.id = j.contractor_id
+         JOIN contractors k ON k.company_id = j.company_id AND (k.id = j.contractor_id
+           OR k.id IN (SELECT w.contractor_id FROM job_crew w WHERE w.company_id = $1 AND w.job_id = j.id))
         WHERE je.company_id = $1 AND k.user_id = ${param})`;
 
 // Filtered in SQL so totals never reveal what is hidden.

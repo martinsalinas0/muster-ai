@@ -14,7 +14,7 @@ import { record as recordJobChange } from '../jobs/jobs.history.ts';
 import { insert as insertJob } from '../jobs/jobs.repo.ts';
 import { isForeignKeyViolation, noticeRecipients } from '../users/users.repo.ts';
 import { claim, finish } from '../work-requests/work-requests.service.ts';
-import { quoteAnsweredEmail, quoteEmail } from './quotes.emails.ts';
+import { quoteAnsweredEmail, quoteEmail, quoteReminderEmail } from './quotes.emails.ts';
 import { nameOf } from '../users/caller.ts';
 import * as repo from './quotes.repo.ts';
 import type { CreateQuoteInput, ListQuotesInput, UpdateQuoteInput } from './quotes.schemas.ts';
@@ -25,7 +25,7 @@ const visibility = (auth: AuthContext, scope: Scope): repo.Visibility =>
 /** A customer is not told which address their quote was emailed to. */
 function present<T extends repo.Quote>(quote: T, scope: Scope) {
   if (scope === 'all') return quote;
-  const { customerEmail: _, emailedAt: _at, emailedTo: _to, ...visible } = quote;
+  const { customerEmail: _, emailedAt: _at, emailedTo: _to, remindedAt: _r, ...visible } = quote;
   return visible;
 }
 
@@ -256,21 +256,25 @@ export async function answerForLink(companyId: string, id: string, choice: Quote
 
 /**
  * Emails the customer a private link, which replaces any earlier one. A draft
- * becomes sent, but only once the email has left.
+ * becomes sent, but only once the email has left. With a time zone, which decides what
+ * today is, it asks about a quote that is still waiting for an answer.
  */
-export async function email({ companyId }: AuthContext, id: string, to: string) {
+export async function email({ companyId }: AuthContext, id: string, to: string, remindIn?: string) {
   const { token, hash } = generateOpaqueToken();
   const { quote, previous, noteId, company } = await withTransaction(async (client) => {
     const quote = await lock(client, companyId, id);
     if (quote.status === 'accepted' || quote.status === 'declined') {
       throw conflict(`This quote was already ${quote.status}`);
     }
+    if (remindIn && !(await repo.isWaiting(client, companyId, id, remindIn))) {
+      throw conflict('Only a quote that is still waiting for an answer gets a reminder');
+    }
     const noteId = await recordCustomerEmail(client, companyId, id);
     const previous = await repo.setLink(client, companyId, id, hash);
     return { quote, previous, noteId, company: await findDetails(client, companyId) };
   });
   try {
-    await mailer.send(quoteEmail(to, company!.name, quote, token));
+    await mailer.send((remindIn ? quoteReminderEmail : quoteEmail)(to, company!.name, quote, token));
   } catch (err) {
     console.error('Could not email a quote', err);
     await repo.restoreLink(pool, companyId, id, hash, previous);
@@ -280,7 +284,7 @@ export async function email({ companyId }: AuthContext, id: string, to: string) 
   return withTransaction(async (client) => {
     await lock(client, companyId, id);
     await repo.markSent(client, companyId, id);
-    await repo.markEmailed(client, companyId, id, to);
+    await repo.markEmailed(client, companyId, id, to, remindIn !== undefined);
     return load(client, companyId, id);
   });
 }

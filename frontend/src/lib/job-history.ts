@@ -15,6 +15,7 @@ const FIELDS: Record<string, { label: string; show: (value: unknown) => string }
   customer: { label: 'Customer', show: String },
   employee: { label: 'Employee', show: String },
   contractor: { label: 'Contractor', show: String },
+  crew: { label: 'Also on the job', show: String },
   status: { label: 'Status', show: (value) => statusNames[value as JobStatus] ?? String(value) },
   scheduledStart: { label: 'Start', show: time },
   scheduledEnd: { label: 'End', show: time },

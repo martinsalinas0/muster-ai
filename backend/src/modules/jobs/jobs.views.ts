@@ -11,7 +11,8 @@ export function jobViews(jobs: string, timeZone: string): Record<JobView, string
   const lastDay = `COALESCE(${jobs}.scheduled_end, ${jobs}.scheduled_start)`;
   const open = `${jobs}.status IN ('new', 'scheduled', 'in_progress')`;
   const late = `(${open} AND COALESCE(${lastDay} < ${today}, false))`;
-  const unassigned = `(${open} AND ${jobs}.assigned_employee_id IS NULL AND ${jobs}.contractor_id IS NULL)`;
+  const unassigned = `(${open} AND ${jobs}.assigned_employee_id IS NULL AND ${jobs}.contractor_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM job_crew crew WHERE crew.company_id = ${jobs}.company_id AND crew.job_id = ${jobs}.id))`;
   return {
     today: `(${jobs}.status <> 'cancelled' AND COALESCE(${jobs}.scheduled_start, ${jobs}.scheduled_end) < ${tomorrow} AND ${lastDay} >= ${today})`,
     late,

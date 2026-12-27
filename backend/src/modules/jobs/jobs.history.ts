@@ -30,11 +30,15 @@ const VALUES = ['status', 'scheduledStart', 'scheduledEnd', 'title', 'serviceAdd
 /** What differs between two versions of a job, in words that stay true when people are renamed. */
 export async function changesBetween(db: Queryable, companyId: string, before: Job, after: Job): Promise<Change[]> {
   const changes: Change[] = [];
+  const crewIds = (job: Job) => job.crew.map(({ id }) => id).join();
+  const newCrew = crewIds(before) !== crewIds(after);
   const moved = (Object.keys(PEOPLE) as (keyof typeof PEOPLE)[]).filter((key) => before[key] !== after[key]);
-  if (moved.length > 0) {
+  if (moved.length > 0 || newCrew) {
     const people = await findPeople(db, companyId, [before, after]);
     const name = (id: string | null) => (id ? (people.get(id)?.name ?? null) : null);
     for (const key of moved) changes.push({ field: PEOPLE[key], from: name(before[key]), to: name(after[key]) });
+    const names = (job: Job) => job.crew.map(({ id }) => name(id) ?? 'Unknown').join(', ') || null;
+    if (newCrew) changes.push({ field: 'crew', from: names(before), to: names(after) });
   }
   for (const field of VALUES) {
     // As JSON, which compares dates and the parts of a repeat by value.
