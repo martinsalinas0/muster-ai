@@ -5,6 +5,8 @@ const config: NextConfig = {
   // This repo's rules live in the root CLAUDE.md.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  // Keeps the development badge off the side menu's Log out button.
+  devIndicators: { position: 'bottom-right' },
   turbopack: { root: import.meta.dirname },
   headers: async () => [
     {

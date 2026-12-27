@@ -3,8 +3,11 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import type { Company, User } from '@/lib/api';
+import { isManager, isStaff, seesInvoices } from '@/lib/roles';
 import { useSession } from '@/lib/session';
 import { Button, FormError } from './ui';
+
+export { isManager, isStaff, seesInvoices };
 
 export function Waiting() {
   return (
@@ -38,11 +41,6 @@ export function UserOnly({ children }: { children: (session: { user: User; compa
   return children(state);
 }
 
-/** Trusted with money and with deleting records. */
-export const isManager = (user: User) => user.role === 'owner' || user.role === 'admin';
-
-export const isStaff = (user: User) => isManager(user) || user.role === 'employee';
-
 /** For pages only owners, admins, and employees use. */
 export function StaffOnly({ children }: { children: ReactNode }) {
   return <UserOnly>{({ user }) => (isStaff(user) ? children : <Redirect to="/" />)}</UserOnly>;
@@ -52,9 +50,6 @@ export function StaffOnly({ children }: { children: ReactNode }) {
 export function ManagerOnly({ children }: { children: ReactNode }) {
   return <UserOnly>{({ user }) => (isManager(user) ? children : <Redirect to="/" />)}</UserOnly>;
 }
-
-/** Owners and admins see all invoices and quotes, and customers their own. */
-export const seesInvoices = (user: User) => isManager(user) || user.role === 'customer';
 
 export function InvoiceReaders({ children }: { children: ReactNode }) {
   return <UserOnly>{({ user }) => (seesInvoices(user) ? children : <Redirect to="/" />)}</UserOnly>;

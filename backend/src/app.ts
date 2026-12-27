@@ -7,6 +7,7 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { customersRouter } from './modules/customers/customers.routes.ts';
+import { customerAccessRouter } from './modules/customer-access/customer-access.routes.ts';
 import { employeesRouter } from './modules/employees/employees.routes.ts';
 import { contractorsRouter } from './modules/contractors/contractors.routes.ts';
 import { jobsRouter } from './modules/jobs/jobs.routes.ts';
@@ -55,6 +56,7 @@ export function createApp(options: AppOptions = {}) {
 
   app.use('/dashboard', dashboardRouter);
   app.use('/customers', customersRouter);
+  app.use('/customer-access', customerAccessRouter);
   app.use('/employees', employeesRouter);
   app.use('/contractors', contractorsRouter);
   app.use('/jobs', jobsRouter);

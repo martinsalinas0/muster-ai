@@ -4,22 +4,19 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { UserOnly, isStaff, seesInvoices } from '@/components/gate';
+import { StaffFrame } from '@/components/side-menu';
 import { FormError } from '@/components/ui';
 import type { User } from '@/lib/api';
-import { KINDS } from '@/lib/people';
 import { messageFor } from '@/lib/messages';
 import { useSession } from '@/lib/session';
 
 const outline = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
-const everyone = () => true;
-
+/** For customers and contractors. Staff have the side menu instead. */
 const menu: { href: string; label: string; shows: (user: User) => boolean }[] = [
-  { href: '/', label: 'Home', shows: isStaff },
-  { href: '/jobs', label: 'Jobs', shows: everyone },
+  { href: '/jobs', label: 'Jobs', shows: () => true },
   { href: '/quotes', label: 'Quotes', shows: seesInvoices },
   { href: '/invoices', label: 'Invoices', shows: seesInvoices },
-  ...Object.entries(KINDS).map(([kind, { title }]) => ({ href: `/${kind}`, label: title, shows: isStaff })),
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -40,6 +37,21 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     }
   }
 
+  const page = (
+    <>
+      <FormError>{error}</FormError>
+      <UserOnly>{() => children}</UserOnly>
+    </>
+  );
+
+  if (state.status === 'user' && isStaff(state.user)) {
+    return (
+      <StaffFrame user={state.user} companyName={state.company.name} onLeave={leave} leaving={leaving}>
+        {page}
+      </StaffFrame>
+    );
+  }
+
   return (
     <>
       <header className="print:hidden border-b-4 border-brand bg-charcoal text-white">
@@ -53,7 +65,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 {menu
                   .filter(({ shows }) => shows(state.user))
                   .map(({ href, label }) => {
-                    const here = pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
+                    const here = pathname === href || pathname.startsWith(`${href}/`);
                     return (
                       <Link
                         key={href}
@@ -90,10 +102,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           )}
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-5 py-8">
-        <FormError>{error}</FormError>
-        <UserOnly>{() => children}</UserOnly>
-      </main>
+      <main className="mx-auto max-w-5xl px-5 py-8">{page}</main>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { statusNames, type JobStatus } from '@/lib/jobs';
 
-const colors: Record<JobStatus, string> = {
+export const statusColors: Record<JobStatus, string> = {
   new: 'bg-orange-100 text-orange-900',
   scheduled: 'bg-sky-100 text-sky-900',
   in_progress: 'bg-charcoal text-white',
@@ -10,7 +10,7 @@ const colors: Record<JobStatus, string> = {
 
 export function StatusBadge({ status }: { status: JobStatus }) {
   return (
-    <span className={`inline-block rounded-sm px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap ${colors[status]}`}>
+    <span className={`inline-block rounded-sm px-2.5 py-0.5 text-sm font-semibold whitespace-nowrap ${statusColors[status]}`}>
       {statusNames[status]}
     </span>
   );

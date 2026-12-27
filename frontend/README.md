@@ -26,8 +26,9 @@ The value is fixed when the app is built.
 | Path | Who | Purpose |
 |---|---|---|
 | `/` | logged in | Home: the dashboard for owners and employees (only owners and admins see money totals); sends customers and contractors to `/jobs` |
+| `/calendar` | owner, admin, employee | Scheduled jobs by day, week, month, or as a list, for everyone or one person. Choosing an empty time starts a new job. Cancelled jobs are left out |
 | `/jobs` | logged in | Jobs (customers and contractors: their own), with search, a status filter, and pages, all kept in the address |
-| `/jobs/new` | owner, admin, employee | Create a job, and its customer if needed |
+| `/jobs/new` | owner, admin, employee | Create a job, and its customer if needed; `?start=` and `?end=` fill in a time picked on the calendar |
 | `/jobs/[id]` | logged in | One job and its notes; change its status, write notes and choose who sees them. Only owners and admins delete. Customers and contractors get a simpler page with the notes shared with them; contractors can change the status |
 | `/jobs/[id]/edit` | owner, admin, employee | Edit a job; only the changed fields are sent |
 | `/invoices` | owner, admin, customer | Invoices (customers: their own, once sent), with search and a status filter |
@@ -39,8 +40,9 @@ The value is fixed when the app is built.
 | `/quotes/[id]` | owner, admin, customer | One quote, ready to print. Customers accept or decline it; owners and admins email it, record an answer, make an invoice from it, or delete a draft |
 | `/quotes/[id]/edit` | owner, admin | Edit a quote that is not accepted |
 | `/customers`, `/employees`, `/contractors` | owner, admin, employee | Lists with search and pages |
-| `/customers/[id]` and so on | owner, admin, employee | One person. Owners also manage their login, deactivate, delete, and choose admins |
-| `/customers/new`, `/customers/[id]/edit` and so on | owner; admin except for employees; employee for customers | Add or edit a person |
+| `/customers/[id]` and so on | owner, admin, employee | One person. Employees see only what is switched on for them about customers. Owners also manage their login, deactivate, delete, and choose admins |
+| `/customers/new`, `/customers/[id]/edit` and so on | owner, admin (only owners edit employees) | Add or edit a person |
+| `/permissions` | owner, admin | Choose what employees and contractors see of customers besides the name |
 | `/account` | logged in | Change your own login email and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers |
 | `/signup` | logged out | Create a company and its owner |
 | `/login` | logged out | Log in |
@@ -57,6 +59,8 @@ The value is fixed when the app is built.
 - `src/components/gate.tsx`: `UserOnly`, `StaffOnly`, and `GuestOnly` pages
 - `src/lib/use-load.ts`: loading data for a page
 - `src/lib/dashboard.ts`: the dashboard's data and month names
+- `src/lib/calendar.ts`: the dates each calendar view covers and where a job sits on it. The
+  grid is `react-big-calendar`, restyled in `src/app/(app)/calendar/calendar.css`
 - `src/lib/job-form.ts`: turns the job form into an API request (prices, times)
 - `src/lib/invoices.ts`: statuses, totals while typing, and the invoice form
 - `src/lib/quotes.ts`: the same for quotes
@@ -69,7 +73,13 @@ The value is fixed when the app is built.
 - `src/components/with-record.tsx`: loads one record or says it is missing
 - `src/components/person-picker.tsx`: search box to choose a person
 - `src/components/ui.tsx`: buttons, fields, and messages
-- `src/app/(app)/layout.tsx`: header and menu of every logged-in page
+- `src/lib/roles.ts`: what each role counts as (`isStaff`, `isManager`, `seesInvoices`)
+- `src/lib/menu.ts`: the side menu's categories and links for each role, and which one is current
+- `src/components/side-menu.tsx`: the side menu for owners, admins, and employees. It collapses
+  to icons, and slides in from a Menu button on small screens. The browser remembers, in
+  `localStorage`, only whether it is collapsed and which categories are open
+- `src/app/(app)/layout.tsx`: frame of every logged-in page: the side menu for staff, and a
+  menu across the top for customers and contractors
 
 ## Sessions
 

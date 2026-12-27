@@ -223,13 +223,12 @@ describe('customer permissions', () => {
     customerId = (await createCustomer(owner, { name: 'Someone Else' })).id;
   });
 
-  it('employees can list, read, create, and update but not delete', async () => {
+  it('employees can list and read but not create, update, or delete', async () => {
     const emp = await createUserAndLogin(owner.companyId, 'employee');
     expect((await request(app).get('/customers').set(bearer(emp))).status).toBe(200);
     expect((await request(app).get(`/customers/${customerId}`).set(bearer(emp))).status).toBe(200);
-    const created = await request(app).post('/customers').set(bearer(emp)).send({ name: 'By employee' });
-    expect(created.status).toBe(201);
-    expect((await request(app).patch(`/customers/${customerId}`).set(bearer(emp)).send({ notes: 'ok' })).status).toBe(200);
+    expect((await request(app).post('/customers').set(bearer(emp)).send({ name: 'By employee' })).status).toBe(403);
+    expect((await request(app).patch(`/customers/${customerId}`).set(bearer(emp)).send({ name: 'x' })).status).toBe(403);
     const del = await request(app).delete(`/customers/${customerId}`).set(bearer(emp));
     expect(del.status).toBe(403);
     expect(del.body.error.code).toBe('FORBIDDEN');
@@ -262,10 +261,10 @@ describe('customer permissions', () => {
 });
 
 describe('customer notes are internal', () => {
-  it('hides notes from the customer but not from owners and employees', async () => {
+  it('hides notes from the customer but not from owners and admins', async () => {
     const owner = await registerCompany('cust-notes');
     const cu = await createUserAndLogin(owner.companyId, 'customer');
-    const emp = await createUserAndLogin(owner.companyId, 'employee');
+    const admin = await createUserAndLogin(owner.companyId, 'admin');
     const url = `/customers/${cu.profileId}`;
     expect((await request(app).patch(url).set(bearer(owner)).send({ notes: 'Slow payer' })).status).toBe(200);
 
@@ -278,7 +277,7 @@ describe('customer notes are internal', () => {
     const me = await request(app).get('/auth/me').set(bearer(cu));
     expect(me.body.data.profile).not.toHaveProperty('notes');
 
-    for (const s of [owner, emp]) {
+    for (const s of [owner, admin]) {
       expect((await request(app).get(url).set(bearer(s))).body.data.notes).toBe('Slow payer');
       expect((await request(app).get('/customers').set(bearer(s))).body.data.items[0].notes).toBe('Slow payer');
     }

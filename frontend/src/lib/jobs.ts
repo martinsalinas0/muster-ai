@@ -35,7 +35,13 @@ export interface Job {
  * role: a contractor gets the customer's name and phone but no price, and a
  * customer gets the price and the names of who is coming.
  */
-export type SharedJob = Omit<Job, StaffField> & Partial<Pick<Job, StaffField>> & { customerPhone?: string | null };
+export type SharedJob = Omit<Job, StaffField> &
+  Partial<Pick<Job, StaffField>> & {
+    // For contractors, and only what the company has switched on.
+    customerPhone?: string | null;
+    customerEmail?: string | null;
+    customerAddress?: string | null;
+  };
 type StaffField = 'amountCents' | 'customerName' | 'contractorName' | 'assignedEmployeeName';
 
 /** Who does the job, or an empty string. */

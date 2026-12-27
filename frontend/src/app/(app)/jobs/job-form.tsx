@@ -6,9 +6,11 @@ import { useEffect, useRef, useState } from 'react';
 import { PersonPicker } from '@/components/person-picker';
 import { Button, Field, FormError, Select, TextArea, buttonClass, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { calendarHref, type Slot } from '@/lib/calendar';
 import { jobValues, readJobForm } from '@/lib/job-form';
 import { JOB_STATUSES, statusNames, type Job } from '@/lib/jobs';
-import { addressOf, type Person } from '@/lib/people';
+import { addressOf, canAdd, type Person } from '@/lib/people';
+import { useSession } from '@/lib/session';
 import { useForm } from '@/lib/use-form';
 import { AddCustomer } from './add-customer';
 
@@ -16,11 +18,12 @@ const LATEST = '9999-12-31T23:59';
 
 const person = (id?: string | null, name?: string | null): Person | null => (id ? { id, name: name ?? 'Unknown' } : null);
 
-/** Creates a job, or edits the given one. */
-export function JobForm({ job }: { job?: Job }) {
+/** Creates a job, perhaps at a time picked on the calendar, or edits the given one. */
+export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
   const router = useRouter();
+  const { state } = useSession();
   const element = useRef<HTMLFormElement>(null);
-  const [initial] = useState(() => jobValues(job));
+  const [initial] = useState(() => ({ ...jobValues(job), ...(slot && { ...slot, status: 'scheduled' }) }));
   const [customer, setCustomer] = useState(() => person(job?.customerId, job?.customerName));
   const [employee, setEmployee] = useState(() => person(job?.assignedEmployeeId, job?.assignedEmployeeName));
   const [contractor, setContractor] = useState(() => person(job?.contractorId, job?.contractorName));
@@ -70,9 +73,11 @@ export function JobForm({ job }: { job?: Job }) {
             required
             error={form.fields.customerId}
           />
-          <button type="button" onClick={() => setAdding(true)} className={`mt-2 cursor-pointer ${linkClass}`}>
-            Add a new customer
-          </button>
+          {state.status === 'user' && canAdd(state.user) && (
+            <button type="button" onClick={() => setAdding(true)} className={`mt-2 cursor-pointer ${linkClass}`}>
+              Add a new customer
+            </button>
+          )}
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <PersonPicker
@@ -157,7 +162,7 @@ export function JobForm({ job }: { job?: Job }) {
         <FormError>{form.message}</FormError>
         <div className="grid gap-3 sm:grid-cols-2">
           <Button pending={form.pending || saved}>{job ? 'Save changes' : 'Create job'}</Button>
-          <Link href={job ? `/jobs/${job.id}` : '/jobs'} className={buttonClass('secondary')}>
+          <Link href={job ? `/jobs/${job.id}` : slot ? calendarHref({ date: slot.scheduledStart.slice(0, 10) }) : '/jobs'} className={buttonClass('secondary')}>
             Cancel
           </Link>
         </div>

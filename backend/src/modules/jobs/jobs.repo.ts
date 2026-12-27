@@ -106,7 +106,11 @@ export async function list(
   if (q.contractorId) add(q.contractorId, (p) => `contractor_id = ${p}`);
   if (q.assignedEmployeeId) add(q.assignedEmployeeId, (p) => `assigned_employee_id = ${p}`);
   if (q.search) add(likePattern(q.search), (p) => `(title ILIKE ${p} OR service_address ILIKE ${p})`);
+  // A job with only one of its two times counts as being at that time.
+  if (q.scheduledFrom) add(q.scheduledFrom, (p) => `COALESCE(scheduled_end, scheduled_start) >= ${p}`);
+  if (q.scheduledTo) add(q.scheduledTo, (p) => `COALESCE(scheduled_start, scheduled_end) < ${p}`);
   const whereSql = where.join(' AND ');
+  const byTime = q.scheduledFrom || q.scheduledTo;
 
   const total = (
     await tenantQuery<{ n: number }>(db, companyId, `SELECT count(*)::int AS n FROM jobs WHERE ${whereSql}`, params)
@@ -117,7 +121,8 @@ export async function list(
     db,
     companyId,
     `SELECT ${COLUMNS} FROM jobs WHERE ${whereSql}
-     ORDER BY created_at DESC, id DESC LIMIT $${limitIdx} OFFSET $${limitIdx + 1}`,
+     ORDER BY ${byTime ? 'COALESCE(scheduled_start, scheduled_end), id' : 'created_at DESC, id DESC'}
+     LIMIT $${limitIdx} OFFSET $${limitIdx + 1}`,
     [...params, q.pageSize, offsetOf(q)],
   );
   return { items: rows.map(toJob), total };
@@ -196,6 +201,8 @@ export interface PersonOnJob {
   name: string;
   /** Only read for customers. */
   phone: string | null;
+  email: string | null;
+  address: string | null;
 }
 
 /** The customers, contractors, and employees on the given jobs, by id. */
@@ -209,11 +216,13 @@ export async function findPeople(
   const { rows } = await tenantQuery<PersonOnJob>(
     db,
     companyId,
-    `SELECT id, name, phone FROM customers WHERE company_id = $1 AND id = ANY($2::uuid[])
+    `SELECT id, name, phone, email,
+            NULLIF(concat_ws(', ', address_line1, address_line2, city, NULLIF(concat_ws(' ', state, postal_code), '')), '') AS address
+     FROM customers WHERE company_id = $1 AND id = ANY($2::uuid[])
      UNION ALL
-     SELECT id, name, NULL FROM contractors WHERE company_id = $1 AND id = ANY($3::uuid[])
+     SELECT id, name, NULL, NULL, NULL FROM contractors WHERE company_id = $1 AND id = ANY($3::uuid[])
      UNION ALL
-     SELECT id, name, NULL FROM employees WHERE company_id = $1 AND id = ANY($4::uuid[])`,
+     SELECT id, name, NULL, NULL, NULL FROM employees WHERE company_id = $1 AND id = ANY($4::uuid[])`,
     [ids((j) => j.customerId), ids((j) => j.contractorId), ids((j) => j.assignedEmployeeId)],
   );
   return new Map(rows.map((r) => [r.id, r]));

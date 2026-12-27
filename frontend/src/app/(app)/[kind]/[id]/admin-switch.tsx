@@ -29,8 +29,9 @@ export function AdminSwitch({ person, onChanged }: { person: Person; onChanged: 
         {message}
       </p>
       <p>
-        Admins also see invoices and money totals, manage contractors, and can delete records. They cannot change
-        employees, other people&apos;s logins, or the company&apos;s settings.
+        Admins also see invoices, money totals, and everything about customers. They can add people, manage customers
+        and contractors, set permissions, and delete records. They cannot change or delete employees, other
+        people&apos;s logins, or the company&apos;s settings.
       </p>
       {asking ? (
         <Confirm

@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import type { User } from '../src/lib/api';
+import { readInvoiceFilters } from '../src/lib/invoices';
+import { readJobFilters } from '../src/lib/jobs';
+import { currentCategory, currentLink, readMenuState, staffMenu } from '../src/lib/menu';
+import { readQuoteFilters } from '../src/lib/quotes';
+
+const as = (role: User['role']): User => ({ id: 'u', companyId: 'c', email: 'u@example.test', name: 'U', role });
+const menu = staffMenu(as('owner'));
+
+/** The labels highlighted at an address. */
+function at(address: string) {
+  const { pathname, searchParams } = new URL(address, 'https://muster.test');
+  const category = currentCategory(menu, pathname);
+  return [category?.label, category && currentLink(category, pathname, searchParams.get('status'))?.label];
+}
+
+describe('what each role gets', () => {
+  it.each(['owner', 'admin'] as const)('shows an %s everything', (role) => {
+    expect(staffMenu(as(role)).map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Jobs', 'Quotes', 'Invoices', 'People']);
+  });
+
+  it('shows an employee no quotes or invoices', () => {
+    const employee = staffMenu(as('employee'));
+    expect(employee.map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Jobs', 'People']);
+    expect(JSON.stringify(employee)).not.toMatch(/quotes|invoices/);
+  });
+
+  it('lists the three kinds of people', () => {
+    expect(menu.at(-1)?.links.map(({ href }) => href)).toEqual(['/customers', '/employees', '/contractors']);
+  });
+});
+
+describe('links', () => {
+  it.each([
+    ['jobs', readJobFilters],
+    ['quotes', readQuoteFilters],
+    ['invoices', readInvoiceFilters],
+  ] as const)('gives every %s link a status its list understands', (id, read) => {
+    const links = menu.find((category) => category.id === id)!.links;
+    const statuses = links.map(({ href }) => read(new URL(href, 'https://muster.test').searchParams).status);
+    expect(statuses[0]).toBe('');
+    expect(statuses.slice(1).every(Boolean)).toBe(true);
+    expect(new Set(statuses).size).toBe(links.length);
+  });
+});
+
+describe('what is highlighted', () => {
+  it.each([
+    ['/', 'Home', undefined],
+    ['/calendar?view=day', 'Calendar', undefined],
+    ['/jobs', 'Jobs', 'All'],
+    ['/jobs?search=roof&page=2', 'Jobs', 'All'],
+    ['/jobs?status=in_progress&page=2', 'Jobs', 'In progress'],
+    ['/jobs?status=nonsense', 'Jobs', 'All'],
+    ['/jobs/some-id', 'Jobs', undefined],
+    ['/jobs/some-id?status=new', 'Jobs', undefined],
+    ['/invoices?status=overdue', 'Invoices', 'Past due'],
+    ['/quotes/new', 'Quotes', undefined],
+    ['/customers', 'People', 'Customers'],
+    ['/employees/some-id/edit', 'People', 'Employees'],
+    ['/account', undefined, undefined],
+    ['/jobsite', undefined, undefined],
+  ])('%s', (address, category, link) => {
+    expect(at(address)).toEqual([category, link]);
+  });
+});
+
+describe('the remembered state', () => {
+  it('reads what was saved', () => {
+    expect(readMenuState('{"collapsed":true,"open":["jobs"]}')).toEqual({ collapsed: true, open: ['jobs'] });
+  });
+
+  it.each([null, '', 'null', '{', '[]', '{"collapsed":"yes","open":{}}'])('falls back for %s', (saved) => {
+    expect(readMenuState(saved)).toEqual({ collapsed: false, open: [] });
+  });
+});

@@ -3,26 +3,30 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { FormEvent } from 'react';
-import { Problem, UserOnly, Waiting } from '@/components/gate';
+import { Problem, UserOnly, Waiting, isManager } from '@/components/gate';
 import { Pager, SearchButton, filterClass } from '@/components/list';
 import { buttonClass, linkClass } from '@/components/ui';
 import type { Page } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import {
   KINDS,
-  canManage,
+  canAdd,
   personQuery,
   readPersonFilters,
   type Kind,
   type Person,
   type PersonFilters,
 } from '@/lib/people';
+import { useSession } from '@/lib/session';
 import { useLoad } from '@/lib/use-load';
 import { InactiveBadge } from './inactive-badge';
 
 export function PeopleList({ kind }: { kind: Kind }) {
   const router = useRouter();
   const { title, one, canDeactivate } = KINDS[kind];
+  const { state } = useSession();
+  // Employees may not see, or search, a customer's email and phone.
+  const nameOnly = kind === 'customers' && state.status === 'user' && !isManager(state.user);
   const filters = readPersonFilters(kind, useSearchParams());
   const { data, error, loading, reload } = useLoad<Page<Person>>(`/${kind}${personQuery(filters)}`);
 
@@ -39,7 +43,7 @@ export function PeopleList({ kind }: { kind: Kind }) {
         <h1 className="text-4xl">{title}</h1>
         <UserOnly>
           {({ user }) =>
-            canManage(user, kind) && (
+            canAdd(user) && (
               <Link href={`/${kind}/new`} className={buttonClass()}>
                 New {one}
               </Link>
@@ -57,8 +61,8 @@ export function PeopleList({ kind }: { kind: Kind }) {
         <input
           type="search"
           name="search"
-          aria-label="Search by name, email, or phone"
-          placeholder="Name, email, or phone"
+          aria-label={nameOnly ? 'Search by name' : 'Search by name, email, or phone'}
+          placeholder={nameOnly ? 'Name' : 'Name, email, or phone'}
           maxLength={200}
           defaultValue={filters.search}
           className={filterClass}

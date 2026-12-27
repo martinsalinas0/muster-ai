@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { User } from '../src/lib/api';
 import {
   addressOf,
+  canAdd,
   canManage,
   isKind,
   personQuery,
@@ -71,10 +72,14 @@ it('lets employees manage customers only', () => {
   expect(canManage(as('owner'), 'employees')).toBe(true);
   expect(canManage(as('admin'), 'contractors')).toBe(true);
   expect(canManage(as('admin'), 'employees')).toBe(false);
-  expect(canManage(as('employee'), 'customers')).toBe(true);
+  expect(canManage(as('employee'), 'customers')).toBe(false);
   expect(canManage(as('employee'), 'employees')).toBe(false);
   expect(canManage(as('employee'), 'contractors')).toBe(false);
   expect(canManage(as('customer'), 'customers')).toBe(false);
+  expect((['owner', 'admin', 'employee', 'contractor', 'customer'] as const).filter((role) => canAdd(as(role)))).toEqual([
+    'owner',
+    'admin',
+  ]);
 });
 
 it('knows the kinds and nothing else', () => {

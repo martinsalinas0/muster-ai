@@ -75,6 +75,7 @@ export async function list(
   companyId: string,
   q: { page: number; pageSize: number; search?: string | undefined },
   vis: Visibility,
+  searchIn: { phone: boolean; email: boolean },
 ): Promise<{ items: Customer[]; total: number }> {
   const where = ['company_id = $1'];
   const params: unknown[] = [];
@@ -85,7 +86,9 @@ export async function list(
   if (q.search) {
     params.push(likePattern(q.search));
     const p = `$${params.length + 1}`;
-    where.push(`(name ILIKE ${p} OR email ILIKE ${p} OR phone ILIKE ${p})`);
+    // Only what the caller may see, or searching would reveal the rest.
+    const columns = ['name', ...(searchIn.email ? ['email'] : []), ...(searchIn.phone ? ['phone'] : [])];
+    where.push(`(${columns.map((column) => `${column} ILIKE ${p}`).join(' OR ')})`);
   }
   const whereSql = where.join(' AND ');
 

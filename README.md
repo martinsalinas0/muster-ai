@@ -97,6 +97,8 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /customers/:id/login | Give a login to a customer who has none (`email`, `password`) |
 | PATCH | /customers/:id | Update a customer (any subset of fields; `null` clears a field) |
 | DELETE | /customers/:id | Delete a customer and its login (409 if it has jobs, invoices, or quotes) |
+| GET | /customer-access | What employees and contractors see of customers: `{ employee: { phone, email, address, notes }, contractor: { phone, email, address } }`; owners and admins only |
+| PATCH | /customer-access/:role | Switch parts on or off for `employee` or `contractor` (any subset); applies at once |
 | GET | /employees | List employees (`page`, `pageSize`, `search`, `isActive=true\|false`) |
 | POST | /employees | Create an employee and their login (`name`, `email`, `password` required) |
 | GET | /employees/:id | Get an employee |
@@ -109,7 +111,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /contractors/:id/login | Give a login to a contractor who has none (`email`, `password`) |
 | PATCH | /contractors/:id | Update a contractor, including `isActive` |
 | DELETE | /contractors/:id | Delete a contractor and their login; their jobs keep no contractor |
-| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`) |
+| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `scheduledFrom`, `scheduledTo`); with either date, only scheduled jobs, earliest first |
 | POST | /jobs | Create a job (`customerId`, `title` required) |
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
@@ -173,11 +175,13 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Action | Owner | Admin | Employee | Contractor | Customer |
 |---|---|---|---|---|---|
 | Dashboard | yes | yes | yes, without money totals | no | no |
-| Customers: read | all | all | all | no | own record |
-| Customers: create, update | yes | yes | yes | no | no |
+| Customers: read | all | all | names, and what is switched on | no | own record |
+| Customers: create, update | yes | yes | no | no | no |
+| Choose what employees and contractors see of customers | yes | yes | no | no | no |
 | Customers: delete | yes | yes | no | no | no |
 | Employees: read | all | all | all | no | no |
-| Employees: create, update, delete | yes | no | no | no | no |
+| Employees: create | yes | yes | no | no | no |
+| Employees: update, delete | yes | no | no | no | no |
 | Employees: choose admins | yes | no | no | no | no |
 | Contractors: read | all | all | all | own record | no |
 | Contractors: create, update, delete | yes | yes | no | no | no |
@@ -203,8 +207,14 @@ another company's data; its records return 404, as if they did not exist.
 
 ## Business rules
 
-Customer and contractor `notes` are internal: owners and employees see them,
-but the field is omitted when a customer or contractor reads their own record.
+Customer and contractor `notes` are internal: the field is omitted when a customer
+or contractor reads their own record.
+
+Owners and admins choose what employees and contractors see of a customer besides
+the name. Employees start with nothing switched on; contractors, who only see
+customers through their own jobs, start with the phone. Notes can be switched on
+for employees only. Fields that are off are left out of the answer, and employees'
+search ignores them.
 
 Job statuses are `new`, `scheduled`, `in_progress`, `completed`, and
 `cancelled`. `completedAt` is set by the server when a job is completed and
@@ -215,7 +225,8 @@ company is refused with 422 `INVALID_REFERENCE`.
 Customers and contractors see only their own jobs. `amountCents` is omitted for
 contractors. The people on a job come with it, depending on who asks: owners and
 employees get `customerName`, `contractorName`, and `assignedEmployeeName`; a
-contractor gets `customerName` and `customerPhone`; a customer gets
+contractor gets `customerName` and, when switched on, `customerPhone`,
+`customerEmail`, and `customerAddress`; a customer gets
 `contractorName` and `assignedEmployeeName`. Customers and contractors can read
 a job's `description`, so internal remarks belong in notes. Job notes are internal until shared: a customer or contractor sees
 only the notes marked visible to them.
