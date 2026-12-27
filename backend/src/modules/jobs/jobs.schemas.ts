@@ -59,6 +59,13 @@ export const updateJobSchema = z
 /** The only change a contractor may make to a job. */
 export const updateJobStatusSchema = z.strictObject({ status: statusSchema });
 
+/** Emails the customer the visit time, or that someone is on the way. */
+export const emailCustomerSchema = z.strictObject({
+  kind: z.enum(['visit', 'on_the_way']),
+  // Required, so an email never gives a time in the wrong zone.
+  timeZone: timeZoneQuery.unwrap(),
+});
+
 export const listJobsSchema = z.strictObject({
   ...paginationShape,
   /** Jobs scheduled at any time from the first moment until just before the second. */
@@ -74,4 +81,5 @@ export const listJobsSchema = z.strictObject({
 export type Repeat = z.output<typeof repeat>;
 export type CreateJobInput = z.output<typeof createJobSchema>;
 export type UpdateJobInput = z.output<typeof updateJobSchema>;
+export type EmailCustomerInput = z.output<typeof emailCustomerSchema>;
 export type ListJobsInput = z.output<typeof listJobsSchema>;

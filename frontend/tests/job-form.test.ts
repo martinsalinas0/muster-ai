@@ -20,6 +20,10 @@ const job: Job = {
   completedAt: null,
   repeat: null,
   nextJobId: null,
+  visitEmailedAt: null,
+  visitEmailedStart: null,
+  visitEmailedEnd: null,
+  onTheWayEmailedAt: null,
   createdAt: '2027-01-01T00:00:00.000Z',
   updatedAt: '2027-01-01T00:00:00.000Z',
 };

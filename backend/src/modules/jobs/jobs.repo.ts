@@ -21,6 +21,10 @@ interface JobRow {
   repeat_unit: Repeat['unit'] | null;
   repeat_time_zone: string | null;
   next_job_id: string | null;
+  visit_emailed_at: Date | null;
+  visit_emailed_start: Date | null;
+  visit_emailed_end: Date | null;
+  on_the_way_emailed_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -41,13 +45,19 @@ export interface Job {
   repeat: Repeat | null;
   /** The visit after this one, once this one is over. */
   nextJobId: string | null;
+  /** When the customer was last emailed about the visit, and the times that email gave. */
+  visitEmailedAt: Date | null;
+  visitEmailedStart: Date | null;
+  visitEmailedEnd: Date | null;
+  onTheWayEmailedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
 const COLUMNS = `id, customer_id, contractor_id, assigned_employee_id, title, description, status,
   scheduled_start, scheduled_end, service_address, amount_cents, completed_at,
-  repeat_every, repeat_unit, repeat_time_zone, next_job_id, created_at, updated_at`;
+  repeat_every, repeat_unit, repeat_time_zone, next_job_id,
+  visit_emailed_at, visit_emailed_start, visit_emailed_end, on_the_way_emailed_at, created_at, updated_at`;
 
 const UPDATABLE: Record<string, string> = {
   customerId: 'customer_id',
@@ -64,6 +74,10 @@ const UPDATABLE: Record<string, string> = {
   repeatEvery: 'repeat_every',
   repeatUnit: 'repeat_unit',
   repeatTimeZone: 'repeat_time_zone',
+  visitEmailedAt: 'visit_emailed_at',
+  visitEmailedStart: 'visit_emailed_start',
+  visitEmailedEnd: 'visit_emailed_end',
+  onTheWayEmailedAt: 'on_the_way_emailed_at',
 };
 
 const repeatColumns = (repeat: Repeat | null) => ({
@@ -97,9 +111,22 @@ const toJob = (r: JobRow): Job => ({
       ? { every: r.repeat_every, unit: r.repeat_unit, timeZone: r.repeat_time_zone }
       : null,
   nextJobId: r.next_job_id,
+  visitEmailedAt: r.visit_emailed_at,
+  visitEmailedStart: r.visit_emailed_start,
+  visitEmailedEnd: r.visit_emailed_end,
+  onTheWayEmailedAt: r.on_the_way_emailed_at,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
+
+type Emailed = Pick<Job, 'visitEmailedAt' | 'visitEmailedStart' | 'visitEmailedEnd' | 'onTheWayEmailedAt'>;
+
+export const NEVER_EMAILED: Emailed = {
+  visitEmailedAt: null,
+  visitEmailedStart: null,
+  visitEmailedEnd: null,
+  onTheWayEmailedAt: null,
+};
 
 /** Restricts a query to jobs of the caller's own customer or contractor record. */
 export type Visibility = { own?: { as: 'customer' | 'contractor'; userId: string } };
@@ -175,7 +202,7 @@ export async function findById(
 export async function insert(
   db: Queryable,
   companyId: string,
-  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'nextJobId'>,
+  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'nextJobId' | keyof Emailed>,
 ): Promise<Job> {
   const { rows } = await tenantQuery<JobRow>(
     db,
@@ -208,7 +235,7 @@ export async function update(
   db: Queryable,
   companyId: string,
   id: string,
-  input: UpdateJobInput & { completedAt?: Date | null },
+  input: UpdateJobInput & Partial<Pick<Job, 'completedAt'> & Emailed>,
 ): Promise<Job | undefined> {
   const { repeat, ...fields } = input;
   const changes = { ...fields, ...(repeat !== undefined && repeatColumns(repeat)) };

@@ -16,6 +16,7 @@ import { WithJob } from '../with-job';
 import { CustomerPhotos, JobPhotos } from './job-photos';
 import { NotePager } from './note-pager';
 import { StatusMenu } from './status-menu';
+import { VisitEmails } from './visit-emails';
 
 /** A job as its customer or contractor sees it. The API leaves out the rest. */
 export function SharedJobDetails({ id, role }: { id: string; role: User['role'] }) {
@@ -36,6 +37,7 @@ function Details({ loaded, role }: { loaded: SharedJob; role: User['role'] }) {
       {role === 'contractor' && (
         <div className="mt-5 space-y-4">
           <StatusMenu job={job} onChanged={setJob} />
+          <VisitEmails job={job} onChanged={setJob} onTheWayOnly />
         </div>
       )}
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2">

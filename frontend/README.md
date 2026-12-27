@@ -28,8 +28,8 @@ The value is fixed when the app is built.
 | `/` | logged in | Home: the dashboard for owners and employees (only owners and admins see money totals); sends customers and contractors to `/jobs` |
 | `/calendar` | owner, admin, employee | Scheduled jobs by day, week, month, or as a list, for everyone or one person. Choosing an empty time starts a new job. Cancelled jobs are left out |
 | `/jobs` | logged in | Jobs (customers and contractors: their own), with search, a status filter, and pages, all kept in the address |
-| `/jobs/new` | owner, admin, employee | Create a job, and its customer if needed; `?start=` and `?end=` fill in a time picked on the calendar |
-| `/jobs/[id]` | logged in | One job, its photos, and its notes; change its status, write notes and choose who sees them. Only owners and admins delete. Customers and contractors get a simpler page with the notes shared with them; contractors can change the status |
+| `/jobs/new` | owner, admin, employee | Create a job, and its customer if needed; `?start=` and `?end=` fill in a time picked on the calendar. Warns when someone is already booked then, and can email the customer the visit time |
+| `/jobs/[id]` | logged in | One job, its photos, and its notes; change its status, write notes and choose who sees them. Only owners and admins delete. Buttons email the customer the visit time or "on my way". Customers and contractors get a simpler page with the notes shared with them; contractors can change the status and say they are on the way |
 | `/jobs/[id]/edit` | owner, admin, employee | Edit a job; only the changed fields are sent |
 | `/invoices` | owner, admin, customer | Invoices (customers: their own, once sent), with search and a status filter |
 | `/invoices/new` | owner, admin | Create a draft; `?job=` or `?quote=` fills it in from a job or an accepted quote |
@@ -63,6 +63,8 @@ The value is fixed when the app is built.
 - `src/lib/dashboard.ts`: the dashboard's data and month names
 - `src/lib/calendar.ts`: the dates each calendar view covers and where a job sits on it. The
   grid is `react-big-calendar`, restyled in `src/app/(app)/calendar/calendar.css`
+- `src/lib/clashes.ts`: finds jobs that book the same person at the same time
+- `src/lib/visits.ts`: which emails about a visit can be sent now
 - `src/lib/job-form.ts`: turns the job form into an API request (prices, times)
 - `src/lib/invoices.ts`: statuses, totals while typing, and the invoice form
 - `src/lib/quotes.ts`: the same for quotes

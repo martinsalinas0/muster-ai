@@ -96,6 +96,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   Filter in SQL so totals do not reveal hidden notes.
 - A job that repeats gets its next one from `createNext` when it is completed or cancelled, in
   the same transaction, and only once (`next_job_id`). There is no scheduler: it would keep Neon awake.
+- Emails about a visit are sent only when someone asks (`POST /jobs/:id/email`), hold only the time
+  and the company's name, and never show the sender the customer's address.
 - Photos: pictures are in a private R2 bucket, reached only through `src/lib/photo-storage.ts`.
   Send them through the API after an access check; never give out an R2 address or make the
   bucket public. A customer never sees a profile photo, or learns that one exists, and sees a
