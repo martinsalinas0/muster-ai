@@ -8,7 +8,7 @@ import { Calendar, dayjsLocalizer, type EventProps, type SlotInfo } from 'react-
 import { Problem } from '@/components/gate';
 import { filterClass } from '@/components/list';
 import { statusColors } from '@/components/status-badge';
-import { buttonClass } from '@/components/ui';
+import { buttonClass, linkClass } from '@/components/ui';
 import {
   NOBODY,
   VIEWS,
@@ -28,6 +28,15 @@ import {
   type CalendarJob,
   type View,
 } from '@/lib/calendar';
+import {
+  awayText,
+  datesText,
+  daysBetween,
+  daysOffPath,
+  visibleAway,
+  type CalendarAway,
+  type DaysOff,
+} from '@/lib/days-off';
 import { formatSchedule, statusNames, type Job } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import type { Person } from '@/lib/people';
@@ -53,6 +62,8 @@ function useWideScreen() {
   );
 }
 
+type CalendarEvent = CalendarJob | CalendarAway;
+
 function Details({ event }: { event: CalendarJob }) {
   return (
     <>
@@ -63,10 +74,23 @@ function Details({ event }: { event: CalendarJob }) {
   );
 }
 
+/** The page of whoever is away. */
+const personHref = ({ employeeId, contractorId }: DaysOff) =>
+  employeeId ? `/employees/${employeeId}` : `/contractors/${contractorId}`;
+
+const hrefOf = (event: CalendarEvent) => ('away' in event ? personHref(event.away) : `/jobs/${event.job.id}`);
+
 const stop = (event: MouseEvent) => event.stopPropagation();
 
 /** A job on the calendar. Between the hours the package makes it a button; elsewhere it needs its own link. */
-function JobEvent({ event, localizer: outsideHours }: EventProps<CalendarJob>) {
+function JobEvent({ event, localizer: outsideHours }: EventProps<CalendarEvent>) {
+  if ('away' in event) {
+    return (
+      <Link href={personHref(event.away)} onClick={stop} className="block truncate text-sm">
+        Away: {event.away.personName}
+      </Link>
+    );
+  }
   if (!outsideHours) return <Details event={event} />;
   return (
     <Link href={`/jobs/${event.job.id}`} onClick={stop} className="block truncate text-sm">
@@ -78,13 +102,19 @@ function JobEvent({ event, localizer: outsideHours }: EventProps<CalendarJob>) {
 
 const components = { event: JobEvent };
 
-const describe = ({ job, workers }: CalendarJob) =>
-  [job.title, job.customerName, workers || 'Not assigned', statusNames[job.status], formatSchedule(job.scheduledStart, job.scheduledEnd)]
+const describe = (event: CalendarEvent) => {
+  if ('away' in event) return awayText(event.away);
+  const { job, workers } = event;
+  return [job.title, job.customerName, workers || 'Not assigned', statusNames[job.status], formatSchedule(job.scheduledStart, job.scheduledEnd)]
     .filter(Boolean)
     .join('\n');
+};
 
-const look = (event: CalendarJob) => ({
-  className: `rounded-sm border-0 border-l-4 ${statusColors[event.job.status]} ${event.workers ? 'border-current/40' : 'border-brand'}`,
+const look = (event: CalendarEvent) => ({
+  className:
+    'away' in event
+      ? 'rounded-sm border-0 bg-stone-200 text-charcoal italic'
+      : `rounded-sm border-0 border-l-4 ${statusColors[event.job.status]} ${event.workers ? 'border-current/40' : 'border-brand'}`,
 });
 
 export function JobCalendar() {
@@ -99,6 +129,9 @@ export function JobCalendar() {
   const { data, error, loading, reload } = useLoad<Job[]>(jobsBetween(range), loadAll);
   const employees = useLoad<Person[]>('/employees', loadAll).data;
   const contractors = useLoad<Person[]>('/contractors', loadAll).data;
+  // The calendar still works without these.
+  const daysOff = useLoad<DaysOff[]>(daysOffPath(daysBetween(range.from, range.to)), loadAll).data;
+  const away = useMemo(() => visibleAway(daysOff ?? [], filters.person), [daysOff, filters.person]);
   const events = useMemo(() => visibleJobs(data ?? [], filters.person), [data, filters.person]);
 
   const href = (change: Partial<CalendarFilters>) => calendarHref({ ...filters, ...change });
@@ -187,13 +220,32 @@ export function JobCalendar() {
           </p>
           <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
             {view === 'list' ? (
-              <DayList jobs={events} from={range.from} />
+              <>
+                {away.length > 0 && (
+                  <section aria-labelledby="away" className="mb-6">
+                    <h3 id="away" className="border-b-2 border-charcoal pb-1 text-lg font-semibold">
+                      Away
+                    </h3>
+                    <ul>
+                      {away.map(({ away: off }) => (
+                        <li key={off.id} className="border-b border-stone-300 px-1 py-3 md:px-3">
+                          <Link href={personHref(off)} className={linkClass}>
+                            {off.personName}
+                          </Link>
+                          , {datesText(off)}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                <DayList jobs={events} from={range.from} />
+              </>
             ) : (
               <div className="job-calendar h-[75dvh] min-h-120">
-                <Calendar<CalendarJob>
+                <Calendar<CalendarEvent>
                   localizer={localizer}
-                  events={events}
-                  titleAccessor={(event) => event.job.title}
+                  events={[...away, ...events]}
+                  titleAccessor={(event) => ('away' in event ? awayText(event.away) : event.job.title)}
                   tooltipAccessor={describe}
                   view={view}
                   views={['day', 'week', 'month']}
@@ -207,12 +259,12 @@ export function JobCalendar() {
                   onNavigate={nothing}
                   onDrillDown={openDay}
                   onSelectSlot={onSlot}
-                  onSelectEvent={({ job }) => router.push(`/jobs/${job.id}`)}
-                  onKeyPressEvent={({ job }, event) => {
+                  onSelectEvent={(event) => router.push(hrefOf(event))}
+                  onKeyPressEvent={(selected, event) => {
                     const { key } = event as unknown as KeyboardEvent;
                     if (key !== 'Enter' && key !== ' ') return;
                     event.preventDefault();
-                    router.push(`/jobs/${job.id}`);
+                    router.push(hrefOf(selected));
                   }}
                   formats={{ dateFormat: 'D', dayFormat: 'ddd D' }}
                   messages={{ showMore: (n) => `${n} more` }}

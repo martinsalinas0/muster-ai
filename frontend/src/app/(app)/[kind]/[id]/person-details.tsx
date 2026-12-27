@@ -19,6 +19,7 @@ import { AdminSwitch } from './admin-switch';
 import { ContractorPapers } from './contractor-papers';
 import { CustomerEquipment } from './customer-equipment';
 import { CustomerWork } from './customer-work';
+import { PersonDaysOff } from './person-days-off';
 import { ProfilePhotos } from './profile-photos';
 import { PersonLogin } from './person-login';
 
@@ -85,6 +86,13 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
                 {person.notes ?? <None>None</None>}
               </p>
             </>
+          )}
+          {kind !== 'customers' && (
+            <PersonDaysOff
+              field={kind === 'employees' ? 'employeeId' : 'contractorId'}
+              personId={person.id}
+              canChange={isManager(user)}
+            />
           )}
           {kind === 'contractors' && isManager(user) && <ContractorPapers contractor={person} />}
           {kind === 'customers' && <CustomerWork customerId={person.id} seesMoney={isManager(user)} />}

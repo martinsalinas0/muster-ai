@@ -1,5 +1,6 @@
 import { ApiError, api } from './api';
 import { findClashes, type Booking, type Clash } from './clashes';
+import { findAway } from './days-off';
 import { fromLocalInput, type JobBody } from './job-form';
 import { paperProblems } from './papers';
 import type { Person } from './people';
@@ -9,10 +10,12 @@ export interface Warnings {
   clashes: Clash[];
   /** The contractor's papers that will have run out. */
   expired: string[];
+  /** Who is away then, in words. */
+  away: string[];
 }
 
-export const NO_WARNINGS: Warnings = { clashes: [], expired: [] };
-export const hasWarnings = ({ clashes, expired }: Warnings) => clashes.length > 0 || expired.length > 0;
+export const NO_WARNINGS: Warnings = { clashes: [], expired: [], away: [] };
+export const hasWarnings = ({ clashes, expired, away }: Warnings) => clashes.length > 0 || expired.length > 0 || away.length > 0;
 
 /** The time and people in a job form. */
 export const bookingOf = (values: Record<string, string | undefined>, id?: string): Booking => ({
@@ -28,13 +31,14 @@ const changesWork = (body: JobBody) => ['scheduledStart', 'scheduledEnd', 'contr
 /** `body` is what changes, and `values` the whole form. */
 export async function findWarnings(body: JobBody, values: Record<string, string | undefined>, id?: string): Promise<Warnings> {
   const booking = bookingOf(values, id);
-  const [clashes, expired] = await Promise.all([
+  const [clashes, away, expired] = await Promise.all([
     findClashes(booking),
+    findAway(booking),
     booking.contractorId && changesWork(body)
       ? findExpired(booking.contractorId, values.scheduledEnd || values.scheduledStart || '')
       : [],
   ]);
-  return { clashes, expired };
+  return { clashes, expired, away };
 }
 
 /** Which of the contractor's papers will have run out by the job. */

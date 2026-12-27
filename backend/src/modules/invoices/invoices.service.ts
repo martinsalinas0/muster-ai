@@ -10,7 +10,7 @@ import { generateOpaqueToken } from '../../lib/tokens.ts';
 import { findDetails } from '../company/company.repo.ts';
 import { findById as findJob } from '../jobs/jobs.repo.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
-import { invoiceEmail } from './invoices.emails.ts';
+import { invoiceEmail, reminderEmail } from './invoices.emails.ts';
 import * as repo from './invoices.repo.ts';
 import type {
   CreateInvoiceInput,
@@ -27,7 +27,7 @@ const visibility = (auth: AuthContext, scope: Scope): repo.Visibility =>
 /** A customer is not told which address their invoice was emailed to. */
 function present<T extends repo.Invoice>(invoice: T, scope: Scope) {
   if (scope === 'all') return invoice;
-  const { customerEmail: _, emailedAt: _at, emailedTo: _to, ...visible } = invoice;
+  const { customerEmail: _, emailedAt: _at, emailedTo: _to, remindedAt: _r, ...visible } = invoice;
   return visible;
 }
 
@@ -202,19 +202,21 @@ export function removePayment({ companyId }: AuthContext, id: string, paymentId:
 
 /**
  * Emails the customer a private link, which replaces any earlier one. A draft
- * becomes sent, but only once the email has left.
+ * becomes sent, but only once the email has left. With a time zone, which decides what
+ * today is, it is a reminder to pay an invoice that is past due.
  */
-export async function email({ companyId }: AuthContext, id: string, to: string) {
+export async function email({ companyId }: AuthContext, id: string, to: string, remindIn?: string) {
   const { token, hash } = generateOpaqueToken();
   const { invoice, previous, noteId, company } = await withTransaction(async (client) => {
     const invoice = await lock(client, companyId, id);
     if (invoice.status === 'void') throw conflict('A void invoice cannot be emailed');
+    if (remindIn && !(await repo.isPastDue(client, companyId, id, remindIn))) throw conflict('Only an unpaid invoice that is past due gets a reminder');
     const noteId = await recordCustomerEmail(client, companyId, id);
     const previous = await repo.setLink(client, companyId, id, hash);
     return { invoice, previous, noteId, company: await findDetails(client, companyId) };
   });
   try {
-    await mailer.send(invoiceEmail(to, company!.name, invoice, token));
+    await mailer.send((remindIn ? reminderEmail : invoiceEmail)(to, company!.name, invoice, token));
   } catch (err) {
     console.error('Could not email an invoice', err);
     await repo.restoreLink(pool, companyId, id, hash, previous);
@@ -227,7 +229,7 @@ export async function email({ companyId }: AuthContext, id: string, to: string) 
       await repo.setStatus(client, companyId, id, 'sent');
       await repo.settle(client, companyId, id);
     }
-    await repo.markEmailed(client, companyId, id, to);
+    await repo.markEmailed(client, companyId, id, to, remindIn !== undefined);
     return load(client, companyId, id);
   });
 }

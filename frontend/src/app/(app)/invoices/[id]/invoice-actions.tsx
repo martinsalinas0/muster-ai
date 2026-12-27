@@ -8,7 +8,7 @@ import { EmailForm } from '@/components/email-form';
 import { PrintButton } from '@/components/print-button';
 import { Button, FormError, buttonClass } from '@/components/ui';
 import { api } from '@/lib/api';
-import type { FullInvoice } from '@/lib/invoices';
+import { shownStatus, type FullInvoice } from '@/lib/invoices';
 import { formatTime } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { PaymentForm } from './payments';
@@ -23,11 +23,12 @@ type Action = keyof typeof done;
 export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; onChanged: (invoice: FullInvoice) => void }) {
   const router = useRouter();
   const status = useRef<HTMLParagraphElement>(null);
-  const [asking, setAsking] = useState<'email' | 'payment' | 'void' | 'delete' | null>(null);
+  const [asking, setAsking] = useState<'email' | 'remind' | 'payment' | 'void' | 'delete' | null>(null);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const path = `/invoices/${invoice.id}`;
+  const pastDue = shownStatus(invoice) === 'overdue';
   const is = (...statuses: FullInvoice['status'][]) => statuses.includes(invoice.status);
 
   async function act(action: Action) {
@@ -50,7 +51,7 @@ export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; o
     }
   }
 
-  function ask(what: 'email' | 'payment' | 'void' | 'delete') {
+  function ask(what: 'email' | 'remind' | 'payment' | 'void' | 'delete') {
     setMessage('');
     setError(null);
     setAsking(what);
@@ -72,6 +73,11 @@ export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; o
         {is('sent') && asking !== 'payment' && (
           <Button inline onClick={() => ask('payment')}>
             Record payment
+          </Button>
+        )}
+        {pastDue && asking !== 'remind' && (
+          <Button kind="secondary" inline onClick={() => ask('remind')}>
+            {invoice.remindedAt ? 'Remind again' : 'Send reminder'}
           </Button>
         )}
         {is('draft', 'sent') && (
@@ -104,6 +110,7 @@ export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; o
           Last emailed to {invoice.emailedTo} on {formatTime(invoice.emailedAt)}.
         </p>
       )}
+      {invoice.remindedAt && <p className="text-stone-600">Last reminded on {formatTime(invoice.remindedAt)}.</p>}
       <FormError>{error}</FormError>
       {asking === 'payment' && (
         <PaymentForm
@@ -127,6 +134,23 @@ export function InvoiceActions({ invoice, onChanged }: { invoice: FullInvoice; o
           onSent={(sent, email) => {
             onChanged(sent);
             setMessage(`Emailed to ${email}`);
+            setAsking(null);
+            status.current?.focus();
+          }}
+        />
+      )}
+      {asking === 'remind' && (
+        <EmailForm<FullInvoice>
+          key="remind"
+          path={`${path}/remind`}
+          defaultEmail={invoice.emailedTo ?? invoice.customerEmail ?? null}
+          submit="Send reminder"
+          extra={{ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }}
+          hint="A polite email with the due date, what is still owed, and a new private link. It replaces any link you sent before."
+          onCancel={() => setAsking(null)}
+          onSent={(sent, email) => {
+            onChanged(sent);
+            setMessage(`Reminder sent to ${email}`);
             setAsking(null);
             status.current?.focus();
           }}

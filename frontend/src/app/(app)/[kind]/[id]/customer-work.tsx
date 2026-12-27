@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Problem, Waiting } from '@/components/gate';
 import { NotePager } from '@/components/note-pager';
 import { StatusBadge } from '@/components/status-badge';
+import { buttonClass } from '@/components/ui';
 import type { Invoice } from '@/lib/invoices';
 import { formatSchedule, workersOf, type Job, type Page } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
@@ -17,12 +18,12 @@ import { QuoteRows } from '../../quotes/quotes-list';
 export function CustomerWork({ customerId, seesMoney }: { customerId: string; seesMoney: boolean }) {
   return (
     <>
-      <List<Job> what="jobs" title="Jobs" customerId={customerId}>
+      <List<Job> what="jobs" title="Jobs" add="New job" customerId={customerId}>
         {(jobs) => <JobRows jobs={jobs} />}
       </List>
       {seesMoney && (
         <>
-          <List<Quote> what="quotes" title="Quotes" customerId={customerId}>
+          <List<Quote> what="quotes" title="Quotes" add="New quote" customerId={customerId}>
             {(quotes) => <QuoteRows quotes={quotes} showCustomer={false} />}
           </List>
           <List<Invoice> what="invoices" title="Invoices" customerId={customerId}>
@@ -37,21 +38,30 @@ export function CustomerWork({ customerId, seesMoney }: { customerId: string; se
 interface ListProps<T> {
   what: 'jobs' | 'quotes' | 'invoices';
   title: string;
+  /** The label of a button that starts one for this customer. */
+  add?: string;
   customerId: string;
   children: (items: T[]) => ReactNode;
 }
 
-function List<T>({ what, title, customerId, children }: ListProps<T>) {
+function List<T>({ what, title, add, customerId, children }: ListProps<T>) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [page, setPage] = useState(1);
   const { data, error, loading, reload } = useLoad<Page<T>>(`/${what}?customerId=${customerId}&pageSize=5&page=${page}`);
   const total = data?.pagination.total ?? 0;
   return (
     <section aria-labelledby={`customer-${what}`} className="mt-8 max-w-3xl">
-      <h2 ref={heading} id={`customer-${what}`} tabIndex={-1} className="text-2xl outline-none">
-        {title}
-        {total > 0 && <span className="ml-2 text-stone-600">{total}</span>}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 ref={heading} id={`customer-${what}`} tabIndex={-1} className="text-2xl outline-none">
+          {title}
+          {total > 0 && <span className="ml-2 text-stone-600">{total}</span>}
+        </h2>
+        {add && (
+          <Link href={`/${what}/new?customer=${customerId}`} className={buttonClass('secondary')}>
+            {add}
+          </Link>
+        )}
+      </div>
       {error ? (
         <Problem message={messageFor(error)} retry={reload} />
       ) : !data ? (

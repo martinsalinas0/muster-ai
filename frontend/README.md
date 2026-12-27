@@ -36,6 +36,7 @@ The value is fixed when the app is built.
 | `/equipment/new` | all but customers | Add equipment for a customer (`?customer=`) or from a job (`?job=`); contractors only from their jobs |
 | `/equipment/[id]`, `/equipment/[id]/edit` | logged in; customers cannot edit | One piece of equipment, its warranty, and the jobs done on it. Only owners and admins delete |
 | `/paperwork` | contractor | Their own license, insurance, and W-9 record, to look at and download |
+| `/profit` | owner, admin | What completed jobs made, by month, job, and customer |
 | `/export` | owner, admin | Download invoices, their lines, payments, and customers for the accountant |
 | `/requests` | owner, admin, customer | Work requests with a status filter, and the public link to copy; only owners switch or replace it. Customers see and send their own |
 | `/requests/new` | customer | Ask for work |
@@ -79,6 +80,8 @@ The value is fixed when the app is built.
 - `src/lib/search.ts` and `src/components/search-box.tsx`: the search in the top bar, for owners,
   admins, and employees
 - `src/lib/job-costs.ts`: what a job cost
+- `src/lib/reports.ts`: the profit report and the wording of what it leaves out
+- `src/lib/days-off.ts`: when people are away, for the warning and the calendar
 - `src/lib/job-history.ts`: the wording of a job's history
 - `src/lib/papers.ts`: contractors' papers, and the wording of what runs out
 - `src/lib/exports.ts`: the files for the accountant and their dates

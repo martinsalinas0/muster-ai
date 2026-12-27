@@ -29,3 +29,24 @@ export function invoiceEmail(
     ].join('\n\n'),
   };
 }
+
+/** For an invoice that is past due. Polite, because a payment may have crossed it. */
+export function reminderEmail(
+  to: string,
+  companyName: string,
+  invoice: Pick<Invoice, 'number' | 'totalCents' | 'paidCents' | 'dueOn'>,
+  token: string,
+): EmailMessage {
+  const company = safeCompanyName(companyName);
+  return {
+    to,
+    subject: `Reminder: invoice #${invoice.number} from ${company}`,
+    text: [
+      `This is a friendly reminder that invoice #${invoice.number} from ${company} was due on ${dateText(invoice.dueOn)}.`,
+      `Still owed: ${moneyText(invoice.totalCents - invoice.paidCents)}`,
+      `See it here:\n${privateLink('invoice', token)}`,
+      'If you already paid, thank you, and please ignore this email.',
+      ...closingLines(company, 'invoice'),
+    ].join('\n\n'),
+  };
+}

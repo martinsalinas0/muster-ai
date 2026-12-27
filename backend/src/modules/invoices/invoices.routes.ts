@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { created, ok } from '../../lib/http.ts';
 import { idParams, parse } from '../../lib/validation.ts';
 import { authenticate, getAuth, requirePermission, requireScope } from '../../middleware/authenticate.ts';
-import { createInvoiceSchema, emailInvoiceSchema, listInvoicesSchema, paymentParams, paymentSchema, updateInvoiceSchema } from './invoices.schemas.ts';
+import { createInvoiceSchema, emailInvoiceSchema, listInvoicesSchema, paymentParams, paymentSchema, remindSchema, updateInvoiceSchema } from './invoices.schemas.ts';
 import * as service from './invoices.service.ts';
 
 export const invoicesRouter = Router();
@@ -39,6 +39,12 @@ for (const action of service.INVOICE_ACTIONS) {
 invoicesRouter.post('/:id/email', requirePermission('invoices:update'), async (req, res) => {
   const { id } = parse(idParams, req.params);
   ok(res, await service.email(getAuth(req), id, parse(emailInvoiceSchema, req.body).email));
+});
+
+invoicesRouter.post('/:id/remind', requirePermission('invoices:update'), async (req, res) => {
+  const { id } = parse(idParams, req.params);
+  const { email, timeZone } = parse(remindSchema, req.body);
+  ok(res, await service.email(getAuth(req), id, email, timeZone));
 });
 
 invoicesRouter.post('/:id/payments', requirePermission('invoices:update'), async (req, res) => {

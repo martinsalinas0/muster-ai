@@ -140,3 +140,55 @@ describe('emailing an invoice', () => {
     ).rejects.toMatchObject({ code: '23505' });
   });
 });
+
+describe('reminding a customer to pay', () => {
+  const remind = (id: string, s = owner, body: object = { email: TO, timeZone: 'UTC' }) => post(`/invoices/${id}/remind`, body, s);
+  const pastDue = async () => {
+    const made = await make('SECRET MESSAGE');
+    await post(`/invoices/${made.id}/send`);
+    await pool.query("UPDATE invoices SET issued_on = '2020-01-01', due_on = '2020-01-31' WHERE id = $1", [made.id]);
+    return made;
+  };
+
+  it('emails what is still owed with a new link, and remembers when', async () => {
+    const { id, number } = await pastDue();
+    await post(`/invoices/${id}/payments`, { amountCents: 23456, receivedOn: '2020-02-01', method: 'cash' });
+    const res = await remind(id);
+    expect(res.status, res.text).toBe(200);
+    expect(res.body.data).toMatchObject({ status: 'sent', emailedTo: TO, remindedAt: expect.any(String) });
+    const sent = sentEmails.at(-1)!;
+    expect(sent.subject).toBe(`Reminder: invoice #${number} from mail-a Services`);
+    expect(sent.text).toContain('January 31, 2020');
+    expect(sent.text).toContain('$1,000.00');
+    for (const typed of ['SECRET MESSAGE', 'Typed text', 'Test customer']) expect(sent.text).not.toContain(typed);
+    expect((await open(lastToken())).status).toBe(200);
+    // An ordinary email later does not count as a reminder.
+    const { remindedAt } = res.body.data;
+    expect((await email(id)).body.data.remindedAt).toBe(remindedAt);
+    expect(JSON.stringify((await request(app).get(`/invoices/${id}`).set(bearer(customer))).body)).not.toContain('remindedAt');
+  });
+
+  it('refuses one that is not past due, and leaves no trace when the email fails', async () => {
+    const draft = await make();
+    expect((await remind(draft.id)).status).toBe(409);
+    await post(`/invoices/${draft.id}/send`);
+    await pool.query("UPDATE invoices SET issued_on = '2020-01-01', due_on = (now() AT TIME ZONE 'UTC')::date WHERE id = $1", [draft.id]);
+    expect((await remind(draft.id)).status).toBe(409);
+    const { id } = await pastDue();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(mailer, 'send').mockRejectedValueOnce(new Error('down'));
+    expect((await remind(id)).status).toBe(502);
+    expect((await request(app).get(`/invoices/${id}`).set(bearer(owner))).body.data.remindedAt).toBeNull();
+    await post(`/invoices/${id}/payments`, { amountCents: 123456, receivedOn: '2020-02-01', method: 'cash' });
+    expect((await remind(id)).status).toBe(409);
+  });
+
+  it('is only for managers of the same company', async () => {
+    const { id } = await pastDue();
+    const employee = await createUserAndLogin(owner.companyId, 'employee');
+    expect((await remind(id, other)).status).toBe(404);
+    expect((await remind(id, customer)).status).toBe(403);
+    expect((await remind(id, employee)).status).toBe(403);
+    expect((await remind(id, owner, { email: TO, timeZone: 'nowhere' })).status).toBe(400);
+  });
+});

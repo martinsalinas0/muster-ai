@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, profit report, days off, payment reminders, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -134,6 +134,10 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   staff read it. A new way to create or change a job must record it too.
 - Job costs and profit (`modules/job-costs`) are for owners and admins only. Never put them in the
   history, a job's own answer, or anything else that employees, contractors, or customers get.
+- The profit report (`modules/reports`) has the same permission as job costs.
+- Days off (`modules/days-off`) never store a reason. Owners and admins change them, employees see
+  them, and contractors and customers do not. They warn, and never block a job.
+- Payment reminders are sent only when someone asks (`POST /invoices/:id/remind`), never by themselves.
 - `modules/search` only calls the lists' own services, for lists the caller may see in full.
 - Quotes follow the same access rules as invoices, and customers may also accept or
   decline their own. Accepting creates the job in the same transaction and must name

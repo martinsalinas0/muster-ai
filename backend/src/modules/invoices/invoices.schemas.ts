@@ -52,6 +52,8 @@ export const updateInvoiceSchema = z
 
 /** Where to send an invoice. Often, but not always, the customer's contact email. */
 export const emailInvoiceSchema = z.strictObject({ email: emailSchema });
+/** The time zone decides whether the invoice is past due. */
+export const remindSchema = z.strictObject({ email: emailSchema, timeZone: timeZoneQuery });
 
 export const PAYMENT_METHODS = ['cash', 'check', 'card', 'bank_transfer', 'other'] as const;
 

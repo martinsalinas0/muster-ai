@@ -16,12 +16,19 @@ import { customerOf, quoteFrom, type WorkRequest } from '@/lib/work-requests';
 
 const DAYS_VALID = 30;
 
+interface Props {
+  quote?: FullQuote;
+  request?: WorkRequest;
+  /** Who a new quote is for, when it was started from their page. */
+  startCustomer?: Person;
+}
+
 /** Creates a quote, perhaps from a work request, or edits the given one. */
-export function QuoteForm({ quote, request }: { quote?: FullQuote; request?: WorkRequest }) {
+export function QuoteForm({ quote, request, startCustomer }: Props) {
   const router = useRouter();
   const element = useRef<HTMLFormElement>(null);
   const [customer, setCustomer] = useState<Person | null>(() =>
-    quote ? { id: quote.customerId, name: quote.customerName } : request ? customerOf(request) : null,
+    quote ? { id: quote.customerId, name: quote.customerName } : request ? customerOf(request) : (startCustomer ?? null),
   );
   const [asked] = useState(() => request && quoteFrom(request));
   const [lines, setLines] = useState(() =>
@@ -114,7 +121,7 @@ export function QuoteForm({ quote, request }: { quote?: FullQuote; request?: Wor
         <div className="grid gap-3 sm:grid-cols-2">
           <Button pending={form.pending || saved}>{quote ? 'Save changes' : 'Save draft'}</Button>
           <Link
-            href={quote ? `/quotes/${quote.id}` : request ? `/requests/${request.id}` : '/quotes'}
+            href={quote ? `/quotes/${quote.id}` : request ? `/requests/${request.id}` : startCustomer ? `/customers/${startCustomer.id}` : '/quotes'}
             className={buttonClass('secondary')}>
             Cancel
           </Link>
