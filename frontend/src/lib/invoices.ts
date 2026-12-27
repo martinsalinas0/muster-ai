@@ -234,19 +234,22 @@ export function readPaymentForm(
   return Object.keys(errors).length > 0 ? { errors } : { body: { amountCents, receivedOn, method, reference } };
 }
 
+/** Invoices that money was received for this month. A filter, never a status. */
+export const PAID_THIS_MONTH = 'paid_this_month';
+
 export interface InvoiceFilters {
   search: string;
-  status: ShownStatus | '';
+  status: ShownStatus | typeof PAID_THIS_MONTH | '';
   page: number;
 }
 
 /** Reads the filters from a page address, ignoring anything that makes no sense. */
 export function readInvoiceFilters(params: { get(name: string): string | null }): InvoiceFilters {
   const page = params.get('page') ?? '';
-  const status = params.get('status') as ShownStatus | null;
+  const status = params.get('status') as ShownStatus | typeof PAID_THIS_MONTH | null;
   return {
     search: (params.get('search') ?? '').trim().slice(0, 200),
-    status: status && INVOICE_STATUSES.includes(status) ? status : '',
+    status: status && (status === PAID_THIS_MONTH || INVOICE_STATUSES.includes(status)) ? status : '',
     page: /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1,
   };
 }
@@ -265,9 +268,9 @@ const withQuery = (params: URLSearchParams) => (params.size > 0 ? `/invoices?${p
 export const invoicesHref = (filters: Partial<InvoiceFilters>) =>
   withQuery(invoiceParams({ search: '', status: '', page: 1, ...filters }));
 
-/** The same for the API, which needs the time zone to know what is past due. */
+/** The same for the API, which needs the time zone to know today's date. */
 export function invoicesPath(filters: InvoiceFilters, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone): string {
   const params = invoiceParams(filters);
-  if (filters.status === 'overdue' && timeZone) params.set('timeZone', timeZone);
+  if ((filters.status === 'overdue' || filters.status === PAID_THIS_MONTH) && timeZone) params.set('timeZone', timeZone);
   return withQuery(params);
 }

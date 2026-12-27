@@ -9,6 +9,8 @@ import { linkClass } from '@/components/ui';
 import { formatDay, formatMoney, formatSchedule, repeatText, type Job } from '@/lib/jobs';
 import type { Kind } from '@/lib/people';
 import { WithJob } from '../with-job';
+import { JobChecklist } from './job-checklist';
+import { JobEquipment } from './job-equipment';
 import { JobClashes } from '../clash-notice';
 import { JobActions } from './job-actions';
 import { JobInvoices } from './job-invoices';
@@ -80,6 +82,8 @@ function Details({ loaded }: { loaded: Job }) {
       <p className="mt-2 max-w-prose text-lg break-words whitespace-pre-line">
         {job.description ?? <span className="text-stone-600">None</span>}
       </p>
+      <JobChecklist jobId={job.id} canChange />
+      <JobEquipment jobId={job.id} customerId={job.customerId} />
       <UserOnly>{({ user }) => isManager(user) && <JobInvoices jobId={job.id} />}</UserOnly>
       <JobPhotos jobId={job.id} customerId={job.customerId} />
       <JobNotes job={job} />

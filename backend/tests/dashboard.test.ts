@@ -72,6 +72,25 @@ describe('GET /dashboard', () => {
     expect(needsAttention[1]).toMatchObject({ isLate: false, isUnassigned: true });
   });
 
+  it('counts what the job lists show', async () => {
+    const { counts, completed } = (await get(owner)).body.data;
+    const list = async (view: string, who: Session = owner) =>
+      (await request(app).get('/jobs').query({ view, timeZone: 'UTC', pageSize: '100' }).set(bearer(who))).body.data;
+    const expected = { ...counts, needs_attention: counts.needsAttention, completed_this_month: completed.at(-1).jobs };
+    for (const view of ['today', 'late', 'unassigned', 'needs_attention', 'completed_this_month']) {
+      const { items, pagination } = await list(view);
+      expect([view, pagination.total]).toEqual([view, expected[view]]);
+      expect(items).toHaveLength(pagination.total);
+    }
+    expect(titles((await list('late')).items)).toEqual(['Late']);
+    expect((await list('open')).pagination.total).toBe(counts.new + counts.scheduled + counts.inProgress);
+    // Each caller still gets only what they may see.
+    expect(titles((await list('late', contractor)).items)).toEqual(['Late']);
+    expect((await list('today', contractor)).items).toEqual([]);
+    expect((await list('needs_attention', other)).items).toEqual([]);
+    expect((await request(app).get('/jobs?view=secret').set(bearer(owner))).status).toBe(400);
+  });
+
   it('adds up completed jobs by month, beyond 32 bits', async () => {
     const { completed, money } = (await get(owner)).body.data;
     expect(completed).toHaveLength(6);
@@ -118,6 +137,8 @@ describe('GET /dashboard', () => {
       overdueCents: 100,
       paidThisMonthCents: 80,
     });
+    const paid = await request(app).get('/invoices?status=paid_this_month&timeZone=UTC').set(bearer(owner));
+    expect(paid.body.data.items.map((i: { number: number }) => i.number)).toEqual([4, 1]);
   });
 
   it('counts customers and active people', async () => {

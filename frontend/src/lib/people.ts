@@ -1,4 +1,5 @@
 import type { User } from './api';
+import type { Expiry } from './papers';
 import { isManager } from './roles';
 
 /** The three kinds of people, by the address of their pages and their API. */
@@ -32,10 +33,12 @@ export interface Person {
   postalCode?: string | null;
   notes?: string | null;
   isActive?: boolean;
+  /** Contractors only: when their license or insurance runs out. */
+  expiries?: Expiry[];
   createdAt?: string;
 }
 
-type TextField = Exclude<keyof Person, 'id' | 'name' | 'userId' | 'role' | 'isActive' | 'createdAt'>;
+type TextField = Exclude<keyof Person, 'id' | 'name' | 'userId' | 'role' | 'isActive' | 'expiries' | 'createdAt'>;
 
 interface FieldInfo {
   name: TextField;
@@ -82,7 +85,7 @@ export const KINDS: Record<Kind, KindInfo> = {
       notes,
     ],
     canDeactivate: false,
-    deleting: 'Any login they have is deleted too. This cannot be undone.',
+    deleting: 'Any login, photos, and equipment records they have are deleted too. This cannot be undone.',
   },
   employees: {
     title: 'Employees',
@@ -111,7 +114,7 @@ export const KINDS: Record<Kind, KindInfo> = {
     ],
     canDeactivate: true,
     deleting:
-      'Any login they have is deleted too, and their jobs keep no contractor. To keep them on past jobs, deactivate them instead. This cannot be undone.',
+      'Any login and paperwork they have are deleted too, and their jobs keep no contractor. To keep them on past jobs, deactivate them instead. This cannot be undone.',
   },
 };
 

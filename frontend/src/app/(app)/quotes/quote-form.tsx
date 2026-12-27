@@ -12,17 +12,21 @@ import { dayFromNow, startLines, taxText } from '@/lib/invoices';
 import type { Person } from '@/lib/people';
 import { readQuoteForm, type FullQuote } from '@/lib/quotes';
 import { useForm } from '@/lib/use-form';
+import { customerOf, quoteFrom, type WorkRequest } from '@/lib/work-requests';
 
 const DAYS_VALID = 30;
 
-/** Creates a quote, or edits the given one. */
-export function QuoteForm({ quote }: { quote?: FullQuote }) {
+/** Creates a quote, perhaps from a work request, or edits the given one. */
+export function QuoteForm({ quote, request }: { quote?: FullQuote; request?: WorkRequest }) {
   const router = useRouter();
   const element = useRef<HTMLFormElement>(null);
   const [customer, setCustomer] = useState<Person | null>(() =>
-    quote ? { id: quote.customerId, name: quote.customerName } : null,
+    quote ? { id: quote.customerId, name: quote.customerName } : request ? customerOf(request) : null,
   );
-  const [lines, setLines] = useState(() => startLines(quote));
+  const [asked] = useState(() => request && quoteFrom(request));
+  const [lines, setLines] = useState(() =>
+    startLines(quote).map((line) => (asked ? { ...line, description: asked.line } : line)),
+  );
   const [tax, setTax] = useState(() => taxText(quote?.taxMillipercent ?? 0));
   // Stays true while the next page opens, so a quote is not created twice.
   const [saved, setSaved] = useState(false);
@@ -34,7 +38,10 @@ export function QuoteForm({ quote }: { quote?: FullQuote }) {
     if ('errors' in read) throw new ApiError(0, 'VALIDATION_ERROR', 'Invalid form', read.errors);
     const { id } = quote
       ? await api.request<FullQuote>('PATCH', `/quotes/${quote.id}`, read.body)
-      : await api.request<FullQuote>('POST', '/quotes', read.body);
+      : await api.request<FullQuote>('POST', '/quotes', {
+          ...read.body,
+          ...(request && { workRequestId: request.id }),
+        });
     setSaved(true);
     router.replace(`/quotes/${id}`);
   });
@@ -72,7 +79,7 @@ export function QuoteForm({ quote }: { quote?: FullQuote }) {
           name="title"
           maxLength={200}
           autoComplete="off"
-          defaultValue={quote?.title}
+          defaultValue={quote?.title ?? asked?.title}
           hint="For example: Replace water heater. An accepted quote becomes a job with this title, and its lines as the description. Contractors on the job see both, but never the prices."
           error={form.fields.title}
         />
@@ -106,7 +113,9 @@ export function QuoteForm({ quote }: { quote?: FullQuote }) {
         <FormError>{form.message}</FormError>
         <div className="grid gap-3 sm:grid-cols-2">
           <Button pending={form.pending || saved}>{quote ? 'Save changes' : 'Save draft'}</Button>
-          <Link href={quote ? `/quotes/${quote.id}` : '/quotes'} className={buttonClass('secondary')}>
+          <Link
+            href={quote ? `/quotes/${quote.id}` : request ? `/requests/${request.id}` : '/quotes'}
+            className={buttonClass('secondary')}>
             Cancel
           </Link>
         </div>

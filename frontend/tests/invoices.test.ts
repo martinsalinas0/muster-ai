@@ -138,6 +138,7 @@ describe('filters', () => {
 
   it('send the time zone only when it matters', () => {
     expect(invoicesPath({ search: '', status: 'overdue', page: 1 }, 'UTC')).toBe('/invoices?status=overdue&timeZone=UTC');
+    expect(invoicesPath({ search: '', status: 'paid_this_month', page: 1 }, 'UTC')).toBe('/invoices?status=paid_this_month&timeZone=UTC');
     expect(invoicesPath({ search: '', status: 'paid', page: 1 }, 'UTC')).toBe('/invoices?status=paid');
   });
 });

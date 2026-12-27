@@ -85,7 +85,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /auth/change-email | Change your own login email (`currentPassword`, `email`); returns a new session |
 | GET | /auth/me | Current user, company, and linked employee/contractor/customer profile |
 | PATCH | /auth/me | Change your own name (`firstName`, `lastName`); owners only, others are renamed on their record |
-| GET | /auth/company | The company's name, address, phone, email, logo, and `emailAdminsOnQuoteAnswer`; owners only |
+| GET | /auth/company | The company's name, address, phone, email, logo, and `emailAdminsOnQuoteAnswer` (which also covers new work requests); owners only |
 | PATCH | /auth/company | Change any of them (`name`, `address`, `phone`, `email`, `logo`, `emailAdminsOnQuoteAnswer`); owners only |
 | GET | /users/:id | A person's login email and role; `:id` is the `userId` on their record |
 | POST | /users/:id/reset-link | Email a person a reset link |
@@ -112,16 +112,40 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /contractors/:id/login | Give a login to a contractor who has none (`email`, `password`) |
 | PATCH | /contractors/:id | Update a contractor, including `isActive` |
 | DELETE | /contractors/:id | Delete a contractor and their login; their jobs keep no contractor |
-| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `scheduledFrom`, `scheduledTo`); with either date, only scheduled jobs, earliest first |
-| POST | /jobs | Create a job (`customerId`, `title` required) |
+| GET | /contractors/:contractorId/papers | List a contractor's licenses, insurance, and W-9 (`page`, `pageSize`) |
+| POST | /contractors/:contractorId/papers | Add one: `kind` `license` or `insurance` with `number`, `issuer`, `expiresOn`, or `kind` `w9` with only `receivedOn`; 409 for a second W-9 |
+| PATCH | /contractors/:contractorId/papers/:paperId | Change any of these but its `kind` |
+| DELETE | /contractors/:contractorId/papers/:paperId | Delete it and its copy |
+| PUT | /contractors/:contractorId/papers/:paperId/file | Add or replace the copy; the body is the file itself, `image/jpeg` or `application/pdf`, up to 10 MB. 409 for a W-9 |
+| GET | /contractors/:contractorId/papers/:paperId/file | Download the copy |
+| DELETE | /contractors/:contractorId/papers/:paperId/file | Delete only the copy |
+| GET | /my/papers, /my/papers/:paperId/file | The same for the contractor who is logged in, to look at |
+| GET | /exports/:kind | A CSV file, not JSON: `invoices`, `invoice-lines`, or `payments` (`from` and `to`, both included, at most two years), or `customers` |
+| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `equipmentId`, `view`, `timeZone`, `scheduledFrom`, `scheduledTo`); with either date, only scheduled jobs, earliest first |
+| POST | /jobs | Create a job (`customerId`, `title` required); `workRequestId` answers a work request with it, and `checklistId` copies a saved checklist onto it |
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
 | POST | /jobs/:id/email | Email the customer (`kind`: `visit` or `on_the_way`, and `timeZone`); contractors may send only `on_the_way`, on jobs assigned to them |
-| DELETE | /jobs/:id | Delete a job and its notes |
+| DELETE | /jobs/:id | Delete a job with its notes, photos, and checklist |
+| GET | /checklists | List the saved checklists by name (`page`, `pageSize`) |
+| POST | /checklists | Save one (`name`, and `items`, 1 to 50 steps); 409 if the name is taken |
+| GET | /checklists/:id | Get one |
+| PATCH | /checklists/:id | Change `name` or `items`; jobs that have it stay as they are |
+| DELETE | /checklists/:id | Delete one; jobs that have it keep their steps |
+| GET | /jobs/:jobId/checklist | List the steps of a job in order, with `doneAt` and `doneByName` (`page`, `pageSize`) |
+| POST | /jobs/:jobId/checklist | Add one step (`text`) or a copy of a saved list (`checklistId`); 409 above 100 steps |
+| PATCH | /jobs/:jobId/checklist/:itemId | Tick or untick a step (`isDone`) |
+| DELETE | /jobs/:jobId/checklist/:itemId | Remove a step |
+| GET | /equipment | List the equipment the caller may see (`page`, `pageSize`, `customerId`, `jobId`) |
+| POST | /equipment | Add equipment (`name`, and either `customerId` or `jobId`, which also links it to that job; optional `make`, `model`, `serialNumber`, `location`, `installedOn`, `warrantyUntil`, `notes`); contractors use `jobId` and cannot send `notes` |
+| GET | /equipment/:id | Get one |
+| PATCH | /equipment/:id | Change any of these but its customer; staff can also set `isActive` to `false` when it is no longer in use |
+| DELETE | /equipment/:id | Delete it, and take it off every job |
+| PUT | /jobs/:jobId/equipment | Choose which of the customer's equipment the job is about (`equipmentIds`, replacing any before) |
 | GET | /price-list | List services and parts by name (`page`, `pageSize`, `search`, `kind=service\|part`, `isActive=true\|false`) |
 | POST | /price-list | Add one (`kind`, `name`, `unitPriceCents`; optional `taxable`, true unless given); 409 if the name is already there |
 | PATCH | /price-list/:id | Change `name`, `unitPriceCents`, `taxable`, or `isActive`; `false` takes it off the list, and nothing is ever deleted |
-| GET | /invoices | List invoices (`page`, `pageSize`, `search` by number or customer, `status`, `customerId`, `jobId`); `status=overdue` uses `timeZone` |
+| GET | /invoices | List invoices (`page`, `pageSize`, `search` by number or customer, `status`, `customerId`, `jobId`); `status=overdue` and `status=paid_this_month` use `timeZone` |
 | POST | /invoices | Create a draft (`customerId`, `issuedOn`, `dueOn`, `items` required; optional `jobId`, `taxMillipercent`, `depositCents`, `message`) |
 | GET | /invoices/:id | Get an invoice with its items |
 | PATCH | /invoices/:id | Edit a draft or an unpaid invoice; `items` replaces all lines |
@@ -133,7 +157,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /invoices/:id/void | Void a sent invoice that has no payments |
 | DELETE | /invoices/:id | Delete a draft |
 | GET | /quotes | List quotes (`page`, `pageSize`, `search` by number, title, or customer, `status`, `customerId`, `jobId`); `status=expired` uses `timeZone` |
-| POST | /quotes | Create a draft (`customerId`, `title`, `issuedOn`, `expiresOn`, `items` required; optional `taxMillipercent`, `depositCents`, `message`) |
+| POST | /quotes | Create a draft (`customerId`, `title`, `issuedOn`, `expiresOn`, `items` required; optional `taxMillipercent`, `depositCents`, `message`, and `workRequestId`, the work request it answers) |
 | GET | /quotes/:id | Get a quote with its items |
 | PATCH | /quotes/:id | Edit a quote that is not accepted; `items` replaces all lines, and a declined quote becomes a draft again |
 | POST | /quotes/:id/email | Email the customer a private link (`email`); marks a draft as sent and replaces any earlier link |
@@ -143,6 +167,16 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | DELETE | /quotes/:id | Delete a draft |
 | POST | /public/quote | See a quote with the `token` from a private link; no login |
 | POST | /public/quote/accept, /public/quote/decline | Answer it (`token`, `revision`); no login |
+| GET | /work-requests | List work requests (`page`, `pageSize`, `status`) |
+| POST | /work-requests | Ask for work from a customer login (`description`, optional `preferredTime`) |
+| GET | /work-requests/:id | Get one; owners and admins also get `matches`, customers with the same email or phone |
+| PATCH | /work-requests/:id | Decline it, or put it back (`status`: `declined` or `new`); 409 once it has a job or quote |
+| POST | /work-requests/:id/customer | Say who it is from: `{ customerId }`, or `{ create: true }` to add them with the details they typed |
+| DELETE | /work-requests/:id | Delete one; what was made from it stays |
+| GET | /work-requests/link | The public link: `isOn` and `url` |
+| PATCH | /work-requests/link | Switch it with `isOn`, or stop the old one with `replace: true`; owners only |
+| POST | /public/request/form | The name, phone, and logo behind a link (`code`); no login |
+| POST | /public/request | Ask for work through a link (`code`, a name, `phone` or `email`, `addressLine1`, `description`); no login |
 | GET | /jobs/:jobId/notes | List a job's notes (`page`, `pageSize`) |
 | POST | /jobs/:jobId/notes | Add a note (`body` required; optional `visibleToCustomer`, `visibleToContractor`) |
 | PATCH | /jobs/:jobId/notes/:noteId | Edit a note or change who can see it |
@@ -176,10 +210,10 @@ JSON fields are camelCase. Unknown fields are rejected.
 | 401 | `ACCOUNT_DISABLED` | The employee or contractor has been deactivated |
 | 403 | `FORBIDDEN` | The role can never perform this action |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to the caller |
-| 409 | `CONFLICT` | Duplicate email, a customer that still has jobs, invoices, or quotes, an invoice or quote whose status does not allow the action, a quote that expired or changed since it was read, a deactivated person, or a person who already has a login |
+| 409 | `CONFLICT` | Duplicate email, a customer that still has jobs, invoices, or quotes, an invoice or quote whose status does not allow the action, a quote that expired or changed since it was read, a deactivated person, a person who already has a login, or a work request that was already answered |
 | 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB, or a photo over 5 MB |
-| 422 | `INVALID_REFERENCE` | A job, invoice, or quote refers to a record that is not in the company, or an invoice to another customer's job |
-| 429 | `RATE_LIMITED` | Too many auth requests, reset links to one person, or emails to customers |
+| 422 | `INVALID_REFERENCE` | A job, invoice, quote, or work request refers to a record that is not in the company, or an invoice to another customer's job |
+| 429 | `RATE_LIMITED` | Too many auth requests, reset links to one person, emails to customers, or work requests |
 | 500 | `INTERNAL_ERROR` | Unexpected error; details are only logged on the server |
 | 502 | `PHOTO_STORAGE_FAILED` | Cloudflare R2 did not answer or refused |
 | 503 | `PHOTOS_NOT_SET_UP` | The `R2_` settings are missing |
@@ -203,6 +237,9 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Employees: choose admins | yes | no | no | no | no |
 | Contractors: read | all | all | all | own record | no |
 | Contractors: create, update, delete | yes | yes | no | no | no |
+| Contractor paperwork: read | all | all | only what expires and when | own | no |
+| Contractor paperwork: add, change, delete | yes | yes | no | no | no |
+| Export files for the accountant | yes | yes | no | no | no |
 | Jobs: read | all | all | all | assigned jobs | own jobs |
 | Jobs: create, update | yes | yes | yes | no | no |
 | Jobs: change status | yes | yes | yes | assigned jobs | no |
@@ -217,12 +254,23 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Job photos: see | all | all | all | all, on assigned jobs | shared, on own jobs |
 | Job photos: add | yes | yes | yes | on assigned jobs | no |
 | Job photos: change, delete | all | all | their own | their own | no |
+| Saved checklists: read | all | all | all | no | no |
+| Saved checklists: create, update, delete | yes | yes | no | no | no |
+| Job checklist: read, tick | yes | yes | yes | on assigned jobs | no |
+| Job checklist: add and remove steps | yes | yes | yes | no | no |
+| Equipment: read | all | all | all | linked to assigned jobs, without notes | own, without notes |
+| Equipment: add, update | yes | yes | yes | on assigned jobs, without notes | no |
+| Equipment: link to a job, delete | yes | yes | no | no | no |
 | Price list: read, change | yes | yes | no | no | no |
 | Invoices: read | all | all | no | no | own, once sent |
 | Invoices: create, update, send, record payments, void, delete drafts | yes | yes | no | no | no |
 | Quotes: read | all | all | no | no | own, once sent |
 | Quotes: create, update, send, delete drafts | yes | yes | no | no | no |
 | Quotes: accept, decline | yes | yes | no | no | own, once sent |
+| Work requests: read | all | all | no | no | own |
+| Work requests: send from a login | no | no | no | no | yes |
+| Work requests: answer, delete, copy the link | yes | yes | no | no | no |
+| Work requests: switch or replace the link | yes | no | no | no | no |
 | Own login: change password, email | yes | yes | yes | yes | yes |
 | Own name (others are renamed on their record) | yes | no | no | no | no |
 | Company name, details, and logo | yes | no | no | no | no |
@@ -250,7 +298,7 @@ company is refused with 422 `INVALID_REFERENCE`.
 
 A job can repeat: `repeat` is `{ every, unit, timeZone }`, with `unit` `week`, `month`, or
 `year`, and needs a `scheduledStart`. Completing or cancelling the job creates the next
-one, with the same details, attached profile photos, and time of day, at the first coming
+one, with the same details, attached profile photos, checklist (unticked), equipment still in use, and time of day, at the first coming
 date in that rhythm; `nextJobId` then points to it. Nothing runs in the background, so only
 one coming visit exists at a time. A visit on the 31st
 moves to an earlier day in a shorter month, and stays there. To stop, set `repeat` to `null` or delete the coming job.
@@ -280,6 +328,31 @@ Whoever adds a photo to a job chooses whether the customer sees it. A job that m
 to another customer loses its profile photos, and its own photos stop being shared.
 Deleting a job or customer deletes their pictures too. A job holds up to 100 photos
 and a profile 500.
+
+A saved checklist is copied onto a job, never linked, so changing or deleting it leaves
+jobs alone. A ticked step keeps who ticked it first, and when. A job can be completed with
+steps left: the web app warns, and the API allows it. Customers are never told of checklists.
+
+Equipment belongs to one customer for good. Linking it to a job shows it to the job's
+contractor, for as long as the job is theirs. Its `notes` are left out for contractors and
+customers, and customers are not told who changed it. `warrantyUntil` is the last day of the
+warranty. A job that moves to another customer loses its equipment, but keeps its steps. A
+customer can have up to 200 pieces, and deleting the customer deletes them.
+
+A contractor's licenses and insurance have an `expiresOn`, the last day they count, and a
+copy in the private bucket. Employees get only `expiries` (`kind`, `expiresOn`) with a
+contractor. The web app warns when a paper runs out before a job, and the API allows it. A
+W-9 is never stored, only the day it was received: it shows a Social Security number.
+Replacing or deleting a copy, or deleting the contractor, removes the file.
+
+Exports go by invoice date, and payments by the day received. Drafts are left out. Void
+invoices are listed with amounts of 0.00, so sums stay right. Text that a spreadsheet would
+run as a formula gets a `'` in front. Customers' `notes` are left out.
+
+The dashboard's cards open the lists they count, with `view` on `GET /jobs` (`today`, `late`,
+`unassigned`, `needs_attention`, `open`, `completed_this_month`) and `status=paid_this_month`
+on `GET /invoices`, for any invoice that got a payment this month. Both use `timeZone`.
+Owners and admins also get `papers`, what has expired or expires within 30 days.
 
 On the dashboard, a job needs attention when it is open (`new`, `scheduled`, or
 `in_progress`) and either its last scheduled day has passed or nobody is
@@ -342,6 +415,18 @@ login address. Active admins get it too if the owner turns on
 and a link that needs a login. An answer the company records itself sends nothing.
 If the email fails, the answer still counts. The new job shows up on the dashboard
 as needing attention, because nobody is assigned to it yet.
+
+People ask for work at `APP_URL/request/<code>`, without a login, while the owner has the
+link switched on; it starts off. The code is public on purpose, so it is stored as it is.
+An unknown, replaced, or switched off link gives the same 404. A request is `new`,
+`accepted`, or `declined`. It becomes accepted when a job or quote is created with its
+`workRequestId`, in the same step and only once. If that job or quote is deleted, it can
+be put back to `new`. A request sent from a customer's login always stays that customer's.
+
+One address can send 5 requests an hour through links, a link takes 100 a day, and a
+customer login 20. Whatever fills in the hidden `website` field gets a normal answer but
+is not saved. Owners, and admins under `emailAdminsOnQuoteAnswer`, get an email with only
+a link to the request, for at most 20 requests a day. The sender is never emailed.
 
 Every email is sent as HTML with a clickable link, and as plain text for mail
 programs that need it. Only addresses under `APP_URL` become links.

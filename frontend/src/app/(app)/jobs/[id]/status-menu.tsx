@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { FormError, Select } from '@/components/ui';
+import { Button, FormError, Select } from '@/components/ui';
 import { api } from '@/lib/api';
+import { loadSteps, untickedText } from '@/lib/checklists';
 import { JOB_STATUSES, statusNames, type JobStatus, type SharedJob } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 
@@ -18,13 +19,23 @@ export function StatusMenu<T extends SharedJob>({ job, onChanged, children }: Pr
   const [saving, setSaving] = useState<JobStatus | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // What is left on the checklist, while asking whether to complete the job anyway.
+  const [left, setLeft] = useState('');
 
-  async function change(status: JobStatus) {
+  async function change(status: JobStatus, anyway = false) {
     if (saving) return;
     setSaving(status);
     setNote('');
     setError(null);
+    setLeft('');
     try {
+      if (status === 'completed' && !anyway) {
+        const unticked = untickedText(await loadSteps(job.id));
+        if (unticked) {
+          setLeft(unticked);
+          return;
+        }
+      }
       const saved = await api.request<T>('PATCH', `/jobs/${job.id}`, { status });
       onChanged(saved);
       setNote(saved.nextJobId && !job.nextJobId ? 'Status saved, and the next job created' : 'Status saved');
@@ -41,7 +52,7 @@ export function StatusMenu<T extends SharedJob>({ job, onChanged, children }: Pr
         <div className="w-full sm:w-56">
           <Select
             label="Change status"
-            value={saving ?? job.status}
+            value={saving ?? (left ? 'completed' : job.status)}
             aria-busy={saving !== null}
             onChange={(e) => change(e.target.value as JobStatus)}
           >
@@ -57,6 +68,19 @@ export function StatusMenu<T extends SharedJob>({ job, onChanged, children }: Pr
           {saving ? 'Saving...' : note}
         </p>
       </div>
+      {left && (
+        <div role="alert" className="space-y-3 rounded-sm border-2 border-orange-700 bg-orange-50 p-4">
+          <p className="text-lg font-semibold">{left} on the checklist. The job is not completed yet.</p>
+          <div className="flex flex-wrap gap-3">
+            <Button inline onClick={() => change('completed', true)}>
+              Complete anyway
+            </Button>
+            <Button inline kind="secondary" onClick={() => setLeft('')}>
+              Go back
+            </Button>
+          </div>
+        </div>
+      )}
       <FormError>{error}</FormError>
     </>
   );

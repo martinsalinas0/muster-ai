@@ -1,4 +1,5 @@
 import type { Job } from './jobs';
+import type { Expiry } from './papers';
 
 export type DashboardJob = Pick<
   Job,
@@ -21,7 +22,10 @@ export interface Dashboard {
   people: { customers: number; newCustomers: number; employees: number; contractors: number };
   /** Oldest first, ending with the current month. */
   completed: { month: string; jobs: number }[];
-  /** Only for owners. */
+  /** Work requests to answer. Only for owners and admins, like the money. */
+  newRequests?: number;
+  /** Contractors' papers that have run out or soon will: the first few. Only for owners and admins. */
+  papers?: { total: number; items: (Expiry & { id: string; contractorId: string; contractorName: string })[] };
   money?: {
     invoices: {
       unpaidCount: number;

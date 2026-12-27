@@ -3,9 +3,13 @@ import { env } from '../config/env.ts';
 import { runInBackground } from './background.ts';
 import { photoStorageFailed, photosNotSetUp } from './errors.ts';
 
-/** Where the pictures are kept. Callers check access first: storage does not. */
+export const CONTENT_TYPES = { jpeg: 'image/jpeg', pdf: 'application/pdf' } as const;
+export type FileType = keyof typeof CONTENT_TYPES;
+
+/** Where pictures and contractors' papers are kept. Callers check access first: storage does not. */
 export interface PhotoStorage {
-  save(key: string, data: Buffer): Promise<void>;
+  /** A JPEG unless said otherwise. */
+  save(key: string, data: Buffer, type?: FileType): Promise<void>;
   /** Null when there is no such picture. */
   read(key: string): Promise<Buffer | null>;
   /** Does nothing when there is no such picture. */
@@ -27,7 +31,7 @@ const hmac = (key: Buffer | string, data: string) => createHmac('sha256', key).u
 export function createR2Storage(config: R2Config, doFetch: typeof fetch = fetch): PhotoStorage {
   const host = `${config.accountId}.r2.cloudflarestorage.com`;
 
-  async function call(method: 'PUT' | 'GET' | 'DELETE', key: string, body?: Buffer) {
+  async function call(method: 'PUT' | 'GET' | 'DELETE', key: string, body?: Buffer, type: FileType = 'jpeg') {
     const path = `/${config.bucket}/${key}`;
     const time = new Date().toISOString().replace(/[-:]|\.\d{3}/g, '');
     const day = time.slice(0, 8);
@@ -44,7 +48,7 @@ export function createR2Storage(config: R2Config, doFetch: typeof fetch = fetch)
           'x-amz-content-sha256': hash,
           'x-amz-date': time,
           authorization: `AWS4-HMAC-SHA256 Credential=${config.accessKeyId}/${scope}, SignedHeaders=${signed}, Signature=${signature}`,
-          ...(body && { 'content-type': 'image/jpeg' }),
+          ...(body && { 'content-type': CONTENT_TYPES[type] }),
         },
         ...(body && { body: new Uint8Array(body) }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -60,7 +64,7 @@ export function createR2Storage(config: R2Config, doFetch: typeof fetch = fetch)
   }
 
   return {
-    save: async (key, data) => void (await call('PUT', key, data)),
+    save: async (key, data, type) => void (await call('PUT', key, data, type)),
     read: (key) => call('GET', key),
     remove: async (key) => void (await call('DELETE', key)),
   };
@@ -84,16 +88,24 @@ export function photoStorage(): PhotoStorage {
 
 export const photoKey = (companyId: string, photoId: string) => `${companyId}/${photoId}.jpg`;
 
-/** Removes the pictures of deleted photos. Call it once the deletion is committed. */
-export function removePhotoFiles(companyId: string, photoIds: readonly string[]): void {
-  if (photoIds.length === 0) return;
-  runInBackground('remove photos', async () => {
+/** Contractors' papers sit apart from the photos. */
+export const paperKey = (companyId: string, fileId: string, type: FileType) =>
+  `${companyId}/papers/${fileId}.${type === 'pdf' ? 'pdf' : 'jpg'}`;
+
+/** Removes files nothing refers to any more. Call it once the change is committed. */
+export function removeFiles(keys: readonly string[]): void {
+  if (keys.length === 0) return;
+  runInBackground('remove files', async () => {
     let failed = 0;
-    for (const id of photoIds) {
+    for (const key of keys) {
       await photoStorage()
-        .remove(photoKey(companyId, id))
+        .remove(key)
         .catch(() => failed++);
     }
-    if (failed > 0) throw new Error(`${failed} of ${photoIds.length} pictures were left in storage`);
+    if (failed > 0) throw new Error(`${failed} of ${keys.length} files were left in storage`);
   });
 }
+
+/** Removes the pictures of deleted photos. Call it once the deletion is committed. */
+export const removePhotoFiles = (companyId: string, photoIds: readonly string[]): void =>
+  removeFiles(photoIds.map((id) => photoKey(companyId, id)));

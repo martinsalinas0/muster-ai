@@ -34,6 +34,13 @@ const PERMISSIONS = {
   'contractors:update': { owner: 'all', admin: 'all' },
   'contractors:delete': { owner: 'all', admin: 'all' },
 
+  // Licenses, insurance, and W-9s. "own" is the contractor's own, to look at.
+  'contractor_papers:read': { owner: 'all', admin: 'all', contractor: 'own' },
+  'contractor_papers:manage': { owner: 'all', admin: 'all' },
+
+  // Files for the accountant: invoices, payments, and customers.
+  'exports:read': { owner: 'all', admin: 'all' },
+
   'jobs:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: 'own' },
   'jobs:create': { owner: 'all', admin: 'all', employee: 'all' },
   'jobs:update': { owner: 'all', admin: 'all', employee: 'all' },
@@ -61,6 +68,20 @@ const PERMISSIONS = {
   // Choosing which profile photos the people on a job see.
   'job_photos:attach': { owner: 'all', admin: 'all' },
 
+  // Saved lists of steps. They are copied onto jobs.
+  'checklists:read': { owner: 'all', admin: 'all', employee: 'all' },
+  'checklists:manage': { owner: 'all', admin: 'all' },
+  'job_checklist:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  // Adding and removing steps, not ticking them.
+  'job_checklist:change': { owner: 'all', admin: 'all', employee: 'all' },
+  'job_checklist:tick': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  // "own" here means a customer's own equipment, and for contractors what is linked to their jobs.
+  'equipment:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: 'own' },
+  'equipment:edit': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  // Choosing which equipment a job is about, which shows it to the contractor.
+  'equipment:attach': { owner: 'all', admin: 'all' },
+  'equipment:delete': { owner: 'all', admin: 'all' },
+
   // Services and parts with their usual prices, for invoices and quotes.
   'price_list:manage': { owner: 'all', admin: 'all' },
 
@@ -77,6 +98,14 @@ const PERMISSIONS = {
   'quotes:delete': { owner: 'all', admin: 'all' },
   // Accept or decline. Owners and admins do it for a customer who answered in person.
   'quotes:answer': { owner: 'all', admin: 'all', customer: 'own' },
+
+  // "own" here means what the customer asked for. Employees have no access.
+  'work_requests:read': { owner: 'all', admin: 'all', customer: 'own' },
+  'work_requests:create': { customer: 'own' },
+  // Answering and deleting them.
+  'work_requests:manage': { owner: 'all', admin: 'all' },
+  // Turning the public link on or off, or replacing it.
+  'work_requests:manage_link': { owner: 'all' },
 
   // Other people's logins in the company, never an owner's.
   'users:manage_login': { owner: 'all' },

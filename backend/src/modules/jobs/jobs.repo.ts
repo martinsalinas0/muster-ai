@@ -2,6 +2,9 @@ import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
+import { copySteps } from '../checklists/checklists.repo.ts';
+import { copyLinks } from '../equipment/equipment.repo.ts';
+import { jobViews } from './jobs.views.ts';
 import type { JobStatus, ListJobsInput, Repeat, UpdateJobInput } from './jobs.schemas.ts';
 
 interface JobRow {
@@ -154,12 +157,21 @@ export async function list(
   if (q.customerId) add(q.customerId, (p) => `customer_id = ${p}`);
   if (q.contractorId) add(q.contractorId, (p) => `contractor_id = ${p}`);
   if (q.assignedEmployeeId) add(q.assignedEmployeeId, (p) => `assigned_employee_id = ${p}`);
+  if (q.view) {
+    const { view } = q;
+    // Not every view needs the time zone, and an unused parameter has no type.
+    if (view === 'unassigned' || view === 'open') where.push(jobViews('jobs', '')[view]);
+    else add(q.timeZone, (p) => jobViews('jobs', p)[view]);
+  }
+  if (q.equipmentId) {
+    add(q.equipmentId, (p) => `id IN (SELECT job_id FROM job_equipment WHERE company_id = $1 AND equipment_id = ${p})`);
+  }
   if (q.search) add(likePattern(q.search), (p) => `(title ILIKE ${p} OR service_address ILIKE ${p})`);
   // A job with only one of its two times counts as being at that time.
   if (q.scheduledFrom) add(q.scheduledFrom, (p) => `COALESCE(scheduled_end, scheduled_start) >= ${p}`);
   if (q.scheduledTo) add(q.scheduledTo, (p) => `COALESCE(scheduled_start, scheduled_end) < ${p}`);
   const whereSql = where.join(' AND ');
-  const byTime = q.scheduledFrom || q.scheduledTo;
+  const byTime = q.scheduledFrom || q.scheduledTo || q.view === 'today' || q.view === 'late';
 
   const total = (
     await tenantQuery<{ n: number }>(db, companyId, `SELECT count(*)::int AS n FROM jobs WHERE ${whereSql}`, params)
@@ -295,6 +307,8 @@ export async function createNext(db: Queryable, companyId: string, id: string): 
      SELECT company_id, $3::uuid, photo_id FROM job_profile_photos WHERE company_id = $1 AND job_id = $2`,
     [id, nextId],
   );
+  await copySteps(db, companyId, id, nextId);
+  await copyLinks(db, companyId, id, nextId);
   const { rows } = await tenantQuery<JobRow>(
     db,
     companyId,

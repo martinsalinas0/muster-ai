@@ -4,6 +4,7 @@ import { readInvoiceFilters } from '../src/lib/invoices';
 import { readJobFilters } from '../src/lib/jobs';
 import { currentCategory, currentLink, readMenuState, staffMenu } from '../src/lib/menu';
 import { readQuoteFilters } from '../src/lib/quotes';
+import { readRequestFilters } from '../src/lib/work-requests';
 
 const as = (role: User['role']): User => ({ id: 'u', companyId: 'c', email: 'u@example.test', name: 'U', firstName: 'U', lastName: null, role });
 const menu = staffMenu(as('owner'));
@@ -17,13 +18,13 @@ function at(address: string) {
 
 describe('what each role gets', () => {
   it.each(['owner', 'admin'] as const)('shows an %s everything', (role) => {
-    expect(staffMenu(as(role)).map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Jobs', 'Quotes', 'Invoices', 'Price list', 'People']);
+    expect(staffMenu(as(role)).map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Requests', 'Jobs', 'Checklists', 'Quotes', 'Invoices', 'Price list', 'Export', 'People']);
   });
 
-  it('shows an employee no quotes or invoices', () => {
+  it('shows an employee no requests, checklists, quotes, invoices, or export', () => {
     const employee = staffMenu(as('employee'));
     expect(employee.map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Jobs', 'People']);
-    expect(JSON.stringify(employee)).not.toMatch(/quotes|invoices|price-list/);
+    expect(JSON.stringify(employee)).not.toMatch(/requests|checklists|quotes|invoices|price-list|export/);
   });
 
   it('lists the three kinds of people', () => {
@@ -33,6 +34,7 @@ describe('what each role gets', () => {
 
 describe('links', () => {
   it.each([
+    ['requests', readRequestFilters],
     ['jobs', readJobFilters],
     ['quotes', readQuoteFilters],
     ['invoices', readInvoiceFilters],
@@ -56,6 +58,10 @@ describe('what is highlighted', () => {
     ['/jobs/some-id', 'Jobs', undefined],
     ['/jobs/some-id?status=new', 'Jobs', undefined],
     ['/invoices?status=overdue', 'Invoices', 'Past due'],
+    ['/checklists', 'Checklists', undefined],
+    ['/export', 'Export', undefined],
+    ['/requests?status=new', 'Requests', 'New'],
+    ['/requests/some-id', 'Requests', undefined],
     ['/quotes/new', 'Quotes', undefined],
     ['/price-list/parts?search=valve', 'Price list', 'Parts'],
     ['/customers', 'People', 'Customers'],

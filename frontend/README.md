@@ -28,26 +28,36 @@ The value is fixed when the app is built.
 | `/` | logged in | Home: the dashboard for owners and employees (only owners and admins see money totals); sends customers and contractors to `/jobs` |
 | `/calendar` | owner, admin, employee | Scheduled jobs by day, week, month, or as a list, for everyone or one person. Choosing an empty time starts a new job. Cancelled jobs are left out |
 | `/jobs` | logged in | Jobs (customers and contractors: their own), with search, a status filter, and pages, all kept in the address |
-| `/jobs/new` | owner, admin, employee | Create a job, and its customer if needed; `?start=` and `?end=` fill in a time picked on the calendar. Warns when someone is already booked then, and can email the customer the visit time |
-| `/jobs/[id]` | logged in | One job, its photos, and its notes; change its status, write notes and choose who sees them. Only owners and admins delete. Buttons email the customer the visit time or "on my way". Customers and contractors get a simpler page with the notes shared with them; contractors can change the status and say they are on the way |
+| `/jobs/new` | owner, admin, employee | Create a job, and its customer if needed; `?start=` and `?end=` fill in a time picked on the calendar, and `?request=` fills it in from a work request. Warns when someone is already booked then, and can email the customer the visit time |
+| `/jobs/[id]` | logged in | One job, its checklist, equipment, photos, and notes; change its status (with a warning when steps are left), write notes and choose who sees them. Only owners and admins delete. Buttons email the customer the visit time or "on my way". Customers and contractors get a simpler page with the notes shared with them; contractors can change the status and say they are on the way |
 | `/jobs/[id]/edit` | owner, admin, employee | Edit a job; only the changed fields are sent |
+| `/checklists` | owner, admin | Saved lists of steps to put on a job |
+| `/equipment` | customer | Their own equipment, to look at |
+| `/equipment/new` | all but customers | Add equipment for a customer (`?customer=`) or from a job (`?job=`); contractors only from their jobs |
+| `/equipment/[id]`, `/equipment/[id]/edit` | logged in; customers cannot edit | One piece of equipment, its warranty, and the jobs done on it. Only owners and admins delete |
+| `/paperwork` | contractor | Their own license, insurance, and W-9 record, to look at and download |
+| `/export` | owner, admin | Download invoices, their lines, payments, and customers for the accountant |
+| `/requests` | owner, admin, customer | Work requests with a status filter, and the public link to copy; only owners switch or replace it. Customers see and send their own |
+| `/requests/new` | customer | Ask for work |
+| `/requests/[id]` | owner, admin | One request: say who the customer is, then make a quote or job from it, decline it, or delete it |
 | `/invoices` | owner, admin, customer | Invoices (customers: their own, once sent), with search and a status filter |
 | `/invoices/new` | owner, admin | Create a draft; `?job=` or `?quote=` fills it in from a job or an accepted quote |
 | `/invoices/[id]` | owner, admin, customer | One invoice, ready to print. Owners and admins email it, record payments, void it, or delete a draft |
 | `/invoices/[id]/edit` | owner, admin | Edit a draft or an unpaid invoice |
 | `/quotes` | owner, admin, customer | Quotes (customers: their own, once sent), with search and a status filter |
-| `/quotes/new` | owner, admin | Create a draft |
+| `/quotes/new` | owner, admin | Create a draft; `?request=` fills it in from a work request |
 | `/quotes/[id]` | owner, admin, customer | One quote, ready to print. Customers accept or decline it; owners and admins email it, record an answer, make an invoice from it, or delete a draft |
 | `/quotes/[id]/edit` | owner, admin | Edit a quote that is not accepted |
 | `/price-list/services`, `/price-list/parts` | owner, admin | Saved services and parts with their prices. Invoices and quotes pick lines from them, and can save a line to them |
 | `/customers`, `/employees`, `/contractors` | owner, admin, employee | Lists with search and pages |
-| `/customers/[id]` and so on | owner, admin, employee | One person, and a customer's profile photos. Employees see only what is switched on for them about customers. Owners also manage their login, deactivate, delete, and choose admins |
+| `/customers/[id]` and so on | owner, admin, employee | One person, a customer's equipment and profile photos, and a contractor's paperwork (owners and admins). Employees see only what is switched on for them about customers. Owners also manage their login, deactivate, delete, and choose admins |
 | `/customers/new`, `/customers/[id]/edit` and so on | owner, admin (only owners edit employees) | Add or edit a person |
 | `/permissions` | owner, admin | Choose what employees and contractors see of customers besides the name |
-| `/account` | logged in | Change your own login email and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers |
+| `/account` | logged in | Change your own login email and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers and work requests |
 | `/signup` | logged out | Create a company and its owner |
 | `/login` | logged out | Log in |
 | `/forgot-password` | anyone | Ask for a reset link |
+| `/request/[code]` | anyone with a company's link | Ask that company for work |
 | `/invoice#token=...` | anyone with a link | One invoice, opened from an email |
 | `/quote#token=...` | anyone with a link | One quote, opened from an email, to accept or decline |
 | `/reset-password#token=...` | anyone with a link | Choose a new password |
@@ -64,10 +74,16 @@ The value is fixed when the app is built.
 - `src/lib/calendar.ts`: the dates each calendar view covers and where a job sits on it. The
   grid is `react-big-calendar`, restyled in `src/app/(app)/calendar/calendar.css`
 - `src/lib/clashes.ts`: finds jobs that book the same person at the same time
+- `src/lib/checklists.ts`: the checklist form, and what is left to tick
+- `src/lib/equipment.ts`: the equipment form, and the wording of a warranty
+- `src/lib/papers.ts`: contractors' papers, and the wording of what runs out
+- `src/lib/exports.ts`: the files for the accountant and their dates
+- `src/lib/save-file.ts`: hands a file to the browser as a download
 - `src/lib/visits.ts`: which emails about a visit can be sent now
 - `src/lib/job-form.ts`: turns the job form into an API request (prices, times)
 - `src/lib/invoices.ts`: statuses, totals while typing, and the invoice form
 - `src/lib/quotes.ts`: the same for quotes
+- `src/lib/work-requests.ts`: work requests, and what a job or quote made from one starts with
 - `src/components/charges-fields.tsx`: the lines, tax, and deposit fields that invoices and quotes share
 - `src/lib/logo.ts`: shrinks a chosen picture to a small PNG in the browser
 - `src/lib/notes.ts`: turns the note form into an API request; notes start internal

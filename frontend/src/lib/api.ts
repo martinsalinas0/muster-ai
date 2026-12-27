@@ -27,7 +27,7 @@ export interface CompanyDetails {
 /** What an owner can change about the company. */
 export interface CompanySettings extends CompanyDetails {
   id: string;
-  /** Owners are always emailed when a customer answers a quote. */
+  /** Owners are always emailed about quote answers and new work requests. */
   emailAdminsOnQuoteAnswer: boolean;
 }
 
@@ -93,7 +93,7 @@ export function createApi(options: ApiOptions) {
   let refreshing: Promise<SessionData> | null = null;
   let onLost: () => void = () => {};
 
-  /** Sends JSON, or a picture as it is. With `asFile`, a good answer is a picture too. */
+  /** Sends JSON, or a picture as it is. With `asFile`, a good answer is a file too. */
   async function send<T>(method: string, path: string, body?: unknown, token?: string, asFile = false): Promise<T> {
     let status: number;
     let json: unknown;
@@ -200,7 +200,7 @@ export function createApi(options: ApiOptions) {
 
   return {
     request,
-    /** Loads a picture. Its address needs the access token, so a page cannot link to it. */
+    /** Loads a file, such as a picture. Its address needs the access token, so a page cannot link to it. */
     file: (path: string) => withToken((token) => send<Blob>('GET', path, undefined, token, true)),
     refresh,
     /** Called when the session ends without the user asking for it. */
@@ -228,6 +228,9 @@ export function createApi(options: ApiOptions) {
     /** Answers a quote through its private link. The revision is the version the person has seen. */
     answerLink: <T>(answer: 'accept' | 'decline', token: string, revision: number) =>
       send<T>('POST', `/public/quote/${answer}`, { token, revision }),
+    /** Whose public request link this is. Needs no login, like sending the form. */
+    requestForm: <T>(code: string) => send<T>('POST', '/public/request/form', { code }),
+    sendRequest: (code: string, body: Record<string, string>) => send('POST', '/public/request', { code, ...body }),
     forgotPassword: (email: string) => send('POST', '/auth/forgot-password', { email }),
     resetPassword: (input: { token: string; password: string }) => send('POST', '/auth/reset-password', input),
   };

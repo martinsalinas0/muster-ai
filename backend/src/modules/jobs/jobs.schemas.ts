@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { paginationShape } from '../../lib/pagination.ts';
 import { photoIdsSchema } from '../photos/photos.schemas.ts';
 import { nonEmpty, optionalText, requiredName, timeZoneQuery } from '../../lib/validation.ts';
+import { JOB_VIEWS } from './jobs.views.ts';
 
 export const JOB_STATUSES = ['new', 'scheduled', 'in_progress', 'completed', 'cancelled'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
@@ -47,6 +48,10 @@ export const createJobSchema = z
     ...optionalFields,
     /** Photos of the customer's profile to show the people on the job. Owners and admins only. */
     profilePhotoIds: photoIdsSchema.optional(),
+    /** A saved checklist to copy onto the job. */
+    checklistId: reference.optional(),
+    /** The work request this job answers. Owners and admins only. */
+    workRequestId: reference.optional(),
   })
   .refine((j) => isValidSchedule(j.scheduledStart, j.scheduledEnd), { error: SCHEDULE_ERROR, path: ['scheduledEnd'] })
   .refine((j) => !j.repeat || j.scheduledStart, { error: REPEAT_ERROR, path: ['scheduledStart'] });
@@ -76,6 +81,11 @@ export const listJobsSchema = z.strictObject({
   customerId: reference.optional(),
   contractorId: reference.optional(),
   assignedEmployeeId: reference.optional(),
+  /** The jobs done on one piece of equipment. */
+  equipmentId: reference.optional(),
+  /** A list the dashboard counts, such as late jobs. Days and months begin in the time zone. */
+  view: z.enum(JOB_VIEWS).optional(),
+  timeZone: timeZoneQuery,
 });
 
 export type Repeat = z.output<typeof repeat>;

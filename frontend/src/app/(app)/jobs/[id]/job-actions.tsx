@@ -33,7 +33,7 @@ export function JobActions({ job, onChanged }: { job: Job; onChanged: (job: Job)
         <ConfirmDelete
           path={path}
           question="Delete this job?"
-          consequence={`Its notes and photos are deleted too. ${job.repeat && !job.nextJobId ? 'It will not repeat any more. ' : ''}This cannot be undone.`}
+          consequence={`Its notes, photos, and checklist are deleted too. ${job.repeat && !job.nextJobId ? 'It will not repeat any more. ' : ''}This cannot be undone.`}
           confirm="Delete job"
           cancel="Keep job"
           onCancel={() => setConfirming(false)}

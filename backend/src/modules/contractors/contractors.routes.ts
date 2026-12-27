@@ -3,6 +3,7 @@ import { created, ok } from '../../lib/http.ts';
 import { idParams, parse } from '../../lib/validation.ts';
 import { authenticate, getAuth, requirePermission, requireScope } from '../../middleware/authenticate.ts';
 import { createContractorSchema, listContractorsSchema, updateContractorSchema } from './contractors.schemas.ts';
+import { papersRouter } from '../papers/papers.routes.ts';
 import { accountSchema } from '../users/users.schemas.ts';
 import { createLogin } from '../users/users.service.ts';
 import * as service from './contractors.service.ts';
@@ -10,6 +11,7 @@ import * as service from './contractors.service.ts';
 export const contractorsRouter = Router();
 
 contractorsRouter.use(authenticate);
+contractorsRouter.use('/:contractorId/papers', papersRouter);
 
 contractorsRouter.get('/', async (req, res) => {
   const scope = requireScope(req, 'contractors:read');

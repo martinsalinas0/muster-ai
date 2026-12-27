@@ -37,6 +37,9 @@ export const tooManyResetLinks = () =>
 export const tooManyEmails = () =>
   new AppError(429, 'RATE_LIMITED', 'Too many emails were sent to customers today; try again tomorrow');
 
+export const tooManyRequests = () =>
+  new AppError(429, 'RATE_LIMITED', 'Too many work requests were sent today; try again tomorrow');
+
 export const emailFailed = () => new AppError(502, 'EMAIL_FAILED', 'The email could not be sent');
 
 export const photosNotSetUp = () => new AppError(503, 'PHOTOS_NOT_SET_UP', 'Photos are not set up yet');

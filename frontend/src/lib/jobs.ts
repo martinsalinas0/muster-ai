@@ -9,6 +9,21 @@ export const statusNames: Record<JobStatus, string> = {
   cancelled: 'Cancelled',
 };
 
+/** Lists that go by more than the status, which the dashboard counts too. */
+export const JOB_VIEWS = ['today', 'needs_attention', 'late', 'unassigned', 'open', 'completed_this_month'] as const;
+export type JobView = (typeof JOB_VIEWS)[number];
+
+export const viewNames: Record<JobView, string> = {
+  today: "Today's jobs",
+  needs_attention: 'Needs attention',
+  late: 'Late',
+  unassigned: 'Not assigned',
+  open: 'Not finished',
+  completed_this_month: 'Completed this month',
+};
+
+const isView = (text: string): text is JobView => (JOB_VIEWS as readonly string[]).includes(text);
+
 export const isOver = (status: JobStatus) => status === 'completed' || status === 'cancelled';
 
 /** How often a job comes back, in the time zone it was planned in. */
@@ -87,29 +102,43 @@ export interface Page<T> {
 
 export interface JobFilters {
   search: string;
-  status: JobStatus | '';
+  status: JobStatus | JobView | '';
   page: number;
 }
 
 /** Reads the filters from a page address, ignoring anything that makes no sense. */
 export function readJobFilters(params: { get(name: string): string | null }): JobFilters {
   const page = params.get('page') ?? '';
-  const status = params.get('status') as JobStatus | null;
+  const status = params.get('status') as JobStatus | JobView | null;
   return {
     search: (params.get('search') ?? '').trim().slice(0, 200),
-    status: status && JOB_STATUSES.includes(status) ? status : '',
+    status: status && (isView(status) || JOB_STATUSES.includes(status)) ? status : '',
     page: /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1,
   };
 }
 
-/** The filters as a query string, for the page address and for the API. */
-export function jobQuery({ search, status, page }: JobFilters): string {
+function jobParams({ search, status, page }: JobFilters): URLSearchParams {
   const params = new URLSearchParams();
   if (search) params.set('search', search);
   if (status) params.set('status', status);
   if (page > 1) params.set('page', String(page));
-  const query = params.toString();
-  return query && `?${query}`;
+  return params;
+}
+
+const withQuery = (params: URLSearchParams) => (params.size > 0 ? `?${params}` : '');
+
+/** The filters as a query string for the page address. */
+export const jobQuery = (filters: JobFilters) => withQuery(jobParams(filters));
+
+/** The same for the API, which needs the time zone to know when today and this month begin. */
+export function jobsPath(filters: JobFilters, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone): string {
+  const params = jobParams(filters);
+  if (isView(filters.status)) {
+    params.delete('status');
+    params.set('view', filters.status);
+    if (timeZone) params.set('timeZone', timeZone);
+  }
+  return `/jobs${withQuery(params)}`;
 }
 
 const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
