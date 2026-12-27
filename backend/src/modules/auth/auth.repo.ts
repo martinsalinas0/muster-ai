@@ -10,6 +10,7 @@ export interface UserRow extends NameRow {
   email: string;
   password_hash: string;
   role: Role;
+  is_operator: boolean;
 }
 
 export interface RefreshTokenRow {
@@ -27,9 +28,11 @@ export interface PublicUser extends NameParts {
   email: string;
   name: string;
   role: Role;
+  /** Only there for whoever runs Muster. The API checks it again on every call. */
+  isOperator?: true;
 }
 
-const USER_COLUMNS = `id, company_id, email, password_hash, role, ${NAME_COLUMNS}`;
+const USER_COLUMNS = `id, company_id, email, password_hash, role, is_operator, ${NAME_COLUMNS}`;
 
 export const toPublicUser = (u: UserRow): PublicUser => ({
   id: u.id,
@@ -37,6 +40,7 @@ export const toPublicUser = (u: UserRow): PublicUser => ({
   email: u.email,
   ...toName(u),
   role: u.role,
+  ...(u.is_operator && { isOperator: true }),
 });
 
 // --- Pre-authentication lookups --------------------------------------------

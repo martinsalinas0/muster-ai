@@ -77,10 +77,22 @@ sets up HTTPS by itself.
 ## 5. Check it
 
 - [ ] `https://api.prossfora.com/health` answers `"database":"ok"`
-- [ ] Sign up at `https://app.prossfora.com/signup`, reload, and stay logged in
+- [ ] Set up the first company (below), reload, and stay logged in
 - [ ] Add a customer with a login and a job; log in as them on a phone
 - [ ] Use "Forgot password": the email arrives and its link opens the live app
 - [ ] The rate limit sees real addresses (below)
+
+**First company.** Companies join by invitation, so the first needs a link made by hand. On your own
+computer, in `backend`, run this with the live values. The first line keeps the address out of your
+shell's history:
+
+```sh
+read -rs DATABASE_URL && export DATABASE_URL   # paste it, then press Enter
+APP_URL=https://app.prossfora.com npm run operator -- you@example.com
+```
+
+Open the link it prints and set up your company. Then run the second line again, which adds Company
+requests to your menu, and finish with `unset DATABASE_URL`.
 
 **Rate limit.** `TRUST_PROXY` must be the number of proxies in front of the API.
 Too low, and everyone shares one login limit. Too high, and an attacker can

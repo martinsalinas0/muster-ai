@@ -65,6 +65,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | `npm run dev` | Run the API with watch mode |
 | `npm run build` / `npm start` | Compile to `dist/` and run it (`npm start` does not read `.env`; set the variables in the environment) |
 | `npm run migrate` | Apply pending SQL migrations in `migrations/` |
+| `npm run operator -- <email>` | Let an owner's login see and answer the companies asking to join (`--remove` takes it away). While there are no companies, it prints the link to set up the first |
 | `npm run seed` | Seed demo data into an empty dev database (`-- --reset` wipes first; refuses in production) |
 | `npm run typecheck` | Type check with `tsc --noEmit` |
 | `npm test` | Run the test suite against `TEST_DATABASE_URL` |
@@ -75,7 +76,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 |---|---|---|
 | GET | /health | Check that the API and its database work |
 | GET | /health/live | Check that the API is running; does not wake the database, so hosts can poll it |
-| POST | /auth/register | Create a company and its owner (`companyName`, `firstName`, `lastName`, `email`, `password`); returns an access token and sets the refresh cookie |
+| POST | /auth/register | Create a company and its owner from an invitation (`token`, `companyName`, `firstName`, `lastName`, `password`); the login email is the one that was invited; returns an access token and sets the refresh cookie |
 | POST | /auth/login | Log in; returns an access token and sets the refresh cookie |
 | POST | /auth/refresh | Rotate the refresh cookie and return a new access token |
 | POST | /auth/logout | End this session and clear the cookie |
@@ -196,6 +197,14 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | PATCH | /work-requests/link | Switch it with `isOn`, or stop the old one with `replace: true`; owners only |
 | POST | /public/request/form | The name, phone, and logo behind a link (`code`); no login |
 | POST | /public/request | Ask for work through a link (`code`, a name, `phone` or `email`, `addressLine1`, `description`); no login |
+| POST | /public/access-request | A company asks to use Muster (`firstName`, `lastName`, `companyName`, `email`; optional `phone`, `trade`, `teamSize`, `message`); no login |
+| POST | /public/invitation | The `email` and names behind an invitation's `token`; no login |
+| GET | /company-requests | List the companies that asked or were invited (`page`, `pageSize`, `status`); operators only, like the next five |
+| POST | /company-requests | Invite an `email`, whether or not it asked |
+| GET | /company-requests/:id | Get one |
+| POST | /company-requests/:id/invite | Email its invitation, which replaces an earlier link; 409 once it joined or if the email has a login |
+| PATCH | /company-requests/:id | Decline it, or put it back (`status`: `declined` or `new`); either stops a link that was sent |
+| DELETE | /company-requests/:id | Delete one; a company made from it stays |
 | GET | /jobs/:jobId/notes | List a job's notes (`page`, `pageSize`) |
 | POST | /jobs/:jobId/notes | Add a note (`body` required; optional `visibleToCustomer`, `visibleToContractor`) |
 | PATCH | /jobs/:jobId/notes/:noteId | Edit a note or change who can see it |
@@ -224,19 +233,20 @@ JSON fields are camelCase. Unknown fields are rejected.
 | 400 | `INVALID_JSON`, `BAD_REQUEST` | Malformed JSON, or a value the server cannot accept |
 | 400 | `INVALID_PASSWORD` | The current password given for a login change is wrong |
 | 400 | `INVALID_RESET_TOKEN` | The reset link is invalid, used, replaced, or expired |
+| 400 | `INVALID_INVITATION` | The invitation is invalid, used, replaced, cancelled, or expired |
 | 401 | `UNAUTHORIZED` | Not logged in, or wrong credentials |
 | 401 | `TOKEN_EXPIRED` | Access token expired; refresh it and retry |
 | 401 | `ACCOUNT_DISABLED` | The employee or contractor has been deactivated |
 | 403 | `FORBIDDEN` | The role can never perform this action |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to the caller |
-| 409 | `CONFLICT` | Duplicate email, a customer that still has jobs, invoices, or quotes, an invoice or quote whose status does not allow the action, a quote that expired or changed since it was read, a deactivated person, a person who already has a login, or a work request that was already answered |
+| 409 | `CONFLICT` | Duplicate email, a customer that still has jobs, invoices, or quotes, an invoice or quote whose status does not allow the action, a quote that expired or changed since it was read, a deactivated person, a person who already has a login, a work request that was already answered, or a company that already joined |
 | 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB, or a photo over 5 MB |
 | 422 | `INVALID_REFERENCE` | A job, invoice, quote, or work request refers to a record that is not in the company, or an invoice to another customer's job |
-| 429 | `RATE_LIMITED` | Too many auth requests, reset links to one person, emails to customers, or work requests |
+| 429 | `RATE_LIMITED` | Too many auth requests, reset links to one person, emails to customers, work requests, or requests for access |
 | 500 | `INTERNAL_ERROR` | Unexpected error; details are only logged on the server |
 | 502 | `PHOTO_STORAGE_FAILED` | Cloudflare R2 did not answer or refused |
 | 503 | `PHOTOS_NOT_SET_UP` | The `R2_` settings are missing |
-| 502 | `EMAIL_FAILED` | A reset link, invoice, quote, or visit could not be emailed |
+| 502 | `EMAIL_FAILED` | A reset link, invitation, invoice, quote, or visit could not be emailed |
 | 503 | `SERVICE_UNAVAILABLE` | `/health` cannot reach the database |
 
 List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, newest first.
@@ -403,6 +413,13 @@ On a job, `place` holds what the place is called for customers, who to call ther
 the last three. A quote's and an invoice's `workAddress` is only set when it is not the customer's own
 address. An accepted quote without a place makes its job at the main one. Equipment
 added without a place goes to the job's, or else to the main one.
+
+Companies join by invitation only. Someone fills in the form at `/request-access`, or an operator invites
+an email directly, and the link that is sent works once, for 7 days. The company's owner logs in with
+the email the link went to. An operator is a company's owner with `users.is_operator`, set only by
+`npm run operator`. It is read from the database on every call, everyone else gets the same 404 as for an
+address that does not exist, and it opens nothing in other companies. The form never says whether an email has a
+login or asked before; a second request with the same email changes nothing.
 
 A statement lists invoices that were sent and are not fully paid. Its email has no links, because a new
 private link would switch off the one already sent for that invoice.

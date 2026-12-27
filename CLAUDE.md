@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, profit report, days off, payment reminders, job crews, customers' places, customer statements, directions, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, profit report, days off, payment reminders, job crews, customers' places, customer statements, company invitations, directions, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -40,7 +40,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
    pre-authentication lookups in `modules/auth/auth.repo.ts` (user by
    globally unique email, refresh token and password reset token by globally
    unique hash), the private link lookups in `modules/public/public.repo.ts`
-   (by globally unique hash, or a request link's unique code), and reading, creating, or changing the
+   (by globally unique hash, or a request link's unique code), `modules/company-requests` (see Auth),
+   `src/db/operator.ts`, and reading, creating, or changing the
    `companies` row itself.
 5. The database backs this up: tenant tables have `UNIQUE (company_id, id)`
    and cross-table references use composite foreign keys that include
@@ -80,6 +81,11 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   after `lockUser` in the same transaction. It cancels reset links and deletes
   (not revokes) the user's refresh tokens, so an old device cannot end the new
   session. Login and refresh take the same lock, always before the token row.
+- Companies join by invitation only (`modules/company-requests`). `/auth/register` needs an invitation's
+  token, and the owner's email is the one that was invited: never accept another. Store only the hash.
+- An operator (`users.is_operator`) runs Muster and only sees who asks to join, never another company's
+  records. Set it only with `npm run operator`, never through the API. Check it in the database on every
+  call, and answer everyone else as if the address did not exist. Its emails hold nothing that was typed.
 - Password reset links are single use, last 1 hour, and are limited to 3 per
   person per hour. `/auth/forgot-password` must answer identically, and before
   doing any work, whether or not the email exists.

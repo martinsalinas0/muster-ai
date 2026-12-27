@@ -13,6 +13,7 @@ import {
   ChevronIcon,
   CloseIcon,
   CollapseIcon,
+  CompaniesIcon,
   HomeIcon,
   InvoicesIcon,
   JobsIcon,
@@ -40,6 +41,7 @@ const icons = {
   profit: ProfitIcon,
   export: ExportIcon,
   people: PeopleIcon,
+  companies: CompaniesIcon,
 };
 
 // The outline sits inside, where the scrolling menu cannot cut it off.

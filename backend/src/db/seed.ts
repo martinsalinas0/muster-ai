@@ -370,6 +370,8 @@ export const TENANT_TABLES = [
   'refresh_tokens',
   'users',
   'companies',
+  // Not a company's own, but what a reset must also empty.
+  'company_requests',
 ];
 
 export async function truncateAll(db: pg.ClientBase | pg.Pool): Promise<void> {

@@ -58,7 +58,9 @@ The value is fixed when the app is built.
 | `/customers/new`, `/customers/[id]/edit` and so on | owner, admin (only owners edit employees) | Add or edit a person |
 | `/permissions` | owner, admin | Choose what employees and contractors see of customers besides the name |
 | `/account` | logged in | Change your own login email and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers and work requests |
-| `/signup` | logged out | Create a company and its owner |
+| `/request-access` | logged out | Ask to use Muster |
+| `/signup#token=...` | logged out | Set up a company from an invitation. Without a link, it points to `/request-access` |
+| `/company-requests`, `/company-requests/[id]` | operators | Companies that asked for access: invite, decline, or delete them, or invite one that did not ask |
 | `/login` | logged out | Log in |
 | `/forgot-password` | anyone | Ask for a reset link |
 | `/request/[code]` | anyone with a company's link | Ask that company for work |
@@ -86,6 +88,7 @@ The value is fixed when the app is built.
 - `src/lib/reports.ts`: the profit report and the wording of what it leaves out
 - `src/lib/days-off.ts`: when people are away, for the warning and the calendar
 - `src/lib/job-history.ts`: the wording of a job's history
+- `src/lib/company-requests.ts`: companies asking to join, for operators, and the form they fill in
 - `src/lib/places.ts`: a customer's places, which one a form starts with, and their form
 - `src/lib/directions.ts`: opens an address in the device's maps app
 - `src/lib/statements.ts`: what one customer owes

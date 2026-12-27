@@ -1,4 +1,5 @@
 import type { User } from './api';
+import { COMPANY_STATUSES, companyRequestsHref, companyStatusNames } from './company-requests';
 import { INVOICE_STATUSES, invoiceStatusNames, invoicesHref } from './invoices';
 import { JOB_STATUSES, jobQuery, statusNames } from './jobs';
 import { KINDS } from './people';
@@ -13,7 +14,7 @@ export interface MenuLink {
 }
 
 export interface Category extends MenuLink {
-  id: 'home' | 'calendar' | 'requests' | 'jobs' | 'checklists' | 'quotes' | 'invoices' | 'prices' | 'profit' | 'export' | 'people';
+  id: 'home' | 'calendar' | 'requests' | 'jobs' | 'checklists' | 'quotes' | 'invoices' | 'prices' | 'profit' | 'export' | 'people' | 'companies';
   /** Empty when the category is a plain link. */
   links: MenuLink[];
   /** The links show one list by status, instead of each being its own section. */
@@ -92,6 +93,23 @@ export function staffMenu(user: User): Category[] {
       href: '/customers',
       links: Object.entries(KINDS).map(([kind, { title }]) => ({ href: `/${kind}`, label: title })),
     },
+    ...(user.isOperator
+      ? [
+          {
+            id: 'companies',
+            label: 'Company requests',
+            href: '/company-requests',
+            byStatus: true,
+            links: [
+              { href: '/company-requests', label: 'All' },
+              ...COMPANY_STATUSES.map((status) => ({
+                href: companyRequestsHref({ status }),
+                label: companyStatusNames[status],
+              })),
+            ],
+          } satisfies Category,
+        ]
+      : []),
   ];
 }
 
