@@ -107,7 +107,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | PUT | /employees/:id/role | Make an employee an admin, or an employee again (`role`: `admin` or `employee`); ends their sessions |
 | DELETE | /employees/:id | Delete an employee and their login; their jobs become unassigned |
 | GET | /contractors | List contractors (`page`, `pageSize`, `search`, `isActive=true\|false`) |
-| POST | /contractors | Create a contractor (`email` required, and `firstName` and `lastName`, or `businessName`, or all three); optional `account: { email, password }` creates a contractor login |
+| POST | /contractors | Create a contractor (`firstName`, `lastName`, `email` required; optional `businessName`); optional `account: { email, password }` creates a contractor login |
 | GET | /contractors/:id | Get a contractor |
 | POST | /contractors/:id/login | Give a login to a contractor who has none (`email`, `password`) |
 | PATCH | /contractors/:id | Update a contractor, including `isActive` |
@@ -347,10 +347,12 @@ An admin is an employee whose login has the role `admin`. They keep their employ
 record, can be assigned to jobs, and can be deactivated. Like deactivation, a
 change of role reaches an access token already issued only when it expires.
 
-First and last names are stored separately. Customers and contractors may also have
-a `businessName`; without one they need both a first and a last name. Every answer
-also has `name`, the one to show: the business name if there is one, or else the first
-and last name together. The database works it out, so requests cannot set it.
+First and last names are stored separately. Owners, employees,
+and contractors always need both. Customers and contractors may also have a
+`businessName`, and a customer with one needs no first or last name. Every answer also
+has `name`, the one to show: the first and last name together, or for a customer the
+business name if there is one. A contractor stored with only a business name shows that
+until the person is filled in. The database works it out, so requests cannot set it.
 
 Renaming an employee, contractor, or customer also renames their login. Their
 contact email is separate from their login email, except for employees, who

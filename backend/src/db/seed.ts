@@ -31,7 +31,7 @@ interface CompanySeed {
   name: string;
   owner: Person & { email: string };
   employees: (Person & { email: string; phone: string; jobTitle: string })[];
-  contractors: (PersonOrBusiness & { email: string; phone: string; trade: string; login?: boolean })[];
+  contractors: (Person & { businessName?: string; email: string; phone: string; trade: string; login?: boolean })[];
   customers: (PersonOrBusiness & {
     email: string;
     phone: string;
@@ -63,8 +63,8 @@ const COMPANIES: CompanySeed[] = [
       { firstName: 'Tom', lastName: 'Baker', email: 'tom@brightlineplumbing.test', phone: '512-555-0143', jobTitle: 'Apprentice Plumber' },
     ],
     contractors: [
-      { businessName: 'Hill Country HVAC', email: 'office@hillcountryhvac.test', phone: '512-555-0170', trade: 'HVAC', login: true },
-      { businessName: 'Lone Star Drywall', email: 'jobs@lonestardrywall.test', phone: '512-555-0171', trade: 'Drywall' },
+      { firstName: 'Wade', lastName: 'Turner', businessName: 'Hill Country HVAC', email: 'office@hillcountryhvac.test', phone: '512-555-0170', trade: 'HVAC', login: true },
+      { firstName: 'Elena', lastName: 'Vargas', businessName: 'Lone Star Drywall', email: 'jobs@lonestardrywall.test', phone: '512-555-0171', trade: 'Drywall' },
       { firstName: 'Luis', lastName: 'Ramirez', businessName: 'Ramirez Excavation', email: 'luis@ramirezexcavation.test', phone: '512-555-0172', trade: 'Excavation' },
     ],
     customers: [
@@ -101,9 +101,9 @@ const COMPANIES: CompanySeed[] = [
       { firstName: 'Mei', lastName: 'Tanaka', email: 'mei@evergreenelectric.test', phone: '503-555-0243', jobTitle: 'Office Manager' },
     ],
     contractors: [
-      { businessName: 'Cascade Solar Installers', email: 'crew@cascadesolar.test', phone: '503-555-0270', trade: 'Solar', login: true },
-      { businessName: 'Rose City Trenching', email: 'dispatch@rosecitytrenching.test', phone: '503-555-0271', trade: 'Trenching' },
-      { businessName: 'Willamette Roofing', email: 'info@willametteroofing.test', phone: '503-555-0272', trade: 'Roofing' },
+      { firstName: 'Nora', lastName: 'Lindgren', businessName: 'Cascade Solar Installers', email: 'crew@cascadesolar.test', phone: '503-555-0270', trade: 'Solar', login: true },
+      { firstName: 'Paul', lastName: 'Hendricks', businessName: 'Rose City Trenching', email: 'dispatch@rosecitytrenching.test', phone: '503-555-0271', trade: 'Trenching' },
+      { firstName: 'Derek', lastName: 'Olsen', businessName: 'Willamette Roofing', email: 'info@willametteroofing.test', phone: '503-555-0272', trade: 'Roofing' },
     ],
     customers: [
       { firstName: 'Hannah', lastName: 'Becker', email: 'hannah.becker@example.test', phone: '503-555-0201', address: ['2235 NE Alberta St', 'Portland', 'OR', '97211'], login: true },

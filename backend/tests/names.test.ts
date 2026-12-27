@@ -11,44 +11,33 @@ beforeAll(async () => {
 const send = (method: 'post' | 'patch', path: string, body: object) =>
   request(app)[method](path).set(bearer(owner)).send(body);
 
-describe.each(['customers', 'contractors'])('the names of %s', (kind) => {
-  const add = (body: object) => send('post', `/${kind}`, { email: uniqueEmail('n'), ...body });
+const add = (kind: string, body: object) => send('post', `/${kind}`, { email: uniqueEmail('n'), ...body });
 
-  it('are kept in parts, and a business name is the one shown', async () => {
-    const person = await add({ firstName: 'Mary Ann', lastName: 'de la Cruz' });
+describe.each([
+  { kind: 'customers', role: 'customer', shown: 'Ramirez Digging' },
+  { kind: 'contractors', role: 'contractor', shown: 'Luis Ramirez' },
+] as const)('the names of $kind', ({ kind, role, shown }) => {
+  it('are kept in parts, with an optional business name', async () => {
+    const person = await add(kind, { firstName: 'Mary Ann', lastName: 'de la Cruz' });
     expect(person.body.data).toMatchObject({
       firstName: 'Mary Ann',
       lastName: 'de la Cruz',
       businessName: null,
       name: 'Mary Ann de la Cruz',
     });
-    const both = await add({ firstName: 'Luis', lastName: 'Ramirez', businessName: 'Ramirez Digging' });
-    expect(both.body.data).toMatchObject({ firstName: 'Luis', lastName: 'Ramirez', name: 'Ramirez Digging' });
+    const parts = { firstName: 'Luis', lastName: 'Ramirez', businessName: 'Ramirez Digging' };
+    expect((await add(kind, parts)).body.data).toMatchObject({ ...parts, name: shown });
   });
 
   it('say which part is missing', async () => {
-    const res = await add({ firstName: 'Only' });
+    const res = await add(kind, { firstName: 'Only' });
     expect(res.status).toBe(400);
-    expect(res.body.error.details).toEqual([{ path: 'lastName', message: 'Required without a business name' }]);
+    expect(res.body.error.details).toEqual([expect.objectContaining({ path: 'lastName' })]);
   });
 
-  it('cannot be edited down to nothing, but may become a business or a person', async () => {
-    const { id } = (await add({ businessName: 'Corner Shop' })).body.data;
-    const path = `/${kind}/${id}`;
-    const refused = await send('patch', path, { businessName: '', phone: '555' });
-    expect(refused.status).toBe(400);
-    expect(refused.body.error.details).toHaveLength(2);
-    const after = (await request(app).get(path).set(bearer(owner))).body.data;
-    expect(after).toMatchObject({ name: 'Corner Shop', phone: null });
-
-    const person = await send('patch', path, { businessName: null, firstName: 'Kim', lastName: 'Lee' });
-    expect(person.body.data).toMatchObject({ businessName: null, name: 'Kim Lee' });
-    const business = await send('patch', path, { businessName: 'Lee Shop', firstName: null, lastName: null });
-    expect(business.body.data).toMatchObject({ firstName: null, lastName: null, name: 'Lee Shop' });
-  });
-
-  it('are found by business, by contact person, and by full name', async () => {
-    const { id } = (await add({ firstName: 'Zelda', lastName: `Quill${kind}`, businessName: 'Harbor Goods' })).body.data;
+  it('are found by business, by person, and by full name', async () => {
+    const parts = { firstName: 'Zelda', lastName: `Quill${kind}`, businessName: 'Harbor Goods' };
+    const { id } = (await add(kind, parts)).body.data;
     for (const search of [`zelda quill${kind}`, `quill${kind}`, `quill${kind} harbor`]) {
       const res = await request(app).get(`/${kind}`).query({ search }).set(bearer(owner));
       expect(res.body.data.items.map((p: { id: string }) => p.id), search).toEqual([id]);
@@ -56,13 +45,45 @@ describe.each(['customers', 'contractors'])('the names of %s', (kind) => {
   });
 
   it('stay the same on the login', async () => {
-    const role = kind === 'customers' ? 'customer' : 'contractor';
     const user = await createUserAndLogin(owner.companyId, role);
-    const read = async () => (await request(app).get('/auth/me').set(bearer(user))).body.data;
-    await send('patch', `/${kind}/${user.profileId}`, { businessName: 'Now a Business' });
-    const names = { firstName: 'Test', lastName: role, businessName: 'Now a Business', name: 'Now a Business' };
-    expect(await read()).toMatchObject({ user: names, profile: names });
+    const parts = { firstName: 'Luis', lastName: 'Ramirez', businessName: 'Ramirez Digging' };
+    await send('patch', `/${kind}/${user.profileId}`, parts);
+    const me = (await request(app).get('/auth/me').set(bearer(user))).body.data;
+    expect(me).toMatchObject({ user: { ...parts, name: shown }, profile: { ...parts, name: shown } });
   });
+});
+
+it('lets a customer become a business or a person, but not nameless', async () => {
+  const path = `/customers/${(await add('customers', { businessName: 'Corner Shop' })).body.data.id}`;
+  const refused = await send('patch', path, { businessName: '', phone: '555' });
+  expect(refused.status).toBe(400);
+  expect(refused.body.error.details).toHaveLength(2);
+  const after = (await request(app).get(path).set(bearer(owner))).body.data;
+  expect(after).toMatchObject({ name: 'Corner Shop', phone: null });
+
+  const person = await send('patch', path, { businessName: null, firstName: 'Kim', lastName: 'Lee' });
+  expect(person.body.data).toMatchObject({ businessName: null, name: 'Kim Lee' });
+  const business = await send('patch', path, { businessName: 'Lee Shop', firstName: null, lastName: null });
+  expect(business.body.data).toMatchObject({ firstName: null, lastName: null, name: 'Lee Shop' });
+});
+
+it('keeps a contractor a person', async () => {
+  const path = `/contractors/${(await add('contractors', { firstName: 'Kim', lastName: 'Lee', businessName: 'Lee Co' })).body.data.id}`;
+  for (const body of [{ firstName: '' }, { lastName: null }]) expect((await send('patch', path, body)).status).toBe(400);
+  expect((await send('patch', path, { businessName: null })).body.data).toMatchObject({ businessName: null, name: 'Kim Lee' });
+});
+
+it('asks for the person when renaming a contractor stored with only a business name', async () => {
+  const { rows } = await pool.query(
+    `INSERT INTO contractors (company_id, business_name, email) VALUES ($1, 'Old Co', $2) RETURNING id, name`,
+    [owner.companyId, uniqueEmail('old')],
+  );
+  expect(rows[0].name).toBe('Old Co');
+  const path = `/contractors/${rows[0].id}`;
+  expect((await send('patch', path, { phone: '555' })).status).toBe(200);
+  for (const body of [{ businessName: null }, { firstName: 'Kim' }]) expect((await send('patch', path, body)).status).toBe(400);
+  const named = await send('patch', path, { firstName: 'Kim', lastName: 'Lee' });
+  expect(named.body.data).toMatchObject({ businessName: 'Old Co', name: 'Kim Lee' });
 });
 
 it('shows a contractor only the business name of a customer on their job', async () => {

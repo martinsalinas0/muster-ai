@@ -48,7 +48,7 @@ describe('an admin', () => {
     const dashboard = await request(app).get('/dashboard').set(bearer(admin));
     expect(dashboard.body.data.money).toBeDefined();
     for (const path of ['/customers', '/contractors']) {
-      const made = await request(app).post(path).set(bearer(admin)).send({ businessName: 'New', email: 'new@example.test' });
+      const made = await request(app).post(path).set(bearer(admin)).send({ firstName: 'New', lastName: 'Person', email: 'new@example.test' });
       expect(made.status).toBe(201);
       expect((await request(app).delete(`${path}/${made.body.data.id}`).set(bearer(admin))).status).toBe(200);
     }
