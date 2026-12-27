@@ -19,6 +19,7 @@ import {
   MenuIcon,
   PeopleIcon,
   PermissionsIcon,
+  PricesIcon,
   QuotesIcon,
 } from './icons';
 
@@ -28,6 +29,7 @@ const icons = {
   jobs: JobsIcon,
   quotes: QuotesIcon,
   invoices: InvoicesIcon,
+  prices: PricesIcon,
   people: PeopleIcon,
 };
 

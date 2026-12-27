@@ -117,6 +117,9 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
 | DELETE | /jobs/:id | Delete a job and its notes |
+| GET | /price-list | List services and parts by name (`page`, `pageSize`, `search`, `kind=service\|part`, `isActive=true\|false`) |
+| POST | /price-list | Add one (`kind`, `name`, `unitPriceCents`; optional `taxable`, true unless given); 409 if the name is already there |
+| PATCH | /price-list/:id | Change `name`, `unitPriceCents`, `taxable`, or `isActive`; `false` takes it off the list, and nothing is ever deleted |
 | GET | /invoices | List invoices (`page`, `pageSize`, `search` by number or customer, `status`, `customerId`, `jobId`); `status=overdue` uses `timeZone` |
 | POST | /invoices | Create a draft (`customerId`, `issuedOn`, `dueOn`, `items` required; optional `jobId`, `taxMillipercent`, `depositCents`, `message`) |
 | GET | /invoices/:id | Get an invoice with its items |
@@ -211,6 +214,7 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Job photos: see | all | all | all | all, on assigned jobs | shared, on own jobs |
 | Job photos: add | yes | yes | yes | on assigned jobs | no |
 | Job photos: change, delete | all | all | their own | their own | no |
+| Price list: read, change | yes | yes | no | no | no |
 | Invoices: read | all | all | no | no | own, once sent |
 | Invoices: create, update, send, record payments, void, delete drafts | yes | yes | no | no | no |
 | Quotes: read | all | all | no | no | own, once sent |
@@ -241,6 +245,14 @@ cleared when it is reopened. Dates are ISO 8601 with a timezone. A job that
 refers to a customer, contractor, or employee that does not exist in the
 company is refused with 422 `INVALID_REFERENCE`.
 
+A job can repeat: `repeat` is `{ every, unit, timeZone }`, with `unit` `week`, `month`, or
+`year`, and needs a `scheduledStart`. Completing or cancelling the job creates the next
+one, with the same details, attached profile photos, and time of day, at the first coming
+date in that rhythm; `nextJobId` then points to it. Nothing runs in the background, so only
+one coming visit exists at a time. A visit on the 31st
+moves to an earlier day in a shorter month, and stays there. To stop, set `repeat` to `null` or delete the coming job.
+Customers and contractors are not told that a job repeats.
+
 Customers and contractors see only their own jobs. `amountCents` is omitted for
 contractors. The people on a job come with it, depending on who asks: owners and
 employees get `customerName`, `contractorName`, and `assignedEmployeeName`; a
@@ -269,6 +281,9 @@ voided. It is paid once its payments reach the total; payments can come in parts
 but never add up to more than the total. A paid one is locked until a payment is
 removed, and a void one for good. `depositCents` only asks for a deposit; paying
 it is an ordinary payment.
+
+The price list only fills in lines: an invoice or quote keeps its own copy, so a new
+price never changes one that already exists.
 
 Each of the `items` has a `description`, `quantity`, `unitPriceCents`, and
 `taxable` (true unless given). Tax is worked out once, on the taxable lines

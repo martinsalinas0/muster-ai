@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { lineTotal, parseTax, previewTotals, type Line } from '@/lib/invoices';
 import { priceText } from '@/lib/job-form';
 import { formatMoney } from '@/lib/jobs';
+import { addFromList, nextKey } from '@/lib/price-list';
+import { PriceListPicker, SaveToList } from './price-list-picker';
 import { TotalRow } from './line-table';
 import { Button, Checkbox, Field, TextArea, linkClass } from './ui';
 
@@ -22,8 +25,9 @@ interface Props {
 export function ChargesFields({ lines, setLines, tax, setTax, depositCents, message, messageHint, errors }: Props) {
   const change = (key: number, changes: Partial<Line>) =>
     setLines(lines.map((line) => (line.key === key ? { ...line, ...changes } : line)));
+  const [choosing, setChoosing] = useState(false);
   const addLine = () =>
-    setLines([...lines, { key: Math.max(-1, ...lines.map((l) => l.key)) + 1, description: '', quantity: '1', unitPrice: '', taxable: true }]);
+    setLines([...lines, { key: nextKey(lines), description: '', quantity: '1', unitPrice: '', taxable: true }]);
   const totals = previewTotals(lines, tax);
   const hasTax = parseTax(tax) !== 0;
 
@@ -73,7 +77,7 @@ export function ChargesFields({ lines, setLines, tax, setTax, depositCents, mess
                     onChange={(e) => change(line.key, { taxable: e.target.checked })}
                   />
                 )}
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
                   {lines.length > 1 ? (
                     <button
                       type="button"
@@ -86,6 +90,7 @@ export function ChargesFields({ lines, setLines, tax, setTax, depositCents, mess
                   ) : (
                     <span />
                   )}
+                  <SaveToList line={line} />
                   <span className="font-semibold tabular-nums">{total === null ? '' : formatMoney(total)}</span>
                 </div>
               </li>
@@ -94,13 +99,25 @@ export function ChargesFields({ lines, setLines, tax, setTax, depositCents, mess
         </ul>
         {errors.items && <p className="mt-2 font-medium text-red-700">{errors.items}</p>}
         {lines.length < MAX_LINES && (
-          <div className="mt-4">
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button type="button" kind="secondary" inline onClick={() => setChoosing(true)}>
+              Add from price list
+            </Button>
             <Button type="button" kind="secondary" inline onClick={addLine}>
-              Add line
+              Add empty line
             </Button>
           </div>
         )}
       </fieldset>
+      {choosing && (
+        <PriceListPicker
+          onClose={() => setChoosing(false)}
+          onPick={(item) => {
+            setLines(addFromList(lines, item));
+            setChoosing(false);
+          }}
+        />
+      )}
 
       <div className="grid gap-5 sm:grid-cols-2">
         <Field

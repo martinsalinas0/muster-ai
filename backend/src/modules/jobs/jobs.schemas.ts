@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { paginationShape } from '../../lib/pagination.ts';
 import { photoIdsSchema } from '../photos/photos.schemas.ts';
-import { nonEmpty, optionalText, requiredName } from '../../lib/validation.ts';
+import { nonEmpty, optionalText, requiredName, timeZoneQuery } from '../../lib/validation.ts';
 
 export const JOB_STATUSES = ['new', 'scheduled', 'in_progress', 'completed', 'cancelled'] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
@@ -14,7 +14,15 @@ const timestamp = z.iso
   .datetime({ offset: true, error: 'Must be an ISO 8601 date and time with a timezone' })
   .transform((s) => new Date(s));
 
+/** How often a job comes back. The time zone keeps 9:00 at 9:00 when the clocks change. */
+const repeat = z.strictObject({
+  every: z.number().int().min(1).max(52),
+  unit: z.enum(['week', 'month', 'year']),
+  timeZone: timeZoneQuery,
+});
+
 const optionalFields = {
+  repeat: repeat.nullable().optional(),
   contractorId: reference.nullable().optional(),
   assignedEmployeeId: reference.nullable().optional(),
   description: optionalText(5000),
@@ -25,6 +33,8 @@ const optionalFields = {
   // The column is a 32-bit integer.
   amountCents: z.number().int().min(0).max(2_147_483_647).nullable().optional(),
 };
+
+export const REPEAT_ERROR = 'A job that repeats needs a scheduledStart';
 
 /** True unless both dates are set and the end is before the start. */
 export const isValidSchedule = (start: Date | null | undefined, end: Date | null | undefined): boolean =>
@@ -38,7 +48,8 @@ export const createJobSchema = z
     /** Photos of the customer's profile to show the people on the job. Owners and admins only. */
     profilePhotoIds: photoIdsSchema.optional(),
   })
-  .refine((j) => isValidSchedule(j.scheduledStart, j.scheduledEnd), { error: SCHEDULE_ERROR, path: ['scheduledEnd'] });
+  .refine((j) => isValidSchedule(j.scheduledStart, j.scheduledEnd), { error: SCHEDULE_ERROR, path: ['scheduledEnd'] })
+  .refine((j) => !j.repeat || j.scheduledStart, { error: REPEAT_ERROR, path: ['scheduledStart'] });
 
 // The schedule is checked in the service, against the stored dates.
 export const updateJobSchema = z
@@ -60,6 +71,7 @@ export const listJobsSchema = z.strictObject({
   assignedEmployeeId: reference.optional(),
 });
 
+export type Repeat = z.output<typeof repeat>;
 export type CreateJobInput = z.output<typeof createJobSchema>;
 export type UpdateJobInput = z.output<typeof updateJobSchema>;
 export type ListJobsInput = z.output<typeof listJobsSchema>;

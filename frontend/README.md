@@ -39,6 +39,7 @@ The value is fixed when the app is built.
 | `/quotes/new` | owner, admin | Create a draft |
 | `/quotes/[id]` | owner, admin, customer | One quote, ready to print. Customers accept or decline it; owners and admins email it, record an answer, make an invoice from it, or delete a draft |
 | `/quotes/[id]/edit` | owner, admin | Edit a quote that is not accepted |
+| `/price-list/services`, `/price-list/parts` | owner, admin | Saved services and parts with their prices. Invoices and quotes pick lines from them, and can save a line to them |
 | `/customers`, `/employees`, `/contractors` | owner, admin, employee | Lists with search and pages |
 | `/customers/[id]` and so on | owner, admin, employee | One person, and a customer's profile photos. Employees see only what is switched on for them about customers. Owners also manage their login, deactivate, delete, and choose admins |
 | `/customers/new`, `/customers/[id]/edit` and so on | owner, admin (only owners edit employees) | Add or edit a person |

@@ -26,6 +26,7 @@ export const QuotesIcon = icon(<path d="M5 3h10l4 4v14H5zM14 3v5h5M9 13h6M9 17h6
 export const InvoicesIcon = icon(
   <path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM14.5 8.5C14 7.5 13 7.3 12 7.3c-1.5 0-2.5.7-2.5 1.9 0 2.6 5 1.2 5 3.8 0 1.2-1 1.9-2.5 1.9-1 0-2-.3-2.5-1.3M12 6v10" />,
 );
+export const PricesIcon = icon(<path d="M3 3h9l9 9-9 9-9-9zM7.5 7.5h.01" />);
 export const PeopleIcon = icon(
   <>
     <circle cx="9" cy="8" r="4" />

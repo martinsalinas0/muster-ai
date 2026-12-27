@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -91,6 +91,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Job notes are hidden by default. Customers see only `visible_to_customer`
   notes and contractors only `visible_to_contractor` ones, on their own jobs.
   Filter in SQL so totals do not reveal hidden notes.
+- A job that repeats gets its next one from `createNext` when it is completed or cancelled, in
+  the same transaction, and only once (`next_job_id`). There is no scheduler: it would keep Neon awake.
 - Photos: pictures are in a private R2 bucket, reached only through `src/lib/photo-storage.ts`.
   Send them through the API after an access check; never give out an R2 address or make the
   bucket public. A customer never sees a profile photo, or learns that one exists, and sees a
@@ -109,6 +111,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Invoices are for owners and admins. Customers see only their own, never a draft; employees
   and contractors none. Only drafts can be deleted; a sent invoice is voided. The
   server works out all totals and numbers; never accept them from a request.
+- The price list (`modules/price-list`) is for owners and admins. Invoices and quotes copy
+  from it and never link to it. Entries are taken off the list, never deleted.
 - Quotes follow the same access rules as invoices, and customers may also accept or
   decline their own. Accepting creates the job in the same transaction and must name
   the `revision` that was seen. Never copy a price or the message into the job's

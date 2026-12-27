@@ -296,6 +296,7 @@ export const TENANT_TABLES = [
   'photos',
   'job_notes',
   'customer_access',
+  'price_list_items',
   'jobs',
   'contractors',
   'employees',

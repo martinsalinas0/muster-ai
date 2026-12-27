@@ -17,13 +17,13 @@ function at(address: string) {
 
 describe('what each role gets', () => {
   it.each(['owner', 'admin'] as const)('shows an %s everything', (role) => {
-    expect(staffMenu(as(role)).map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Jobs', 'Quotes', 'Invoices', 'People']);
+    expect(staffMenu(as(role)).map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Jobs', 'Quotes', 'Invoices', 'Price list', 'People']);
   });
 
   it('shows an employee no quotes or invoices', () => {
     const employee = staffMenu(as('employee'));
     expect(employee.map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Jobs', 'People']);
-    expect(JSON.stringify(employee)).not.toMatch(/quotes|invoices/);
+    expect(JSON.stringify(employee)).not.toMatch(/quotes|invoices|price-list/);
   });
 
   it('lists the three kinds of people', () => {
@@ -57,6 +57,7 @@ describe('what is highlighted', () => {
     ['/jobs/some-id?status=new', 'Jobs', undefined],
     ['/invoices?status=overdue', 'Invoices', 'Past due'],
     ['/quotes/new', 'Quotes', undefined],
+    ['/price-list/parts?search=valve', 'Price list', 'Parts'],
     ['/customers', 'People', 'Customers'],
     ['/employees/some-id/edit', 'People', 'Employees'],
     ['/account', undefined, undefined],

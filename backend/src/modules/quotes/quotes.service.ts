@@ -175,6 +175,7 @@ async function createJob(db: Queryable, companyId: string, quote: repo.Quote): P
     serviceAddress: quote.customerAddress?.slice(0, MAX_JOB_ADDRESS) ?? null,
     amountCents: quote.totalCents,
     completedAt: null,
+    repeat: null,
   });
   return job.id;
 }

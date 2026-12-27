@@ -25,8 +25,9 @@ export function StatusMenu<T extends SharedJob>({ job, onChanged, children }: Pr
     setNote('');
     setError(null);
     try {
-      onChanged(await api.request<T>('PATCH', `/jobs/${job.id}`, { status }));
-      setNote('Status saved');
+      const saved = await api.request<T>('PATCH', `/jobs/${job.id}`, { status });
+      onChanged(saved);
+      setNote(saved.nextJobId && !job.nextJobId ? 'Status saved, and the next job created' : 'Status saved');
     } catch (err) {
       setError(`The status was not changed. ${messageFor(err)}`);
     } finally {
