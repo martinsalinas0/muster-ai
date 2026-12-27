@@ -4,6 +4,7 @@ import { created, ok } from '../../lib/http.ts';
 import { idParams, parse } from '../../lib/validation.ts';
 import { authenticate, getAuth, requirePermission, requireScope } from '../../middleware/authenticate.ts';
 import { jobNotesRouter } from '../job-notes/job-notes.routes.ts';
+import { attachedPhotosRouter, jobPhotosRouter } from '../photos/photos.routes.ts';
 import { createJobSchema, listJobsSchema, updateJobSchema, updateJobStatusSchema } from './jobs.schemas.ts';
 import * as service from './jobs.service.ts';
 
@@ -11,6 +12,8 @@ export const jobsRouter = Router();
 
 jobsRouter.use(authenticate);
 jobsRouter.use('/:jobId/notes', jobNotesRouter);
+jobsRouter.use('/:jobId/photos', jobPhotosRouter);
+jobsRouter.use('/:jobId/profile-photos', attachedPhotosRouter);
 
 jobsRouter.get('/', async (req, res) => {
   const scope = requireScope(req, 'jobs:read');

@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, quotes, invoices, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -91,6 +91,11 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Job notes are hidden by default. Customers see only `visible_to_customer`
   notes and contractors only `visible_to_contractor` ones, on their own jobs.
   Filter in SQL so totals do not reveal hidden notes.
+- Photos: pictures are in a private R2 bucket, reached only through `src/lib/photo-storage.ts`.
+  Send them through the API after an access check; never give out an R2 address or make the
+  bucket public. A customer never sees a profile photo, or learns that one exists, and sees a
+  job photo only when `visible_to_customer`. A contractor sees profile photos only when attached
+  to their job. After deleting photos, call `removePhotoFiles` once committed. Tests never reach R2.
 - Never return a job's `amountCents` to a contractor. About the people on their
   own jobs, a contractor gets only the customer's name and what is switched on for
   contractors, and a customer only the names of the assigned employee and contractor.

@@ -46,6 +46,18 @@ const PERMISSIONS = {
   'job_notes:update': { owner: 'all', admin: 'all', employee: 'all' },
   'job_notes:delete': { owner: 'all', admin: 'all' },
 
+  // Photos in a customer's profile, which customers and contractors never open.
+  'customer_photos:read': { owner: 'all', admin: 'all', employee: 'all' },
+  'customer_photos:manage': { owner: 'all', admin: 'all' },
+
+  // On their own jobs, customers see only the photos shared with them.
+  'job_photos:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: 'own' },
+  'job_photos:create': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  // "own" here means the photos the caller added.
+  'job_photos:change': { owner: 'all', admin: 'all', employee: 'own', contractor: 'own' },
+  // Choosing which profile photos the people on a job see.
+  'job_photos:attach': { owner: 'all', admin: 'all' },
+
   // "own" here means the customer's invoices, once sent. Employees have no access.
   'invoices:read': { owner: 'all', admin: 'all', customer: 'own' },
   'invoices:create': { owner: 'all', admin: 'all' },

@@ -1,12 +1,14 @@
 import { pool, withTransaction, type Queryable } from '../../db/pool.ts';
 import { belongsToCompany } from '../../db/tenant.ts';
 import type { AuthContext } from '../../auth/roles.ts';
-import type { Scope } from '../../auth/permissions.ts';
+import { scopeFor, type Scope } from '../../auth/permissions.ts';
 import { conflict, forbidden, invalidReference, notFound, validationError } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
+import { removePhotoFiles } from '../../lib/photo-storage.ts';
 import { findById as findContractor } from '../contractors/contractors.repo.ts';
 import { customerAccessOf } from '../customer-access/customer-access.service.ts';
 import { findById as findEmployee } from '../employees/employees.repo.ts';
+import * as photos from '../photos/photos.repo.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
 import * as repo from './jobs.repo.ts';
 import {
@@ -108,6 +110,8 @@ export async function get(auth: AuthContext, scope: Scope, id: string) {
 
 export async function create(auth: AuthContext, input: CreateJobInput) {
   const status = input.status ?? 'new';
+  const profilePhotoIds = input.profilePhotoIds ?? [];
+  if (profilePhotoIds.length > 0 && !scopeFor(auth.role, 'job_photos:attach')) throw forbidden();
   try {
     return await withTransaction(async (client) => {
       await checkReferences(client, auth.companyId, input);
@@ -125,6 +129,7 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
         amountCents: input.amountCents ?? null,
         completedAt: status === 'completed' ? new Date() : null,
       });
+      if (!(await photos.attach(client, auth.companyId, job, profilePhotoIds))) throw invalidReference('profilePhotoIds');
       return presentOne(client, auth, job);
     });
   } catch (err) {
@@ -153,6 +158,7 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
       await checkAssignees(client, auth.companyId, input, job);
       const updated = await repo.update(client, auth.companyId, id, { ...input, ...completionChange(job, input) });
       if (!updated) throw notFound('Job');
+      if (updated.customerId !== job.customerId) await photos.hideFromNewCustomer(client, auth.companyId, id);
       return presentOne(client, auth, updated);
     });
   } catch (err) {
@@ -161,6 +167,13 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
 }
 
 export async function remove(auth: AuthContext, id: string) {
-  if (!(await repo.remove(pool, auth.companyId, id))) throw notFound('Job');
+  const photoIds = await withTransaction(async (client) => {
+    // Locked so no photo is added between reading them and deleting the job.
+    if (!(await repo.findById(client, auth.companyId, id, {}, { forUpdate: true }))) throw notFound('Job');
+    const ids = await photos.idsIn(client, auth.companyId, { in: 'job', id });
+    await repo.remove(client, auth.companyId, id);
+    return ids;
+  });
+  removePhotoFiles(auth.companyId, photoIds);
   return { id, deleted: true as const };
 }

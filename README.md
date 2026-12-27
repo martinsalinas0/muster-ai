@@ -44,6 +44,7 @@ Set these in `backend/.env` (never committed). See `backend/.env.example`.
 | `APP_URL` | in production | `http://localhost:3000` | Address of the frontend, used in the links in emails; must be `https` in production |
 | `RESEND_API_KEY` | in production | | Resend API key; without one, development prints emails to the terminal |
 | `EMAIL_FROM` | with a Resend key | | Sender, for example `Muster <no-reply@example.com>`, on a domain verified in Resend |
+| `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | for photos | | A private Cloudflare R2 bucket and a token with Object Read & Write on it alone; set all four or none |
 | `NODE_ENV` | in production | `development` | Set to `production` when deployed: makes the refresh cookie HTTPS-only and blocks the seed script |
 | `PORT` | no | `4000` | Port to listen on |
 | `TRUST_PROXY` | behind a proxy | `0` | Number of reverse proxies in front of the API, so rate limits see the real client IP |
@@ -142,6 +143,17 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /jobs/:jobId/notes | Add a note (`body` required; optional `visibleToCustomer`, `visibleToContractor`) |
 | PATCH | /jobs/:jobId/notes/:noteId | Edit a note or change who can see it |
 | DELETE | /jobs/:jobId/notes/:noteId | Delete a note |
+| GET | /customers/:customerId/photos | List the photos in a customer's profile (`page`, `pageSize`) |
+| POST | /customers/:customerId/photos | Add one; the body is the picture itself, `Content-Type: image/jpeg`, up to 5 MB |
+| GET | /customers/:customerId/photos/:photoId/file | The picture |
+| PATCH | /customers/:customerId/photos/:photoId | Change the `caption` |
+| DELETE | /customers/:customerId/photos/:photoId | Delete a photo from the profile and every job it is on |
+| GET | /jobs/:jobId/photos | List the job's photos the caller may see, with attached profile photos marked `fromProfile` |
+| POST | /jobs/:jobId/photos?visibleToCustomer=true\|false | Add one, as above; `visibleToCustomer` is required |
+| GET | /jobs/:jobId/photos/:photoId/file | The picture |
+| PATCH | /jobs/:jobId/photos/:photoId | Change the `caption` or `visibleToCustomer` |
+| DELETE | /jobs/:jobId/photos/:photoId | Delete a photo taken on the job |
+| PUT | /jobs/:jobId/profile-photos | Choose which profile photos the job shows (`photoIds`, replacing any before); `POST /jobs` takes `profilePhotoIds` |
 
 ## Responses
 
@@ -161,10 +173,12 @@ JSON fields are camelCase. Unknown fields are rejected.
 | 403 | `FORBIDDEN` | The role can never perform this action |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to the caller |
 | 409 | `CONFLICT` | Duplicate email, a customer that still has jobs, invoices, or quotes, an invoice or quote whose status does not allow the action, a quote that expired or changed since it was read, a deactivated person, or a person who already has a login |
-| 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB |
+| 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB, or a photo over 5 MB |
 | 422 | `INVALID_REFERENCE` | A job, invoice, or quote refers to a record that is not in the company, or an invoice to another customer's job |
 | 429 | `RATE_LIMITED` | Too many auth requests, reset links to one person, or emails to customers |
 | 500 | `INTERNAL_ERROR` | Unexpected error; details are only logged on the server |
+| 502 | `PHOTO_STORAGE_FAILED` | Cloudflare R2 did not answer or refused |
+| 503 | `PHOTOS_NOT_SET_UP` | The `R2_` settings are missing |
 | 502 | `EMAIL_FAILED` | A reset link, invoice, or quote could not be emailed |
 | 503 | `SERVICE_UNAVAILABLE` | `/health` cannot reach the database |
 
@@ -192,6 +206,11 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Job notes: read | all | all | all | shared, on assigned jobs | shared, on own jobs |
 | Job notes: create, update | yes | yes | yes | no | no |
 | Job notes: delete | yes | yes | no | no | no |
+| Customer profile photos: see | yes | yes | yes | only those attached to their job | no |
+| Customer profile photos: add, change, delete, attach to a job | yes | yes | no | no | no |
+| Job photos: see | all | all | all | all, on assigned jobs | shared, on own jobs |
+| Job photos: add | yes | yes | yes | on assigned jobs | no |
+| Job photos: change, delete | all | all | their own | their own | no |
 | Invoices: read | all | all | no | no | own, once sent |
 | Invoices: create, update, send, record payments, void, delete drafts | yes | yes | no | no | no |
 | Quotes: read | all | all | no | no | own, once sent |
@@ -230,6 +249,13 @@ contractor gets `customerName` and, when switched on, `customerPhone`,
 `contractorName` and `assignedEmployeeName`. Customers and contractors can read
 a job's `description`, so internal remarks belong in notes. Job notes are internal until shared: a customer or contractor sees
 only the notes marked visible to them.
+
+Photos are kept in a private R2 bucket and only ever leave through the API, which
+checks access for each one. A profile photo can never be shared with the customer.
+Whoever adds a photo to a job chooses whether the customer sees it. A job that moves
+to another customer loses its profile photos, and its own photos stop being shared.
+Deleting a job or customer deletes their pictures too. A job holds up to 100 photos
+and a profile 500.
 
 On the dashboard, a job needs attention when it is open (`new`, `scheduled`, or
 `in_progress`) and either its last scheduled day has passed or nobody is

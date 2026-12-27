@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { paginationShape } from '../../lib/pagination.ts';
+import { photoIdsSchema } from '../photos/photos.schemas.ts';
 import { nonEmpty, optionalText, requiredName } from '../../lib/validation.ts';
 
 export const JOB_STATUSES = ['new', 'scheduled', 'in_progress', 'completed', 'cancelled'] as const;
@@ -30,7 +31,13 @@ export const isValidSchedule = (start: Date | null | undefined, end: Date | null
   !start || !end || end.getTime() >= start.getTime();
 
 export const createJobSchema = z
-  .strictObject({ customerId: reference, title: requiredName, ...optionalFields })
+  .strictObject({
+    customerId: reference,
+    title: requiredName,
+    ...optionalFields,
+    /** Photos of the customer's profile to show the people on the job. Owners and admins only. */
+    profilePhotoIds: photoIdsSchema.optional(),
+  })
   .refine((j) => isValidSchedule(j.scheduledStart, j.scheduledEnd), { error: SCHEDULE_ERROR, path: ['scheduledEnd'] });
 
 // The schedule is checked in the service, against the stored dates.

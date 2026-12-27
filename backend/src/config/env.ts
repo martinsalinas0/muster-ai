@@ -28,6 +28,10 @@ const schema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   RESEND_API_KEY: optionalString,
   EMAIL_FROM: optionalString,
+  R2_ACCOUNT_ID: optionalString.pipe(z.string().regex(/^[0-9a-f]{32}$/, 'Must be 32 hex characters').optional()),
+  R2_BUCKET_NAME: optionalString.pipe(z.string().regex(/^[a-z0-9-]{3,63}$/, 'Must be a bucket name').optional()),
+  R2_ACCESS_KEY_ID: optionalString,
+  R2_SECRET_ACCESS_KEY: optionalString,
   APP_URL: optionalString.pipe(z.url({ protocol: /^https?$/, error: 'Must be an http or https URL' }).optional()),
 });
 
@@ -55,6 +59,9 @@ export function loadEnv(vars: NodeJS.ProcessEnv) {
       : e.NODE_ENV === 'development' && e.RESEND_API_KEY
         ? ['EMAIL_FROM']
         : [];
+  // Photos are optional, but half a setup is a mistake.
+  const r2Keys = ['R2_ACCOUNT_ID', 'R2_BUCKET_NAME', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'] as const;
+  if (r2Keys.some((key) => e[key])) required.push(...r2Keys);
   const missing = required.filter((key) => !e[key]);
   if (missing.length > 0) {
     throw new Error(`Invalid environment configuration:\n${missing.map((key) => `  ${key}: required`).join('\n')}`);
@@ -82,6 +89,15 @@ export function loadEnv(vars: NodeJS.ProcessEnv) {
     trustProxy: e.TRUST_PROXY,
     resendApiKey: e.RESEND_API_KEY,
     emailFrom: e.EMAIL_FROM,
+    /** Null when photos are not set up. */
+    r2: e.R2_ACCOUNT_ID
+      ? {
+          accountId: e.R2_ACCOUNT_ID,
+          bucket: e.R2_BUCKET_NAME!,
+          accessKeyId: e.R2_ACCESS_KEY_ID!,
+          secretAccessKey: e.R2_SECRET_ACCESS_KEY!,
+        }
+      : null,
     /** Address of the frontend, without a trailing slash. */
     appUrl: (e.APP_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
   } as const;

@@ -72,6 +72,8 @@ export interface ApiOptions {
 }
 
 const TIMEOUT_MS = 20_000;
+/** Pictures can take a while on a phone's connection. */
+const PICTURE_TIMEOUT_MS = 90_000;
 
 /**
  * The only code that talks to the API. The access token lives here, in memory,
@@ -88,22 +90,25 @@ export function createApi(options: ApiOptions) {
   let refreshing: Promise<SessionData> | null = null;
   let onLost: () => void = () => {};
 
-  async function send<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+  /** Sends JSON, or a picture as it is. With `asFile`, a good answer is a picture too. */
+  async function send<T>(method: string, path: string, body?: unknown, token?: string, asFile = false): Promise<T> {
     let status: number;
     let json: unknown;
+    const picture = body instanceof Blob;
     try {
       const res = await doFetch(options.baseUrl + path, {
         method,
         credentials: 'include',
         cache: 'no-store',
         headers: {
-          ...(body !== undefined && { 'Content-Type': 'application/json' }),
+          ...(body !== undefined && { 'Content-Type': picture ? body.type : 'application/json' }),
           ...(token && { Authorization: `Bearer ${token}` }),
         },
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        body: body === undefined ? undefined : picture ? body : JSON.stringify(body),
+        signal: AbortSignal.timeout(picture || asFile ? PICTURE_TIMEOUT_MS : TIMEOUT_MS),
       });
       status = res.status;
+      if (asFile && res.ok) return (await res.blob()) as T;
       json = await res.json();
     } catch {
       throw new ApiError(0, 'NETWORK', 'Cannot reach Muster');
@@ -192,6 +197,8 @@ export function createApi(options: ApiOptions) {
 
   return {
     request,
+    /** Loads a picture. Its address needs the access token, so a page cannot link to it. */
+    file: (path: string) => withToken((token) => send<Blob>('GET', path, undefined, token, true)),
     refresh,
     /** Called when the session ends without the user asking for it. */
     onSessionLost(handler: () => void) {

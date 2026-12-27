@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { created, ok } from '../../lib/http.ts';
 import { idParams, parse } from '../../lib/validation.ts';
 import { authenticate, getAuth, requirePermission, requireScope } from '../../middleware/authenticate.ts';
+import { profilePhotosRouter } from '../photos/photos.routes.ts';
 import { createCustomerSchema, listCustomersSchema, updateCustomerSchema } from './customers.schemas.ts';
 import { accountSchema } from '../users/users.schemas.ts';
 import { createLogin } from '../users/users.service.ts';
@@ -10,6 +11,7 @@ import * as service from './customers.service.ts';
 export const customersRouter = Router();
 
 customersRouter.use(authenticate);
+customersRouter.use('/:customerId/photos', profilePhotosRouter);
 
 customersRouter.get('/', async (req, res) => {
   const scope = requireScope(req, 'customers:read');
