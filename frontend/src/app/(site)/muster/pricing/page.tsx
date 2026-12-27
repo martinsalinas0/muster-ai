@@ -4,7 +4,7 @@ import { buttonClass, linkClass } from '@/components/classes';
 import { PLANS } from '@/lib/plans';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Pricing | Muster by Prossfora' },
+  title: { absolute: 'Pricing | Muster by JD SalCo' },
   description: `Muster costs from $${PLANS[0].price} to $${PLANS.at(-1)!.price} a month.`,
 };
 

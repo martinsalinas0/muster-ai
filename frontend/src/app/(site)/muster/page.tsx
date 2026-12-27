@@ -11,7 +11,7 @@ import quote from './pictures/quote.webp';
 import request from './pictures/request.webp';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Muster by Prossfora: software for home service companies' },
+  title: { absolute: 'Muster by JD SalCo: software for home service companies' },
   description:
     'Requests, quotes, schedule, crews, and invoices in one place, for plumbers, electricians, HVAC, roofers, and other home service companies.',
 };

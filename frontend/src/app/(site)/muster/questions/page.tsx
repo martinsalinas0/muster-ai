@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { linkClass } from '@/components/classes';
+import { MakerLink } from '../maker-link';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Questions | Muster by Prossfora' },
+  title: { absolute: 'Questions | Muster by JD SalCo' },
   description: 'Common questions about Muster: who it is for, how to join, what customers and contractors see, and what it costs.',
 };
 
@@ -36,7 +38,12 @@ const QUESTIONS = [
     'Can I take my records with me?',
     'Yes. Owners and admins can download customers, invoices, and payments as spreadsheets.',
   ],
-  ['Who makes Muster?', 'Prossfora.'],
+  [
+    'Who makes Muster?',
+    <>
+      <MakerLink className={linkClass} />, a custom software company in Austin, Texas.
+    </>,
+  ],
 ] as const;
 
 export default function Page() {
