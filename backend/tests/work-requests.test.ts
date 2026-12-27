@@ -230,7 +230,7 @@ describe('customers with a login', () => {
   it('ask without contact details, and see only their own, without internal fields', async () => {
     const res = await call('post', '/work-requests', customer, { description: ' New faucet ', preferredTime: 'Friday' });
     expect(res.status).toBe(201);
-    const mine = { id: expect.any(String), description: 'New faucet', preferredTime: 'Friday', status: 'new', createdAt: expect.any(String) };
+    const mine = { id: expect.any(String), description: 'New faucet', preferredTime: 'Friday', placeLabel: null, status: 'new', createdAt: expect.any(String) };
     expect(res.body.data).toEqual(mine);
     const foreign = await make();
     const { items, pagination } = (await call('get', '/work-requests', customer)).body.data;

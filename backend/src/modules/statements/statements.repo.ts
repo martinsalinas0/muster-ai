@@ -1,4 +1,5 @@
 import type { Queryable } from '../../db/pool.ts';
+import { addressText } from '../../lib/addresses.ts';
 import { tenantQuery } from '../../db/tenant.ts';
 
 export interface StatementCustomer {
@@ -31,7 +32,7 @@ export async function findCustomer(
     db,
     companyId,
     `SELECT id, name, email,
-            NULLIF(concat_ws(', ', address_line1, address_line2, city, NULLIF(concat_ws(' ', state, postal_code), '')), '') AS address
+            ${addressText('customers')} AS address
      FROM customers WHERE company_id = $1 AND id = $2${options.forUpdate ? ' FOR UPDATE' : ''}`,
     [id],
   );

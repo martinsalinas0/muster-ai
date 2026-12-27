@@ -5,8 +5,10 @@ import { useState } from 'react';
 import { Address } from '@/components/address';
 import { Detail, None } from '@/components/detail';
 import { UserOnly, isManager } from '@/components/gate';
+import { PlaceContact } from '@/components/place-details';
 import { StatusBadge } from '@/components/status-badge';
 import { linkClass } from '@/components/ui';
+import { placeName } from '@/lib/places';
 import { formatDay, formatMoney, formatSchedule, repeatText, type Job } from '@/lib/jobs';
 import type { Kind } from '@/lib/people';
 import { WithJob } from '../with-job';
@@ -59,8 +61,10 @@ function Details({ loaded }: { loaded: Job }) {
           {formatSchedule(job.scheduledStart, job.scheduledEnd) ?? <None>Not scheduled</None>}
         </Detail>
         <Detail label="Address">
+          {placeName(job.place?.label) && <span className="block">{job.place!.label}</span>}
           <Address address={job.serviceAddress} />
         </Detail>
+        <PlaceContact place={job.place} />
         <Detail label="Employee">
           <PersonLink kind="employees" id={job.assignedEmployeeId} name={job.assignedEmployeeName} />
         </Detail>
@@ -97,7 +101,7 @@ function Details({ loaded }: { loaded: Job }) {
         {job.description ?? <span className="text-stone-600">None</span>}
       </p>
       <JobChecklist jobId={job.id} canChange />
-      <JobEquipment jobId={job.id} customerId={job.customerId} />
+      <JobEquipment jobId={job.id} customerId={job.customerId} placeId={job.placeId} />
       <UserOnly>
         {({ user }) =>
           isManager(user) && (

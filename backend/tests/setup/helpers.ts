@@ -2,6 +2,7 @@ import request from 'supertest';
 import type { Express } from 'express';
 import { pool } from '../../src/db/pool.ts';
 import { hashPassword } from '../../src/lib/passwords.ts';
+import { generateOpaqueToken } from '../../src/lib/tokens.ts';
 import type { Role } from '../../src/auth/roles.ts';
 import { createApp } from '../../src/app.ts';
 
@@ -28,12 +29,23 @@ export interface Session {
   email: string;
 }
 
+/** Puts an invitation in the database, as if it had been emailed, and returns its token. */
+export async function invitationFor(email: string): Promise<string> {
+  const { token, hash } = generateOpaqueToken();
+  await pool.query(
+    `INSERT INTO company_requests (from_form, email, status, invite_token_hash, invite_expires_at, invited_at)
+     VALUES (false, $1, 'invited', $2, now() + interval '7 days', now())`,
+    [email, hash],
+  );
+  return token;
+}
+
 /** Registers a new company with an owner and returns the owner's session. */
 export async function registerCompany(label = 'co'): Promise<Session> {
   const email = uniqueEmail(`owner.${label}`);
   const res = await request(app)
     .post('/auth/register')
-    .send({ companyName: `${label} Services`, firstName: label, lastName: 'Owner', email, password: PASSWORD });
+    .send({ token: await invitationFor(email), companyName: `${label} Services`, firstName: label, lastName: 'Owner', password: PASSWORD });
   if (res.status !== 201) throw new Error(`register failed: ${res.status} ${JSON.stringify(res.body)}`);
   return {
     accessToken: res.body.data.accessToken,

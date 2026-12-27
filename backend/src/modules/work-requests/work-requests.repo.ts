@@ -1,5 +1,6 @@
 import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
+import { placeLabel } from '../../lib/addresses.ts';
 import type { NameParts } from '../../lib/names.ts';
 import { offsetOf } from '../../lib/pagination.ts';
 import type { CreateWorkRequestInput, ListWorkRequestsInput, WorkRequestStatus } from './work-requests.schemas.ts';
@@ -17,6 +18,9 @@ export interface WorkRequest extends NameParts {
   city: string | null;
   state: string | null;
   postalCode: string | null;
+  /** The place the customer picked. */
+  placeId: string | null;
+  placeLabel: string | null;
   description: string;
   preferredTime: string | null;
   status: WorkRequestStatus;
@@ -34,7 +38,8 @@ const SELECT = `
   SELECT r.id, r.name, r.first_name AS "firstName", r.last_name AS "lastName", r.business_name AS "businessName",
          r.customer_id AS "customerId", c.name AS "customerName", r.from_customer AS "fromCustomer",
          r.email, r.phone, r.address_line1 AS "addressLine1", r.address_line2 AS "addressLine2",
-         r.city, r.state, r.postal_code AS "postalCode",
+         r.city, r.state, r.postal_code AS "postalCode", r.place_id AS "placeId",
+         CASE WHEN p.id IS NOT NULL THEN ${placeLabel('p')} END AS "placeLabel",
          r.description, r.preferred_time AS "preferredTime", r.status,
          r.job_id AS "jobId", j.title AS "jobTitle", r.quote_id AS "quoteId", q.number AS "quoteNumber",
          r.created_at AS "createdAt"`;
@@ -42,6 +47,7 @@ const SELECT = `
 const FROM = `
   FROM work_requests r
   LEFT JOIN customers c ON c.company_id = r.company_id AND c.id = r.customer_id
+  LEFT JOIN customer_places p ON p.company_id = r.company_id AND p.id = r.place_id
   LEFT JOIN jobs j ON j.company_id = r.company_id AND j.id = r.job_id
   LEFT JOIN quotes q ON q.company_id = r.company_id AND q.id = r.quote_id`;
 
@@ -110,7 +116,10 @@ export async function insertFromLink(
   return rows[0]!.id;
 }
 
-/** Copies the contact details from the customer's own record. Undefined if they have none. */
+/**
+ * Copies the contact details from the customer's own record, and the address of the
+ * place they picked. Undefined if they have no record, or no such place on the list.
+ */
 export async function insertFromCustomer(
   db: Queryable,
   companyId: string,
@@ -122,12 +131,16 @@ export async function insertFromCustomer(
     companyId,
     `INSERT INTO work_requests
        (company_id, customer_id, from_customer, first_name, last_name, business_name, email, phone,
-        address_line1, address_line2, city, state, postal_code, description, preferred_time)
-     SELECT company_id, id, true, first_name, last_name, business_name, email, phone,
-            address_line1, address_line2, city, state, postal_code, $3, $4
-       FROM customers WHERE company_id = $1 AND user_id = $2
+        address_line1, address_line2, city, state, postal_code, description, preferred_time, place_id)
+     SELECT c.company_id, c.id, true, c.first_name, c.last_name, c.business_name, c.email, c.phone,
+            ${['address_line1', 'address_line2', 'city', 'state', 'postal_code']
+              .map((column) => `CASE WHEN p.is_main THEN c.${column} ELSE p.${column} END`)
+              .join(', ')}, $3, $4, $5::uuid
+       FROM customers c JOIN customer_places p ON p.company_id = c.company_id AND p.customer_id = c.id
+      WHERE c.company_id = $1 AND c.user_id = $2 AND p.is_active
+        AND (p.id = $5::uuid OR ($5::uuid IS NULL AND p.is_main))
      RETURNING id`,
-    [userId, r.description, r.preferredTime ?? null],
+    [userId, r.description, r.preferredTime ?? null, r.placeId ?? null],
   );
   return rows[0]?.id;
 }

@@ -212,6 +212,16 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
       customerAddresses.push(`${line1}, ${city}, ${state} ${postal}`);
     }
 
+    // One customer has work done in more than one place.
+    const [, city, state, postal] = c.customers[2]!.address;
+    await db.query(
+      `INSERT INTO customer_places
+         (company_id, customer_id, name, address_line1, city, state, postal_code, contact_name, contact_phone, entry_note)
+       VALUES ($1, $2, 'Storage building', '48 Depot Lane', $3, $4, $5, 'Lee Marsh', '503-555-0177', 'The gate code is 0000. Park on the street.'),
+              ($1, $2, NULL, '210 Orchard Ave', $3, $4, $5, NULL, NULL, NULL)`,
+      [companyId, customerIds[2], city, state, postal],
+    );
+
     let invoiceNumber = 1000;
     for (const j of c.jobs) {
       const start = j.dayOffset !== undefined ? atHour(j.dayOffset, 15) : null;
@@ -220,8 +230,9 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
         db,
         `INSERT INTO jobs
            (company_id, customer_id, contractor_id, assigned_employee_id, title, description, status,
-            scheduled_start, scheduled_end, service_address, amount_cents, completed_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+            scheduled_start, scheduled_end, service_address, amount_cents, completed_at, place_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+           (SELECT id FROM customer_places WHERE company_id = $1 AND customer_id = $2 AND is_main)) RETURNING id`,
         [
           companyId,
           customerIds[j.customer],
@@ -297,8 +308,9 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
     ]);
     await db.query(
       `INSERT INTO equipment
-         (company_id, customer_id, name, make, model, serial_number, location, installed_on, warranty_until, updated_by_name)
-       VALUES ($1, $2, 'Water heater', 'Northfield', 'NF-50G', 'NF50-118204', 'Garage', now()::date - 400, now()::date + 1800, $3)`,
+         (company_id, customer_id, name, make, model, serial_number, location, installed_on, warranty_until, updated_by_name, place_id)
+       VALUES ($1, $2, 'Water heater', 'Northfield', 'NF-50G', 'NF50-118204', 'Garage', now()::date - 400, now()::date + 1800, $3,
+         (SELECT id FROM customer_places WHERE company_id = $1 AND customer_id = $2 AND is_main))`,
       [companyId, customerIds[0], `${c.owner.firstName} ${c.owner.lastName}`],
     );
 
@@ -326,6 +338,7 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
 }
 
 export const TENANT_TABLES = [
+  'customer_places',
   'contractor_papers',
   'days_off',
   'job_crew',
@@ -357,6 +370,8 @@ export const TENANT_TABLES = [
   'refresh_tokens',
   'users',
   'companies',
+  // Not a company's own, but what a reset must also empty.
+  'company_requests',
 ];
 
 export async function truncateAll(db: pg.ClientBase | pg.Pool): Promise<void> {

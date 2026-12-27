@@ -16,6 +16,8 @@ const job: Job = {
   status: 'scheduled',
   scheduledStart: '2027-01-05T15:00:42.123Z',
   scheduledEnd: '2027-01-05T17:00:00.000Z',
+  placeId: 'main',
+  place: { label: 'Main address', isMain: true, contactName: null, contactPhone: null, entryNote: null },
   serviceAddress: '1 Main St',
   amountCents: 2000,
   completedAt: null,
@@ -56,6 +58,12 @@ describe('assigning and scheduling on the job page', () => {
     });
     const started = readQuickEdit({ scheduledStart: start, scheduledEnd: '' }, { ...job, status: 'in_progress' });
     expect('body' in started && started.body).not.toHaveProperty('status');
+  });
+
+  it('sends the address along with a new place, even when it reads the same', () => {
+    expect(edit({ placeId: 'cabin' })).toEqual({ body: { placeId: 'cabin', serviceAddress: '1 Main St' } });
+    expect(edit({ placeId: '', serviceAddress: 'The barn' })).toEqual({ body: { placeId: null, serviceAddress: 'The barn' } });
+    expect(edit({ title: 'Other' })).toEqual({ body: { title: 'Other' } });
   });
 
   it('refuses an end before the start, and a repeating job without a start', () => {
@@ -122,6 +130,7 @@ describe('a new job', () => {
         assignedEmployeeId: null,
         contractorId: null,
         crew: [],
+        placeId: null,
         scheduledStart: null,
         scheduledEnd: null,
         serviceAddress: null,

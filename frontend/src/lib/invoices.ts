@@ -52,6 +52,8 @@ export interface Invoice {
   customerId: string;
   customerName: string;
   customerAddress: string | null;
+  /** Where its job was, when that is not the customer's own address. */
+  workAddress: string | null;
   /** This and where it was emailed are only there for owners and admins. */
   customerEmail?: string | null;
   emailedAt?: string | null;

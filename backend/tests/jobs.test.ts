@@ -123,6 +123,8 @@ describe('jobs CRUD (owner)', () => {
       contractorName: null,
       assignedEmployeeId: null,
       crew: [],
+      placeId: null,
+      place: null,
       assignedEmployeeName: null,
       title: 'Leaky faucet',
       description: null,

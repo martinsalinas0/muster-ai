@@ -14,7 +14,11 @@ const work = {
 };
 
 /** From a customer who is logged in: how to reach them is already known. */
-export const createWorkRequestSchema = z.strictObject(work);
+export const createWorkRequestSchema = z.strictObject({
+  ...work,
+  /** Which of their places it is about. */
+  placeId: reference.optional(),
+});
 
 /** From the public link. */
 export const publicWorkRequestSchema = z

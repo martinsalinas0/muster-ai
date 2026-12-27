@@ -1,4 +1,5 @@
 import type { Queryable } from '../../db/pool.ts';
+import { addressText, placeLabel } from '../../lib/addresses.ts';
 import { tenantQuery } from '../../db/tenant.ts';
 import { nameSearch } from '../../lib/names.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
@@ -19,6 +20,8 @@ interface JobRow {
   status: JobStatus;
   scheduled_start: Date | null;
   scheduled_end: Date | null;
+  place_id: string | null;
+  place: JobPlace | null;
   service_address: string | null;
   amount_cents: number | null;
   completed_at: Date | null;
@@ -34,6 +37,15 @@ interface JobRow {
   updated_at: Date;
 }
 
+/** What the job's page says of the place, besides the address, which is the job's own. */
+export interface JobPlace {
+  label: string;
+  isMain: boolean;
+  contactName: string | null;
+  contactPhone: string | null;
+  entryNote: string | null;
+}
+
 export interface Job {
   id: string;
   customerId: string;
@@ -47,6 +59,8 @@ export interface Job {
   status: JobStatus;
   scheduledStart: Date | null;
   scheduledEnd: Date | null;
+  placeId: string | null;
+  place: JobPlace | null;
   serviceAddress: string | null;
   amountCents: number | null;
   completedAt: Date | null;
@@ -63,12 +77,15 @@ export interface Job {
 }
 
 const COLUMNS = `id, customer_id, contractor_id, assigned_employee_id, title, description, status,
-  scheduled_start, scheduled_end, service_address, amount_cents, completed_at,
+  scheduled_start, scheduled_end, service_address, amount_cents, completed_at, place_id,
   repeat_every, repeat_unit, repeat_time_zone, next_job_id,
   visit_emailed_at, visit_emailed_start, visit_emailed_end, on_the_way_emailed_at, created_at, updated_at,
   (SELECT COALESCE(json_agg(json_build_object('kind', CASE WHEN w.employee_id IS NULL THEN 'contractor' ELSE 'employee' END,
       'id', COALESCE(w.employee_id, w.contractor_id)) ORDER BY w.position), '[]')
-   FROM job_crew w WHERE w.company_id = jobs.company_id AND w.job_id = jobs.id) AS crew`;
+   FROM job_crew w WHERE w.company_id = jobs.company_id AND w.job_id = jobs.id) AS crew,
+  (SELECT json_build_object('label', ${placeLabel('p')}, 'isMain', p.is_main,
+      'contactName', p.contact_name, 'contactPhone', p.contact_phone, 'entryNote', p.entry_note)
+   FROM customer_places p WHERE p.company_id = jobs.company_id AND p.id = jobs.place_id) AS place`;
 
 const UPDATABLE: Record<string, string> = {
   customerId: 'customer_id',
@@ -79,6 +96,7 @@ const UPDATABLE: Record<string, string> = {
   status: 'status',
   scheduledStart: 'scheduled_start',
   scheduledEnd: 'scheduled_end',
+  placeId: 'place_id',
   serviceAddress: 'service_address',
   amountCents: 'amount_cents',
   completedAt: 'completed_at',
@@ -102,6 +120,7 @@ export const REFERENCE_CONSTRAINTS = {
   jobs_company_id_customer_id_fkey: 'customerId',
   jobs_company_id_contractor_id_fkey: 'contractorId',
   jobs_company_id_assigned_employee_id_fkey: 'assignedEmployeeId',
+  jobs_place_fkey: 'placeId',
   job_crew_employee_fkey: 'crew',
   job_crew_contractor_fkey: 'crew',
 } as const;
@@ -117,6 +136,8 @@ const toJob = (r: JobRow): Job => ({
   status: r.status,
   scheduledStart: r.scheduled_start,
   scheduledEnd: r.scheduled_end,
+  placeId: r.place_id,
+  place: r.place,
   serviceAddress: r.service_address,
   amountCents: r.amount_cents,
   completedAt: r.completed_at,
@@ -173,6 +194,7 @@ export async function list(
   if (q.customerId) add(q.customerId, (p) => `customer_id = ${p}`);
   if (q.contractorId) add(q.contractorId, (p) => isOn('contractor', p));
   if (q.assignedEmployeeId) add(q.assignedEmployeeId, (p) => isOn('employee', p));
+  if (q.placeId) add(q.placeId, (p) => `place_id = ${p}`);
   if (q.view) {
     const { view } = q;
     // Not every view needs the time zone, and an unused parameter has no type.
@@ -235,7 +257,7 @@ export async function findById(
 export async function insert(
   db: Queryable,
   companyId: string,
-  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'nextJobId' | 'crew' | keyof Emailed>,
+  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'nextJobId' | 'crew' | 'place' | keyof Emailed>,
 ): Promise<Job> {
   const { rows } = await tenantQuery<JobRow>(
     db,
@@ -243,8 +265,8 @@ export async function insert(
     `INSERT INTO jobs
        (company_id, customer_id, contractor_id, assigned_employee_id, title, description, status,
         scheduled_start, scheduled_end, service_address, amount_cents, completed_at,
-        repeat_every, repeat_unit, repeat_time_zone)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        repeat_every, repeat_unit, repeat_time_zone, place_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
      RETURNING ${COLUMNS}`,
     [
       j.customerId,
@@ -259,6 +281,7 @@ export async function insert(
       j.amountCents,
       j.completedAt,
       ...Object.values(repeatColumns(j.repeat)),
+      j.placeId,
     ],
   );
   return toJob(rows[0]!);
@@ -313,13 +336,13 @@ export async function createNext(db: Queryable, companyId: string, id: string): 
     companyId,
     `INSERT INTO jobs
        (company_id, customer_id, contractor_id, assigned_employee_id, title, description, status,
-        scheduled_start, scheduled_end, service_address, amount_cents, repeat_every, repeat_unit, repeat_time_zone)
+        scheduled_start, scheduled_end, service_address, amount_cents, repeat_every, repeat_unit, repeat_time_zone, place_id)
      SELECT j.company_id, j.customer_id,
         (SELECT k.id FROM contractors k WHERE k.company_id = $1 AND k.id = j.contractor_id AND k.is_active),
         (SELECT e.id FROM employees e WHERE e.company_id = $1 AND e.id = j.assigned_employee_id AND e.is_active),
         j.title, j.description, 'scheduled',
         n.start, n.start + (j.scheduled_end - j.scheduled_start), j.service_address, j.amount_cents,
-        j.repeat_every, j.repeat_unit, j.repeat_time_zone
+        j.repeat_every, j.repeat_unit, j.repeat_time_zone, j.place_id
      FROM jobs j
      CROSS JOIN LATERAL (
        SELECT s.start
@@ -388,7 +411,7 @@ export async function findPeople(
     db,
     companyId,
     `SELECT id, name, phone, email,
-            NULLIF(concat_ws(', ', address_line1, address_line2, city, NULLIF(concat_ws(' ', state, postal_code), '')), '') AS address
+            ${addressText('customers')} AS address
      FROM customers WHERE company_id = $1 AND id = ANY($2::uuid[])
      UNION ALL
      SELECT id, name, NULL, NULL, NULL FROM contractors WHERE company_id = $1 AND id = ANY($3::uuid[])

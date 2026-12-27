@@ -19,6 +19,10 @@ const PERMISSIONS = {
   'customers:update': { owner: 'all', admin: 'all' },
   'customers:delete': { owner: 'all', admin: 'all' },
 
+  // Where a customer has work done. Employees get none unless they may see addresses.
+  'customer_places:read': { owner: 'all', admin: 'all', employee: 'all', customer: 'own' },
+  'customer_places:manage': { owner: 'all', admin: 'all' },
+
   // Which parts of a customer employees and contractors see, besides the name.
   'customer_access:manage': { owner: 'all', admin: 'all' },
 

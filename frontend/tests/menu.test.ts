@@ -27,6 +27,15 @@ describe('what each role gets', () => {
     expect(JSON.stringify(employee)).not.toMatch(/requests|checklists|quotes|invoices|price-list|profit|export/);
   });
 
+  it('shows company requests only to whoever runs Muster', () => {
+    const operator = staffMenu({ ...as('owner'), isOperator: true });
+    expect(operator.map(({ label }) => label)).toEqual([...menu.map(({ label }) => label), 'Company requests']);
+    expect(operator.at(-1)?.links.map(({ label }) => label)).toEqual(['All', 'New', 'Invited', 'Joined', 'Declined']);
+    expect(JSON.stringify(menu)).not.toContain('company-requests');
+    const chosen = currentCategory(operator, '/company-requests')!;
+    expect(currentLink(chosen, '/company-requests', 'invited')?.label).toBe('Invited');
+  });
+
   it('lists the three kinds of people', () => {
     expect(menu.at(-1)?.links.map(({ href }) => href)).toEqual(['/customers', '/employees', '/contractors']);
   });

@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, profit report, days off, payment reminders, job crews, customer statements, directions, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, profit report, days off, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), directions, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -40,7 +40,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
    pre-authentication lookups in `modules/auth/auth.repo.ts` (user by
    globally unique email, refresh token and password reset token by globally
    unique hash), the private link lookups in `modules/public/public.repo.ts`
-   (by globally unique hash, or a request link's unique code), and reading, creating, or changing the
+   (by globally unique hash, or a request link's unique code), `modules/company-requests` (see Auth),
+   `src/db/operator.ts`, and reading, creating, or changing the
    `companies` row itself.
 5. The database backs this up: tenant tables have `UNIQUE (company_id, id)`
    and cross-table references use composite foreign keys that include
@@ -80,6 +81,11 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   after `lockUser` in the same transaction. It cancels reset links and deletes
   (not revokes) the user's refresh tokens, so an old device cannot end the new
   session. Login and refresh take the same lock, always before the token row.
+- Companies join by invitation only (`modules/company-requests`). `/auth/register` needs an invitation's
+  token, and the owner's email is the one that was invited: never accept another. Store only the hash.
+- An operator (`users.is_operator`) runs Muster and only sees who asks to join, never another company's
+  records. Set it only with `npm run operator`, never through the API. Check it in the database on every
+  call, and answer everyone else as if the address did not exist. Its emails hold nothing that was typed.
 - Password reset links are single use, last 1 hour, and are limited to 3 per
   person per hour. `/auth/forgot-password` must answer identically, and before
   doing any work, whether or not the email exists.
@@ -141,6 +147,10 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   `/quotes/:id/remind`), never by themselves.
 - A job has a main employee and contractor, and everyone else in `job_crew`. Any check of who is on
   a job must look at both. Contractors in the crew count as on the job; they never learn who else is.
+- Every customer has a main place (`modules/places`), added by a database trigger, whose address is the
+  customer's own. Never store it twice. A job's `service_address` is a copy; correct one through
+  `followAddress`. Check a `placeId` with `choosePlace`. Customers never get the person to call or how to
+  get in, and contractors only for their own jobs. Employees get places only when they may see addresses.
 - Statements (`modules/statements`) are for owners and admins, and their emails hold no links.
 - `modules/search` only calls the lists' own services, for lists the caller may see in full.
 - Quotes follow the same access rules as invoices, and customers may also accept or
@@ -163,6 +173,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Pages may hide what a role cannot do, but the API enforces it.
 - Reuse the components in `src/components`. Look: charcoal header and side menu, white
   pages, orange buttons with dark text. Every page must work at phone width.
+- The public pages (`/muster`) say only what the app really does, and show pictures of demo companies only.
+  Plans and prices (`src/lib/plans.ts`) are placeholders: nothing is charged or limited by them.
 - Staff get the side menu (`src/lib/menu.ts`); customers and contractors a top menu.
 
 ## Database

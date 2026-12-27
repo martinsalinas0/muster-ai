@@ -15,9 +15,10 @@ export const passwordSchema = z
   .refine((p) => Buffer.byteLength(p, 'utf8') <= 72, 'Password must be at most 72 bytes');
 
 export const registerSchema = z.strictObject({
+  /** From the link in an invitation, which also decides the email. */
+  token: z.string().min(1, 'Required').max(200),
   companyName: requiredName,
   ...personName,
-  email: emailSchema,
   password: passwordSchema,
 });
 

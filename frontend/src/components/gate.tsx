@@ -51,6 +51,11 @@ export function ManagerOnly({ children }: { children: ReactNode }) {
   return <UserOnly>{({ user }) => (isManager(user) ? children : <Redirect to="/" />)}</UserOnly>;
 }
 
+/** For whoever runs Muster. The API answers everyone else as if the page did not exist. */
+export function OperatorOnly({ children }: { children: ReactNode }) {
+  return <UserOnly>{({ user }) => (user.isOperator ? children : <Redirect to="/" />)}</UserOnly>;
+}
+
 export function InvoiceReaders({ children }: { children: ReactNode }) {
   return <UserOnly>{({ user }) => (seesInvoices(user) ? children : <Redirect to="/" />)}</UserOnly>;
 }

@@ -1,5 +1,6 @@
 import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
+import { addressText } from '../../lib/addresses.ts';
 import { NAME_COLUMNS, UPDATABLE_NAMES, nameSearch, toName, type NameParts, type NameRow } from '../../lib/names.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
@@ -75,7 +76,7 @@ export async function list(
   companyId: string,
   q: { page: number; pageSize: number; search?: string | undefined },
   vis: Visibility,
-  searchIn: { phone: boolean; email: boolean },
+  searchIn: { phone: boolean; email: boolean; address: boolean },
 ): Promise<{ items: Customer[]; total: number }> {
   const where = ['company_id = $1'];
   const params: unknown[] = [];
@@ -88,7 +89,15 @@ export async function list(
     const p = `$${params.length + 1}`;
     // Only what the caller may see, or searching would reveal the rest.
     const columns = [nameSearch(), ...(searchIn.email ? ['email'] : []), ...(searchIn.phone ? ['phone'] : [])];
-    where.push(`(${columns.map((column) => `${column} ILIKE ${p}`).join(' OR ')})`);
+    const matches = columns.map((column) => `${column} ILIKE ${p}`);
+    if (searchIn.address) {
+      matches.push(
+        `${addressText('customers')} ILIKE ${p}`,
+        `id IN (SELECT p.customer_id FROM customer_places p
+                 WHERE p.company_id = $1 AND (p.name ILIKE ${p} OR ${addressText('p')} ILIKE ${p}))`,
+      );
+    }
+    where.push(`(${matches.join(' OR ')})`);
   }
   const whereSql = where.join(' AND ');
 

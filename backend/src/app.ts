@@ -7,6 +7,7 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { checklistsRouter } from './modules/checklists/checklists.routes.ts';
+import { companyRequestsRouter } from './modules/company-requests/company-requests.routes.ts';
 import { customersRouter } from './modules/customers/customers.routes.ts';
 import { customerAccessRouter } from './modules/customer-access/customer-access.routes.ts';
 import { employeesRouter } from './modules/employees/employees.routes.ts';
@@ -18,6 +19,7 @@ import { equipmentRouter } from './modules/equipment/equipment.routes.ts';
 import { exportsRouter } from './modules/exports/exports.routes.ts';
 import { invoicesRouter } from './modules/invoices/invoices.routes.ts';
 import { myPapersRouter } from './modules/papers/papers.routes.ts';
+import { myPlacesRouter } from './modules/places/places.routes.ts';
 import { priceListRouter } from './modules/price-list/price-list.routes.ts';
 import { publicRouter } from './modules/public/public.routes.ts';
 import { quotesRouter } from './modules/quotes/quotes.routes.ts';
@@ -78,12 +80,14 @@ export function createApp(options: AppOptions = {}) {
   app.use('/checklists', checklistsRouter);
   app.use('/equipment', equipmentRouter);
   app.use('/my/papers', myPapersRouter);
+  app.use('/my/places', myPlacesRouter);
   app.use('/exports', exportsRouter);
   app.use('/days-off', daysOffRouter);
   app.use('/reports', reportsRouter);
   app.use('/search', searchRouter);
   app.use('/users', usersRouter);
   app.use('/work-requests', workRequestsRouter);
+  app.use('/company-requests', companyRequestsRouter);
   app.use(
     '/public',
     publicRouter({

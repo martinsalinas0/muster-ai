@@ -6,6 +6,7 @@ import { mailer } from '../../lib/email.ts';
 import {
   accountDisabled,
   conflict,
+  invalidInvitation,
   invalidPassword,
   invalidResetToken,
   unauthorized,
@@ -15,6 +16,7 @@ import { burnPasswordCheck, hashPassword, verifyPassword } from '../../lib/passw
 import { generateRefreshToken, hashOpaqueToken, hashRefreshToken, signAccessToken } from '../../lib/tokens.ts';
 import { emailChangedEmail, passwordChangedEmail, resetLinkEmail } from './auth.emails.ts';
 import * as repo from './auth.repo.ts';
+import { findInvitation, markJoined } from '../company-requests/company-requests.repo.ts';
 import { applyEmail, applyPassword, issueResetToken } from './credentials.ts';
 import { isUniqueViolation, renameUser } from '../users/users.repo.ts';
 
@@ -47,25 +49,35 @@ async function createSession(
   };
 }
 
-/** Creates a company and its owner in one transaction and starts a session. */
+/**
+ * Creates the company of an invitation and its owner in one transaction, and
+ * starts a session. The owner's login is the email the link was sent to.
+ */
 export async function register(input: {
+  token: string;
   companyName: string;
   firstName: string;
   lastName: string;
-  email: string;
   password: string;
 }) {
+  const tokenHash = hashOpaqueToken(input.token);
+  // Checked first so a made-up token does not cost a password hash.
+  if (!(await findInvitation(pool, tokenHash))) throw invalidInvitation();
   const passwordHash = await hashPassword(input.password);
   try {
     return await withTransaction(async (client) => {
+      // Held until the end, so one link never makes two companies.
+      const invitation = await findInvitation(client, tokenHash, { forUpdate: true });
+      if (!invitation) throw invalidInvitation();
       const company = await repo.insertCompany(client, input.companyName);
       const user = await repo.insertUser(client, company.id, {
-        email: input.email,
+        email: invitation.email,
         passwordHash,
         role: 'owner',
         firstName: input.firstName,
         lastName: input.lastName,
       });
+      await markJoined(client, invitation.id, company.id);
       const { refreshTokenId: _, ...session } = await createSession(client, user, null);
       return { ...session, company };
     });

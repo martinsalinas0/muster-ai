@@ -118,13 +118,14 @@ function OwnList({ companyName }: { companyName: string }) {
       ) : (
         <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
           <ul className="mt-6 border-t-2 border-charcoal">
-            {data.items.map(({ id, description, preferredTime, status, createdAt }) => (
+            {data.items.map(({ id, description, preferredTime, placeLabel, status, createdAt }) => (
               <li key={id} className="space-y-1 border-b border-stone-300 px-1 py-4 md:px-3">
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-stone-600">{formatTime(createdAt)}</span>
                   <RequestBadge status={status} own />
                 </div>
                 <p className="text-lg break-words whitespace-pre-line">{description}</p>
+                {placeLabel && <p className="break-words text-stone-600">At: {placeLabel}</p>}
                 {preferredTime && <p className="break-words text-stone-600">Preferred time: {preferredTime}</p>}
               </li>
             ))}

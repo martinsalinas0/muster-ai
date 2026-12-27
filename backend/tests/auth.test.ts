@@ -11,6 +11,7 @@ import {
   createUserAndLogin,
   login,
   refreshCookieOf,
+  invitationFor,
   registerCompany,
   uniqueEmail,
   withRefresh,
@@ -24,7 +25,7 @@ describe('POST /auth/register', () => {
     const email = uniqueEmail('Reg');
     const res = await request(app)
       .post('/auth/register')
-      .send({ companyName: 'Acme Plumbing', firstName: 'Ann ', lastName: 'Owner', email: `  ${email.toUpperCase()} `, password: PASSWORD });
+      .send({ token: await invitationFor(email.toLowerCase()), companyName: 'Acme Plumbing', firstName: 'Ann ', lastName: 'Owner', password: PASSWORD });
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
@@ -47,12 +48,15 @@ describe('POST /auth/register', () => {
     expect(tokenRows.rows[0].token_hash).not.toBe(refreshCookieOf(res));
   });
 
-  it('rejects a duplicate email (any case) and leaves no orphan company', async () => {
-    const first = await registerCompany('dup');
+  it('rejects an email that got a login since the invitation, and leaves no orphan company', async () => {
+    const taken = uniqueEmail('dup');
+    const token = await invitationFor(taken);
+    const { companyId } = await registerCompany('dup');
+    await pool.query(`INSERT INTO users (company_id, email, password_hash, role, first_name) VALUES ($1, $2, 'x', 'customer', 'C')`, [companyId, taken.toUpperCase()]);
     const companiesBefore = await count('SELECT count(*)::int AS n FROM companies');
     const res = await request(app)
       .post('/auth/register')
-      .send({ companyName: 'Other', firstName: 'Other', lastName: 'Owner', email: first.email.toUpperCase(), password: PASSWORD });
+      .send({ token, companyName: 'Other', firstName: 'Other', lastName: 'Owner', password: PASSWORD });
     expect(res.status).toBe(409);
     expect(res.body).toEqual({ success: false, error: { code: 'CONFLICT', message: 'Email is already registered' } });
     expect(await count('SELECT count(*)::int AS n FROM companies')).toBe(companiesBefore);
@@ -60,12 +64,13 @@ describe('POST /auth/register', () => {
 
   it.each([
     ['missing fields', {}],
-    ['invalid email', { companyName: 'A', firstName: 'B', lastName: 'C', email: 'nope', password: PASSWORD }],
-    ['short password', { companyName: 'A', firstName: 'B', lastName: 'C', email: 'a@b.test', password: 'short' }],
-    ['password over 72 bytes', { companyName: 'A', firstName: 'B', lastName: 'C', email: 'a@b.test', password: 'x'.repeat(73) }],
-    ['blank company name', { companyName: '   ', firstName: 'B', lastName: 'C', email: 'a@b.test', password: PASSWORD }],
-    ['client-supplied companyId', { companyName: 'A', firstName: 'B', lastName: 'C', email: 'a@b.test', password: PASSWORD, companyId: '00000000-0000-4000-8000-000000000000' }],
-    ['client-supplied role', { companyName: 'A', firstName: 'B', lastName: 'C', email: 'a@b.test', password: PASSWORD, role: 'owner' }],
+    ['no invitation', { companyName: 'A', firstName: 'B', lastName: 'C', password: PASSWORD }],
+    ['an email of their choice', { token: 't', companyName: 'A', firstName: 'B', lastName: 'C', password: PASSWORD, email: 'a@b.test' }],
+    ['short password', { companyName: 'A', firstName: 'B', lastName: 'C', token: 't', password: 'short' }],
+    ['password over 72 bytes', { companyName: 'A', firstName: 'B', lastName: 'C', token: 't', password: 'x'.repeat(73) }],
+    ['blank company name', { companyName: '   ', firstName: 'B', lastName: 'C', token: 't', password: PASSWORD }],
+    ['client-supplied companyId', { companyName: 'A', firstName: 'B', lastName: 'C', token: 't', password: PASSWORD, companyId: '00000000-0000-4000-8000-000000000000' }],
+    ['client-supplied role', { companyName: 'A', firstName: 'B', lastName: 'C', token: 't', password: PASSWORD, role: 'owner' }],
   ])('rejects %s with a validation error', async (_label, body) => {
     const res = await request(app).post('/auth/register').send(body);
     expect(res.status).toBe(400);

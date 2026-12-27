@@ -15,6 +15,9 @@ export interface Equipment {
   isActive: boolean;
   customerId?: string;
   customerName?: string;
+  /** Staff and the customer: where it is. Null when unknown, or when an employee may not see addresses. */
+  placeId?: string | null;
+  placeLabel?: string | null;
   notes?: string | null;
   updatedByName?: string;
   updatedAt?: string;
@@ -65,6 +68,9 @@ export function readEquipmentForm(
     const value = tidy(submitted[field]);
     if (!before || value !== tidy(before[field])) body[field] = value || null;
   }
+  // Without a place, new equipment goes to the customer's main one.
+  const placeId = submitted.placeId;
+  if (staff && placeId !== undefined && (before ? placeId !== (before.placeId ?? '') : placeId !== '')) body.placeId = placeId || null;
   // A checkbox is only in the form data when ticked.
   const isActive = submitted.isActive !== undefined;
   if (staff && before && isActive !== before.isActive) body.isActive = isActive;

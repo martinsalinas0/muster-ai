@@ -70,6 +70,7 @@ function Details({ loaded }: { loaded: FullRequest }) {
             <None>None</None>
           )}
         </Detail>
+        {request.placeLabel && <Detail label="Place">{request.placeLabel}</Detail>}
         <Detail label="Address">{addressOf(request) || <None>None</None>}</Detail>
         {!(request.status === 'new' && !request.customerId) && (
           <Detail label="Customer">

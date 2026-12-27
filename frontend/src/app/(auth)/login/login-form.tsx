@@ -33,8 +33,12 @@ export function LoginForm({ justReset }: { justReset: boolean }) {
       </p>
       <p className="mt-3">
         New to Muster?{' '}
-        <Link href="/signup" className={linkClass}>
-          Sign up your company
+        <Link href="/request-access" className={linkClass}>
+          Request access
+        </Link>{' '}
+        or{' '}
+        <Link href="/muster" className={linkClass}>
+          read about it
         </Link>
       </p>
     </GuestOnly>

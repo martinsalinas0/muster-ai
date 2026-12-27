@@ -78,6 +78,17 @@ function Details({ item, user }: { item: Equipment; user: User }) {
         </div>
       )}
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2">
+        {item.placeLabel && (
+          <Detail label="Place">
+            {item.placeId && item.customerId ? (
+              <Link href={`/customers/${item.customerId}/places/${item.placeId}`} className={linkClass}>
+                {item.placeLabel}
+              </Link>
+            ) : (
+              item.placeLabel
+            )}
+          </Detail>
+        )}
         {facts.map(([label, value]) => (
           <Detail key={label} label={label}>
             {value || <None>Not filled in</None>}

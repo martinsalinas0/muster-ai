@@ -32,6 +32,7 @@ export function InvoiceView({ invoice, customer, job, children }: Props) {
           {customer || invoice.customerName}
           {invoice.customerAddress && <span className="block font-normal">{invoice.customerAddress}</span>}
         </Detail>
+        {invoice.workAddress && <Detail label="Work at">{invoice.workAddress}</Detail>}
         {invoice.jobTitle && <Detail label="Job">{job ?? invoice.jobTitle}</Detail>}
         <Detail label="Invoice date">{formatDate(invoice.issuedOn)}</Detail>
         <Detail label="Due date">{formatDate(invoice.dueOn)}</Detail>

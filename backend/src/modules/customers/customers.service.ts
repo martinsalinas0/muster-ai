@@ -11,6 +11,8 @@ import type { CustomerAccess } from '../customer-access/customer-access.repo.ts'
 import { customerAccessOf } from '../customer-access/customer-access.service.ts';
 import { customerHasInvoices } from '../invoices/invoices.repo.ts';
 import { idsIn as photoIdsIn } from '../photos/photos.repo.ts';
+import { findMain as findMainPlace } from '../places/places.repo.ts';
+import { followAddress } from '../places/places.service.ts';
 import { customerHasQuotes } from '../quotes/quotes.repo.ts';
 import { deleteUser, isForeignKeyViolation, isUniqueViolation, lockPerson, renameUser } from '../users/users.repo.ts';
 import * as repo from './customers.repo.ts';
@@ -98,8 +100,11 @@ export async function update(auth: AuthContext, id: string, input: UpdateCustome
     const renaming = changesName(input);
     const current = renaming && (await lockPerson(client, auth.companyId, 'customers', id));
     if (current) assertStillNamed(current, input);
+    const before = await findMainPlace(client, auth.companyId, id);
     const customer = await repo.update(client, auth.companyId, id, input);
     if (!customer) throw notFound('Customer');
+    const after = await findMainPlace(client, auth.companyId, id);
+    if (before && after) await followAddress(client, auth, after.id, before.address, after.address);
     if (renaming && customer.userId) await renameUser(client, auth.companyId, customer.userId, customer);
     return customer;
   });

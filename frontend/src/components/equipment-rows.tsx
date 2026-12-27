@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { placeName } from '@/lib/places';
 import { makeAndModel, warrantyText, type Equipment } from '@/lib/equipment';
 
 export function NotInUse() {
@@ -32,7 +33,7 @@ export function EquipmentRows({ items }: { items: Equipment[] }) {
 
 /** What tells one unit from another. */
 export function EquipmentLine({ item }: { item: Equipment }) {
-  const parts = [makeAndModel(item), item.serialNumber && `Serial ${item.serialNumber}`, item.location, item.isActive && warrantyText(item)];
+  const parts = [makeAndModel(item), item.serialNumber && `Serial ${item.serialNumber}`, placeName(item.placeLabel), item.location, item.isActive && warrantyText(item)];
   const text = parts.filter(Boolean).join(', ');
   return text ? <span className="block break-words text-stone-600">{text}</span> : null;
 }

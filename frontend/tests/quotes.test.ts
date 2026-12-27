@@ -24,6 +24,7 @@ describe('the quote form', () => {
     expect(readQuoteForm(values, [line])).toEqual({
       body: {
         customerId: 'c',
+        placeId: null,
         title: 'New heater',
         issuedOn: '2027-01-01',
         expiresOn: '2027-01-31',

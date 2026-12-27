@@ -19,6 +19,7 @@ import { InactiveBadge } from '../inactive-badge';
 import { AdminSwitch } from './admin-switch';
 import { ContractorPapers } from './contractor-papers';
 import { CustomerEquipment } from './customer-equipment';
+import { CustomerPlaces } from './customer-places';
 import { CustomerWork } from './customer-work';
 import { PersonDaysOff } from './person-days-off';
 import { ProfilePhotos } from './profile-photos';
@@ -100,6 +101,9 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
             />
           )}
           {kind === 'contractors' && isManager(user) && <ContractorPapers contractor={person} />}
+          {kind === 'customers' && person.addressLine1 !== undefined && (
+            <CustomerPlaces customerId={person.id} canAdd={isManager(user)} />
+          )}
           {kind === 'customers' && <CustomerWork customerId={person.id} seesMoney={isManager(user)} />}
           {kind === 'customers' && <CustomerEquipment customerId={person.id} />}
           {kind === 'customers' && <ProfilePhotos customerId={person.id} canAdd={isManager(user)} />}

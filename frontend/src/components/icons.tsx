@@ -38,6 +38,7 @@ export const PeopleIcon = icon(
     <path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4.5a4 4 0 010 7M18.5 15.5c2.3.8 3.5 2.7 3.5 5.5" />
   </>,
 );
+export const CompaniesIcon = icon(<path d="M4 21V4h10v17M14 9h6v12M2 21h20M8 8h2M8 12h2M8 16h2M17 13h.01M17 17h.01" />);
 export const AccountIcon = icon(
   <>
     <circle cx="12" cy="12" r="9" />

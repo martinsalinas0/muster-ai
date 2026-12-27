@@ -12,6 +12,8 @@ const date = z.iso.date('Must be a date such as 2027-01-31');
 
 export const createQuoteSchema = z.strictObject({
   customerId: reference,
+  /** Where the work would be: one of the customer's places. */
+  placeId: reference.nullable().optional(),
   title: requiredName,
   issuedOn: date,
   expiresOn: date,
@@ -25,6 +27,7 @@ export const createQuoteSchema = z.strictObject({
 export const updateQuoteSchema = z
   .strictObject({
     customerId: reference.optional(),
+    placeId: reference.nullable().optional(),
     title: requiredName.optional(),
     issuedOn: date.optional(),
     expiresOn: date.optional(),

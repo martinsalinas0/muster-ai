@@ -1,4 +1,5 @@
 import type { Queryable } from '../../db/pool.ts';
+import { addressText } from '../../lib/addresses.ts';
 import { tenantQuery } from '../../db/tenant.ts';
 import { nameSearch } from '../../lib/names.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
@@ -33,6 +34,8 @@ export interface Invoice extends Totals {
   customerName: string;
   customerAddress: string | null;
   customerEmail: string | null;
+  /** Where its job was, when that is not the customer's own address. */
+  workAddress: string | null;
   jobId: string | null;
   jobTitle: string | null;
   /** Dates without a time, such as 2027-01-31. */
@@ -55,9 +58,8 @@ export interface Invoice extends Totals {
 
 // Dates are read as text: pg would turn them into midnight in the server's zone.
 const COLUMNS = `i.id, i.number, i.status, i.customer_id AS "customerId", cu.name AS "customerName",
-  NULLIF(concat_ws(', ', cu.address_line1, cu.address_line2, cu.city,
-    NULLIF(concat_ws(' ', cu.state, cu.postal_code), '')), '') AS "customerAddress",
-  cu.email AS "customerEmail",
+  ${addressText('cu')} AS "customerAddress", cu.email AS "customerEmail",
+  CASE WHEN lower(btrim(j.service_address)) IS DISTINCT FROM lower(${addressText('cu')}) THEN j.service_address END AS "workAddress",
   j.id AS "jobId", j.title AS "jobTitle", i.issued_on::text AS "issuedOn", i.due_on::text AS "dueOn",
   i.message, i.tax_millipercent AS "taxMillipercent", i.subtotal_cents AS "subtotalCents",
   i.tax_cents AS "taxCents", i.total_cents AS "totalCents", i.paid_cents AS "paidCents", i.deposit_cents AS "depositCents", i.sent_at AS "sentAt", i.paid_at AS "paidAt",

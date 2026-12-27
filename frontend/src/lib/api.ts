@@ -7,6 +7,8 @@ export interface User {
   firstName: string | null;
   lastName: string | null;
   role: 'owner' | 'admin' | 'employee' | 'contractor' | 'customer';
+  /** Whoever runs Muster, who invites companies. The API checks it on every call. */
+  isOperator?: true;
 }
 
 export interface Company {
@@ -212,7 +214,7 @@ export function createApi(options: ApiOptions) {
       session = null;
     },
     login: (input: { email: string; password: string }) => start('/auth/login', input),
-    register: (input: { companyName: string; firstName: string; lastName: string; email: string; password: string }) =>
+    register: (input: { token: string; companyName: string; firstName: string; lastName: string; password: string }) =>
       start('/auth/register', input),
     logout: () =>
       lock(async () => {
@@ -231,6 +233,10 @@ export function createApi(options: ApiOptions) {
     /** Whose public request link this is. Needs no login, like sending the form. */
     requestForm: <T>(code: string) => send<T>('POST', '/public/request/form', { code }),
     sendRequest: (code: string, body: Record<string, string>) => send('POST', '/public/request', { code, ...body }),
+    /** A company asks to use Muster. */
+    requestAccess: (body: Record<string, string | null>) => send('POST', '/public/access-request', body),
+    /** What the link in an invitation is for. */
+    openInvitation: <T>(token: string) => send<T>('POST', '/public/invitation', { token }),
     forgotPassword: (email: string) => send('POST', '/auth/forgot-password', { email }),
     resetPassword: (input: { token: string; password: string }) => send('POST', '/auth/reset-password', input),
   };

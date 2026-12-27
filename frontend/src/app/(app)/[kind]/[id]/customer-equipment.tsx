@@ -9,12 +9,14 @@ import type { Equipment } from '@/lib/equipment';
 import { messageFor } from '@/lib/messages';
 import { useLoad } from '@/lib/use-load';
 
-export function CustomerEquipment({ customerId }: { customerId: string }) {
-  const { data, error, reload } = useLoad<Equipment[]>(`/equipment?customerId=${customerId}`, loadAll);
+/** All of a customer's equipment, or only what is at one of their places. */
+export function CustomerEquipment({ customerId, placeId }: { customerId: string; placeId?: string }) {
+  const place = placeId ? `&placeId=${placeId}` : '';
+  const { data, error, reload } = useLoad<Equipment[]>(`/equipment?customerId=${customerId}${place}`, loadAll);
   return (
     <section aria-labelledby="equipment" className="mt-8 max-w-3xl">
       <h2 id="equipment" className="text-2xl">
-        Equipment
+        {placeId ? 'Equipment here' : 'Equipment'}
       </h2>
       <p className="text-stone-600">
         The customer sees these in their login, but not your notes. A contractor sees only what is on their job.
@@ -29,7 +31,7 @@ export function CustomerEquipment({ customerId }: { customerId: string }) {
         ) : (
           <EquipmentRows items={data} />
         )}
-        <Link href={`/equipment/new?customer=${customerId}`} className={buttonClass('secondary')}>
+        <Link href={`/equipment/new?customer=${customerId}${placeId ? `&place=${placeId}` : ''}`} className={buttonClass('secondary')}>
           Add equipment
         </Link>
       </div>

@@ -4,8 +4,11 @@ import { pool, withTransaction, type Queryable } from '../../db/pool.ts';
 import { belongsToCompany } from '../../db/tenant.ts';
 import { conflict, invalidReference, notFound } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
+import { customerAccessOf } from '../customer-access/customer-access.service.ts';
 import { findById as findJob } from '../jobs/jobs.repo.ts';
 import { jobVisibility } from '../jobs/jobs.service.ts';
+import { findMain as findMainPlace } from '../places/places.repo.ts';
+import { choosePlace } from '../places/places.service.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
 import { nameOf } from '../users/caller.ts';
 import * as repo from './equipment.repo.ts';
@@ -13,21 +16,25 @@ import type { CreateEquipmentInput, ListEquipmentInput, UpdateEquipmentInput } f
 
 const MAX_PER_CUSTOMER = 200;
 
-/** The notes are for staff. A customer is not told who keeps the record either. */
-function present(auth: AuthContext, e: repo.Equipment) {
-  if (auth.role !== 'customer' && auth.role !== 'contractor') return e;
+/**
+ * The notes are for staff. A customer is not told who keeps the record either.
+ * What a place is called can be its address, so it goes only to those who may see that.
+ */
+function present(auth: AuthContext, e: repo.Equipment, seesPlaces: boolean) {
+  if (auth.role !== 'customer' && auth.role !== 'contractor') return seesPlaces ? e : { ...e, placeId: null, placeLabel: null };
   const { id, name, make, model, serialNumber, location, installedOn, warrantyUntil, isActive } = e;
   const shared = { id, name, make, model, serialNumber, location, installedOn, warrantyUntil, isActive };
-  return auth.role === 'customer' ? shared : { ...shared, updatedByName: e.updatedByName, updatedAt: e.updatedAt };
+  return auth.role === 'customer' ? { ...shared, placeLabel: e.placeLabel } : { ...shared, updatedByName: e.updatedByName, updatedAt: e.updatedAt };
 }
 
 export async function list(auth: AuthContext, scope: Scope, q: ListEquipmentInput) {
   const vis = jobVisibility(auth, scope);
   // Otherwise the answer would say what is on somebody else's job.
   if (q.jobId && !(await findJob(pool, auth.companyId, q.jobId, vis))) throw notFound('Job');
+  const { address: seesPlaces } = await customerAccessOf(pool, auth);
   const { items, total } = await repo.list(pool, auth.companyId, q, vis);
   return paginated(
-    items.map((e) => present(auth, e)),
+    items.map((e) => present(auth, e, seesPlaces)),
     q,
     total,
   );
@@ -36,7 +43,7 @@ export async function list(auth: AuthContext, scope: Scope, q: ListEquipmentInpu
 export async function get(auth: AuthContext, scope: Scope, id: string, db: Queryable = pool) {
   const equipment = await repo.findById(db, auth.companyId, id, jobVisibility(auth, scope));
   if (!equipment) throw notFound('Equipment');
-  return present(auth, equipment);
+  return present(auth, equipment, (await customerAccessOf(db, auth)).address);
 }
 
 /** Adds equipment to a customer, or to the customer of a job, which it is then linked to. */
@@ -46,11 +53,13 @@ export async function create(auth: AuthContext, scope: Scope, input: CreateEquip
   try {
     return await withTransaction(async (client) => {
       let customerId = input.customerId;
+      let placeId = input.placeId;
       if (jobId) {
         // Locked, so the job cannot move to another customer meanwhile.
         const job = await findJob(client, companyId, jobId, jobVisibility(auth, scope), { forUpdate: true });
         if (!job) throw invalidReference('jobId');
         customerId = job.customerId;
+        placeId ??= job.placeId;
       }
       if (!customerId || !(await belongsToCompany(client, companyId, 'customers', customerId))) {
         throw invalidReference('customerId');
@@ -58,8 +67,11 @@ export async function create(auth: AuthContext, scope: Scope, input: CreateEquip
       if ((await repo.countOf(client, companyId, customerId)) >= MAX_PER_CUSTOMER) {
         throw conflict(`There is room for ${MAX_PER_CUSTOMER} pieces of equipment here. Delete some first`);
       }
+      if (input.placeId) await choosePlace(client, auth, customerId, input.placeId);
+      if (placeId === undefined) placeId = (await findMainPlace(client, companyId, customerId))?.id;
       const id = await repo.insert(client, companyId, {
         customerId,
+        placeId: placeId ?? null,
         name: input.name,
         make: input.make ?? null,
         model: input.model ?? null,
@@ -82,8 +94,14 @@ export async function create(auth: AuthContext, scope: Scope, input: CreateEquip
 
 export async function update(auth: AuthContext, scope: Scope, id: string, input: UpdateEquipmentInput) {
   return withTransaction(async (client) => {
+    const vis = jobVisibility(auth, scope);
+    if (input.placeId) {
+      const current = await repo.findById(client, auth.companyId, id, vis);
+      if (!current) throw notFound('Equipment');
+      await choosePlace(client, auth, current.customerId, input.placeId, current.placeId);
+    }
     const change = { ...input, updatedByName: await nameOf(client, auth) };
-    if (!(await repo.update(client, auth.companyId, id, change, jobVisibility(auth, scope)))) throw notFound('Equipment');
+    if (!(await repo.update(client, auth.companyId, id, change, vis))) throw notFound('Equipment');
     return get(auth, scope, id, client);
   });
 }

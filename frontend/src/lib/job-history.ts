@@ -20,6 +20,7 @@ const FIELDS: Record<string, { label: string; show: (value: unknown) => string }
   scheduledStart: { label: 'Start', show: time },
   scheduledEnd: { label: 'End', show: time },
   title: { label: 'Title', show: (value) => `"${value}"` },
+  place: { label: 'Place', show: String },
   serviceAddress: { label: 'Address', show: String },
   amountCents: { label: 'Price', show: (value) => formatMoney(value as number) },
   repeat: { label: 'Repeats', show: (value) => repeatText(value as Repeat).toLowerCase() },

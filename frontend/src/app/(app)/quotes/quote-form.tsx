@@ -6,13 +6,14 @@ import { useEffect, useRef, useState } from 'react';
 import { ChargesFields } from '@/components/charges-fields';
 import { Detail } from '@/components/detail';
 import { PersonPicker } from '@/components/person-picker';
+import { PlacePicker } from '@/components/place-picker';
 import { Button, Field, FormError, Notice, buttonClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { dayFromNow, startLines, taxText } from '@/lib/invoices';
-import type { Person } from '@/lib/people';
+import { addressOf, type Person } from '@/lib/people';
 import { readQuoteForm, type FullQuote } from '@/lib/quotes';
 import { useForm } from '@/lib/use-form';
-import { customerOf, quoteFrom, type WorkRequest } from '@/lib/work-requests';
+import { customerOf, newPlaceFrom, quoteFrom, type WorkRequest } from '@/lib/work-requests';
 
 const DAYS_VALID = 30;
 
@@ -30,6 +31,7 @@ export function QuoteForm({ quote, request, startCustomer }: Props) {
   const [customer, setCustomer] = useState<Person | null>(() =>
     quote ? { id: quote.customerId, name: quote.customerName } : request ? customerOf(request) : (startCustomer ?? null),
   );
+  const [placeId, setPlaceId] = useState(quote?.placeId ?? request?.placeId ?? '');
   const [asked] = useState(() => request && quoteFrom(request));
   const [lines, setLines] = useState(() =>
     startLines(quote).map((line) => (asked ? { ...line, description: asked.line } : line)),
@@ -76,9 +78,25 @@ export function QuoteForm({ quote, request, startCustomer }: Props) {
             name="customerId"
             path="/customers"
             value={customer}
-            onChange={setCustomer}
+            onChange={(next) => {
+              setCustomer(next);
+              if (next?.id !== customer?.id) setPlaceId('');
+            }}
             required
             error={form.fields.customerId}
+          />
+        )}
+        {customer && (
+          <PlacePicker
+            key={customer.id}
+            customerId={customer.id}
+            value={placeId}
+            onChange={(place) => setPlaceId(place?.id ?? '')}
+            start={customer.id === quote?.customerId ? undefined : { address: request ? addressOf({ ...request, id: '' }) : '' }}
+            suggest={request && newPlaceFrom(request)}
+            none="Not chosen"
+            hint="Where the work is. An accepted quote becomes a job there, or at the main address if you choose none."
+            error={form.fields.placeId}
           />
         )}
         <Field

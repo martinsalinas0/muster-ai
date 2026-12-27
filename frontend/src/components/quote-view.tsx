@@ -51,6 +51,7 @@ export function QuoteView({ quote, customer, job, children }: Props) {
           {customer || quote.customerName}
           {quote.customerAddress && <span className="block font-normal">{quote.customerAddress}</span>}
         </Detail>
+        {quote.workAddress && <Detail label="Work at">{quote.workAddress}</Detail>}
         <Detail label="Quote date">{formatDate(quote.issuedOn)}</Detail>
         <Detail label="Valid until">{formatDate(quote.expiresOn)}</Detail>
         {quote.answeredAt && <Detail label={quoteStatusNames[quote.status]}>{formatDay(quote.answeredAt)}</Detail>}

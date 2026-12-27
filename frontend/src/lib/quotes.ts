@@ -25,6 +25,10 @@ export interface Quote {
   customerId: string;
   customerName: string;
   customerAddress: string | null;
+  placeId: string | null;
+  placeLabel: string | null;
+  /** Where the work is, when that is not the customer's own address. */
+  workAddress: string | null;
   /** This and where it was emailed are only there for owners and admins. */
   customerEmail?: string | null;
   emailedAt?: string | null;
@@ -52,7 +56,7 @@ export interface FullQuote extends Quote {
 }
 
 /** What it takes to show a quote, which is also what a private link gets. */
-export type QuoteDocument = Omit<FullQuote, 'id' | 'customerId' | 'jobId' | 'jobTitle' | 'answeredBy'>;
+export type QuoteDocument = Omit<FullQuote, 'id' | 'customerId' | 'placeId' | 'placeLabel' | 'jobId' | 'jobTitle' | 'answeredBy'>;
 
 /** Dates in this form sort as text. */
 export const shownQuoteStatus = (
@@ -78,7 +82,7 @@ export function readQuoteForm(
   else if (issuedOn && expiresOn < issuedOn) errors.expiresOn = 'This is before the quote date';
   const charges = readCharges(submitted, lines, errors);
   if (Object.keys(errors).length > 0) return { errors };
-  return { body: { customerId, title, issuedOn, expiresOn, ...charges } };
+  return { body: { customerId, placeId: read('placeId') || null, title, issuedOn, expiresOn, ...charges } };
 }
 
 export interface QuoteFilters {

@@ -31,6 +31,9 @@ export const invalidPassword = () => new AppError(400, 'INVALID_PASSWORD', 'Curr
 export const invalidResetToken = () =>
   new AppError(400, 'INVALID_RESET_TOKEN', 'This reset link is invalid or has expired');
 
+export const invalidInvitation = () =>
+  new AppError(400, 'INVALID_INVITATION', 'This invitation is invalid, expired, or already used');
+
 export const tooManyResetLinks = () =>
   new AppError(429, 'RATE_LIMITED', 'Too many reset links were sent to this person; try again in an hour');
 
@@ -38,7 +41,7 @@ export const tooManyEmails = () =>
   new AppError(429, 'RATE_LIMITED', 'Too many emails were sent to customers today; try again tomorrow');
 
 export const tooManyRequests = () =>
-  new AppError(429, 'RATE_LIMITED', 'Too many work requests were sent today; try again tomorrow');
+  new AppError(429, 'RATE_LIMITED', 'Too many requests were sent today; try again tomorrow');
 
 export const emailFailed = () => new AppError(502, 'EMAIL_FAILED', 'The email could not be sent');
 
