@@ -61,6 +61,20 @@ const PERMISSIONS = {
   // Choosing which profile photos the people on a job see.
   'job_photos:attach': { owner: 'all', admin: 'all' },
 
+  // Saved lists of steps. They are copied onto jobs.
+  'checklists:read': { owner: 'all', admin: 'all', employee: 'all' },
+  'checklists:manage': { owner: 'all', admin: 'all' },
+  'job_checklist:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  // Adding and removing steps, not ticking them.
+  'job_checklist:change': { owner: 'all', admin: 'all', employee: 'all' },
+  'job_checklist:tick': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  // "own" here means a customer's own equipment, and for contractors what is linked to their jobs.
+  'equipment:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: 'own' },
+  'equipment:edit': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  // Choosing which equipment a job is about, which shows it to the contractor.
+  'equipment:attach': { owner: 'all', admin: 'all' },
+  'equipment:delete': { owner: 'all', admin: 'all' },
+
   // Services and parts with their usual prices, for invoices and quotes.
   'price_list:manage': { owner: 'all', admin: 'all' },
 

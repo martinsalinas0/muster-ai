@@ -47,6 +47,8 @@ export const createJobSchema = z
     ...optionalFields,
     /** Photos of the customer's profile to show the people on the job. Owners and admins only. */
     profilePhotoIds: photoIdsSchema.optional(),
+    /** A saved checklist to copy onto the job. */
+    checklistId: reference.optional(),
     /** The work request this job answers. Owners and admins only. */
     workRequestId: reference.optional(),
   })
@@ -78,6 +80,8 @@ export const listJobsSchema = z.strictObject({
   customerId: reference.optional(),
   contractorId: reference.optional(),
   assignedEmployeeId: reference.optional(),
+  /** The jobs done on one piece of equipment. */
+  equipmentId: reference.optional(),
 });
 
 export type Repeat = z.output<typeof repeat>;

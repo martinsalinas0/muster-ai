@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -118,6 +118,11 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   server works out all totals and numbers; never accept them from a request.
 - The price list (`modules/price-list`) is for owners and admins. Invoices and quotes copy
   from it and never link to it. Entries are taken off the list, never deleted.
+- Checklists (`modules/checklists`) are copied onto jobs and never linked. Contractors only tick
+  steps on their own jobs. Customers never learn that checklists exist.
+- Equipment (`modules/equipment`) is linked to jobs in `job_equipment`, and a contractor sees only
+  what is linked to their own jobs. Contractors and customers never get its `notes`. A job that
+  changes customer loses its links.
 - Quotes follow the same access rules as invoices, and customers may also accept or
   decline their own. Accepting creates the job in the same transaction and must name
   the `revision` that was seen. Never copy a price or the message into the job's

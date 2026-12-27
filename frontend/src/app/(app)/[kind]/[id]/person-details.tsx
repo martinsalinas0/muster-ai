@@ -15,6 +15,7 @@ import { messageFor } from '@/lib/messages';
 import { KINDS, addressOf, canManage, otherName, type Kind, type Person } from '@/lib/people';
 import { InactiveBadge } from '../inactive-badge';
 import { AdminSwitch } from './admin-switch';
+import { CustomerEquipment } from './customer-equipment';
 import { ProfilePhotos } from './profile-photos';
 import { PersonLogin } from './person-login';
 
@@ -81,6 +82,7 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
               </p>
             </>
           )}
+          {kind === 'customers' && <CustomerEquipment customerId={person.id} />}
           {kind === 'customers' && <ProfilePhotos customerId={person.id} canAdd={isManager(user)} />}
           {user.role === 'owner' && kind === 'employees' && <AdminSwitch person={person} onChanged={setPerson} />}
           {user.role === 'owner' && <PersonLogin kind={kind} person={person} onChanged={setPerson} />}

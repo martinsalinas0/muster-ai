@@ -9,6 +9,7 @@ import { isManager } from '@/lib/roles';
 import {
   AccountIcon,
   CalendarIcon,
+  ChecklistsIcon,
   ChevronIcon,
   CloseIcon,
   CollapseIcon,
@@ -29,6 +30,7 @@ const icons = {
   calendar: CalendarIcon,
   requests: RequestsIcon,
   jobs: JobsIcon,
+  checklists: ChecklistsIcon,
   quotes: QuotesIcon,
   invoices: InvoicesIcon,
   prices: PricesIcon,

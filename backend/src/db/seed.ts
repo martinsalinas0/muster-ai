@@ -290,6 +290,18 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
        VALUES ($1, $2, 1, 'Labor', 2, 12000, 24000)`,
       [companyId, quoteId],
     );
+    await db.query('INSERT INTO checklists (company_id, name, items) VALUES ($1, $2, $3)', [
+      companyId,
+      'Yearly maintenance visit',
+      ['Take photos before starting', 'Check for leaks and loose connections', 'Clean the filters', 'Test before leaving'],
+    ]);
+    await db.query(
+      `INSERT INTO equipment
+         (company_id, customer_id, name, make, model, serial_number, location, installed_on, warranty_until, updated_by_name)
+       VALUES ($1, $2, 'Water heater', 'Northfield', 'NF-50G', 'NF50-118204', 'Garage', now()::date - 400, now()::date + 1800, $3)`,
+      [companyId, customerIds[0], `${c.owner.firstName} ${c.owner.lastName}`],
+    );
+
     // One request from someone who is not a customer yet.
     await db.query(
       `INSERT INTO work_requests
@@ -306,6 +318,10 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
 }
 
 export const TENANT_TABLES = [
+  'job_equipment',
+  'equipment',
+  'job_checklist_items',
+  'checklists',
   'work_requests',
   'quote_items',
   'quotes',

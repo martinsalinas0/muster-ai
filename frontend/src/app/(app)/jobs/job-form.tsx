@@ -8,6 +8,7 @@ import { ProfilePhotoChoice } from '@/components/photo-choice';
 import { Button, Checkbox, Field, FormError, Select, TextArea, buttonClass, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { calendarHref, type Slot } from '@/lib/calendar';
+import { loadSteps, untickedText } from '@/lib/checklists';
 import { findClashes, type Clash } from '@/lib/clashes';
 import { fromLocalInput, jobValues, readJobForm, repeatChoices, type JobBody } from '@/lib/job-form';
 import { JOB_STATUSES, isOver, statusNames, type Job, type JobStatus } from '@/lib/jobs';
@@ -18,6 +19,7 @@ import { useForm } from '@/lib/use-form';
 import { emailCustomer, emailProblem } from '@/lib/visits';
 import { customerOf, jobFrom, type WorkRequest } from '@/lib/work-requests';
 import { AddCustomer } from './add-customer';
+import { ChecklistSelect } from './checklist-select';
 import { ClashNotice } from './clash-notice';
 
 const LATEST = '9999-12-31T23:59';
@@ -52,6 +54,7 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
   const [clashes, setClashes] = useState<Clash[]>([]);
   // The times and people the warning was about. Changing them checks again.
   const [warnedFor, setWarnedFor] = useState('');
+  const [unticked, setUnticked] = useState('');
   const [notEmailed, setNotEmailed] = useState<{ id: string; why: string } | null>(null);
 
   const form = useForm(async (values) => {
@@ -73,11 +76,17 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
       setWarnedFor(asked);
       if (found.length > 0) return;
     }
+    if (job && status === 'completed' && job.status !== 'completed' && !unticked) {
+      const left = untickedText(await loadSteps(job.id));
+      setUnticked(left);
+      if (left) return;
+    }
     let id = job?.id;
     if (!job) {
       const created = await api.request<Job>('POST', '/jobs', {
         ...read.body,
         ...(photoIds.length > 0 && { profilePhotoIds: photoIds }),
+        ...(values.checklistId && { checklistId: values.checklistId }),
         ...(request && { workRequestId: request.id }),
       });
       id = created.id;
@@ -207,7 +216,7 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
             defaultValue={initial.amountCents}
             error={form.fields.amountCents}
           />
-          <Select label="Status" name="status" defaultValue={initial.status} error={form.fields.status}>
+          <Select label="Status" name="status" defaultValue={initial.status} onChange={() => setUnticked('')} error={form.fields.status}>
             {JOB_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {statusNames[s]}
@@ -242,6 +251,7 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
           hint="The customer and the contractor can see this. Use notes for anything internal."
           error={form.fields.description}
         />
+        {!job && <ChecklistSelect error={form.fields.checklistId} />}
         {!job && customer && state.status === 'user' && isManager(state.user) && (
           <ProfilePhotoChoice key={customer.id} customerId={customer.id} chosen={photoIds} onChange={setPhotoIds} />
         )}
@@ -257,6 +267,12 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
             <p className="mt-2">Change the time or the person, or save it as it is.</p>
           </ClashNotice>
         )}
+        {unticked && !saved && (
+          <div role="alert" className="rounded-sm border-2 border-orange-700 bg-orange-50 p-4">
+            <p className="text-lg font-semibold">{unticked} on the checklist</p>
+            <p className="mt-2">Tick them on the job&apos;s page first, or complete the job as it is.</p>
+          </div>
+        )}
         {notEmailed && (
           <div role="alert" className="space-y-3 rounded-sm border-2 border-orange-700 bg-orange-50 p-4">
             <p className="text-lg font-semibold">The job is saved, but the customer was not emailed.</p>
@@ -268,7 +284,7 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
         )}
         <div className={notEmailed ? 'hidden' : 'grid gap-3 sm:grid-cols-2'}>
           <Button pending={form.pending || saved}>
-            {clashes.length > 0 ? 'Save anyway' : job ? 'Save changes' : 'Create job'}
+            {clashes.length > 0 || unticked ? 'Save anyway' : job ? 'Save changes' : 'Create job'}
           </Button>
           <Link href={job ? `/jobs/${job.id}` : request ? `/requests/${request.id}` : slot ? calendarHref({ date: slot.scheduledStart.slice(0, 10) }) : '/jobs'} className={buttonClass('secondary')}>
             Cancel

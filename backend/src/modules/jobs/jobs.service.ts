@@ -7,11 +7,13 @@ import { mailer } from '../../lib/email.ts';
 import { conflict, emailFailed, forbidden, invalidReference, notFound, validationError } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { removePhotoFiles } from '../../lib/photo-storage.ts';
+import { copyToJob } from '../checklists/checklists.service.ts';
 import { findById as findContractor } from '../contractors/contractors.repo.ts';
 import { findDetails } from '../company/company.repo.ts';
 import { customerAccessOf } from '../customer-access/customer-access.service.ts';
 import { findById as findCustomer } from '../customers/customers.repo.ts';
 import { findById as findEmployee } from '../employees/employees.repo.ts';
+import { unlinkAll as unlinkEquipment } from '../equipment/equipment.repo.ts';
 import * as photos from '../photos/photos.repo.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
 import { claim, finish } from '../work-requests/work-requests.service.ts';
@@ -152,6 +154,7 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
         repeat: input.repeat ?? null,
       });
       if (!(await photos.attach(client, auth.companyId, job, profilePhotoIds))) throw invalidReference('profilePhotoIds');
+      if (input.checklistId) await copyToJob(client, auth.companyId, job.id, input.checklistId);
       if (workRequestId) {
         await finish(client, auth.companyId, workRequestId, { customerId: input.customerId, jobId: job.id });
       }
@@ -196,7 +199,10 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
         ...(input.customerId && input.customerId !== job.customerId && repo.NEVER_EMAILED),
       });
       if (!updated) throw notFound('Job');
-      if (updated.customerId !== job.customerId) await photos.hideFromNewCustomer(client, auth.companyId, id);
+      if (updated.customerId !== job.customerId) {
+        await photos.hideFromNewCustomer(client, auth.companyId, id);
+        await unlinkEquipment(client, auth.companyId, id);
+      }
       // Only when the visit ends, so that deleting the next one really stops the repeating.
       const ends = isOver(updated.status) && (!isOver(job.status) || Boolean(input.repeat));
       const next = ends ? await repo.createNext(client, auth.companyId, id) : undefined;

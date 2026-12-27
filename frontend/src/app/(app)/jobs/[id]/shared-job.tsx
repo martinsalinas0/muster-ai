@@ -13,6 +13,8 @@ import { messageFor } from '@/lib/messages';
 import type { SharedNote } from '@/lib/notes';
 import { useLoad } from '@/lib/use-load';
 import { WithJob } from '../with-job';
+import { JobChecklist } from './job-checklist';
+import { JobEquipment } from './job-equipment';
 import { CustomerPhotos, JobPhotos } from './job-photos';
 import { NotePager } from './note-pager';
 import { StatusMenu } from './status-menu';
@@ -82,6 +84,12 @@ function Details({ loaded, role }: { loaded: SharedJob; role: User['role'] }) {
       <p className="mt-2 max-w-prose text-lg break-words whitespace-pre-line">
         {job.description ?? <None>None</None>}
       </p>
+      {role === 'contractor' && (
+        <>
+          <JobChecklist jobId={job.id} />
+          <JobEquipment jobId={job.id} />
+        </>
+      )}
       {role === 'contractor' ? <JobPhotos jobId={job.id} /> : <CustomerPhotos jobId={job.id} />}
       <Notes jobId={job.id} />
     </>

@@ -82,7 +82,7 @@ export const KINDS: Record<Kind, KindInfo> = {
       notes,
     ],
     canDeactivate: false,
-    deleting: 'Any login they have is deleted too. This cannot be undone.',
+    deleting: 'Any login, photos, and equipment records they have are deleted too. This cannot be undone.',
   },
   employees: {
     title: 'Employees',

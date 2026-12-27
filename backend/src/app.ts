@@ -6,12 +6,14 @@ import { env } from './config/env.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
+import { checklistsRouter } from './modules/checklists/checklists.routes.ts';
 import { customersRouter } from './modules/customers/customers.routes.ts';
 import { customerAccessRouter } from './modules/customer-access/customer-access.routes.ts';
 import { employeesRouter } from './modules/employees/employees.routes.ts';
 import { contractorsRouter } from './modules/contractors/contractors.routes.ts';
 import { jobsRouter } from './modules/jobs/jobs.routes.ts';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.ts';
+import { equipmentRouter } from './modules/equipment/equipment.routes.ts';
 import { invoicesRouter } from './modules/invoices/invoices.routes.ts';
 import { priceListRouter } from './modules/price-list/price-list.routes.ts';
 import { publicRouter } from './modules/public/public.routes.ts';
@@ -68,6 +70,8 @@ export function createApp(options: AppOptions = {}) {
   app.use('/invoices', invoicesRouter);
   app.use('/quotes', quotesRouter);
   app.use('/price-list', priceListRouter);
+  app.use('/checklists', checklistsRouter);
+  app.use('/equipment', equipmentRouter);
   app.use('/users', usersRouter);
   app.use('/work-requests', workRequestsRouter);
   app.use(

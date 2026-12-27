@@ -112,12 +112,27 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /contractors/:id/login | Give a login to a contractor who has none (`email`, `password`) |
 | PATCH | /contractors/:id | Update a contractor, including `isActive` |
 | DELETE | /contractors/:id | Delete a contractor and their login; their jobs keep no contractor |
-| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `scheduledFrom`, `scheduledTo`); with either date, only scheduled jobs, earliest first |
-| POST | /jobs | Create a job (`customerId`, `title` required); `workRequestId` answers a work request with it |
+| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `equipmentId`, `scheduledFrom`, `scheduledTo`); with either date, only scheduled jobs, earliest first |
+| POST | /jobs | Create a job (`customerId`, `title` required); `workRequestId` answers a work request with it, and `checklistId` copies a saved checklist onto it |
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
 | POST | /jobs/:id/email | Email the customer (`kind`: `visit` or `on_the_way`, and `timeZone`); contractors may send only `on_the_way`, on jobs assigned to them |
-| DELETE | /jobs/:id | Delete a job and its notes |
+| DELETE | /jobs/:id | Delete a job with its notes, photos, and checklist |
+| GET | /checklists | List the saved checklists by name (`page`, `pageSize`) |
+| POST | /checklists | Save one (`name`, and `items`, 1 to 50 steps); 409 if the name is taken |
+| GET | /checklists/:id | Get one |
+| PATCH | /checklists/:id | Change `name` or `items`; jobs that have it stay as they are |
+| DELETE | /checklists/:id | Delete one; jobs that have it keep their steps |
+| GET | /jobs/:jobId/checklist | List the steps of a job in order, with `doneAt` and `doneByName` (`page`, `pageSize`) |
+| POST | /jobs/:jobId/checklist | Add one step (`text`) or a copy of a saved list (`checklistId`); 409 above 100 steps |
+| PATCH | /jobs/:jobId/checklist/:itemId | Tick or untick a step (`isDone`) |
+| DELETE | /jobs/:jobId/checklist/:itemId | Remove a step |
+| GET | /equipment | List the equipment the caller may see (`page`, `pageSize`, `customerId`, `jobId`) |
+| POST | /equipment | Add equipment (`name`, and either `customerId` or `jobId`, which also links it to that job; optional `make`, `model`, `serialNumber`, `location`, `installedOn`, `warrantyUntil`, `notes`); contractors use `jobId` and cannot send `notes` |
+| GET | /equipment/:id | Get one |
+| PATCH | /equipment/:id | Change any of these but its customer; staff can also set `isActive` to `false` when it is no longer in use |
+| DELETE | /equipment/:id | Delete it, and take it off every job |
+| PUT | /jobs/:jobId/equipment | Choose which of the customer's equipment the job is about (`equipmentIds`, replacing any before) |
 | GET | /price-list | List services and parts by name (`page`, `pageSize`, `search`, `kind=service\|part`, `isActive=true\|false`) |
 | POST | /price-list | Add one (`kind`, `name`, `unitPriceCents`; optional `taxable`, true unless given); 409 if the name is already there |
 | PATCH | /price-list/:id | Change `name`, `unitPriceCents`, `taxable`, or `isActive`; `false` takes it off the list, and nothing is ever deleted |
@@ -227,6 +242,13 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Job photos: see | all | all | all | all, on assigned jobs | shared, on own jobs |
 | Job photos: add | yes | yes | yes | on assigned jobs | no |
 | Job photos: change, delete | all | all | their own | their own | no |
+| Saved checklists: read | all | all | all | no | no |
+| Saved checklists: create, update, delete | yes | yes | no | no | no |
+| Job checklist: read, tick | yes | yes | yes | on assigned jobs | no |
+| Job checklist: add and remove steps | yes | yes | yes | no | no |
+| Equipment: read | all | all | all | linked to assigned jobs, without notes | own, without notes |
+| Equipment: add, update | yes | yes | yes | on assigned jobs, without notes | no |
+| Equipment: link to a job, delete | yes | yes | no | no | no |
 | Price list: read, change | yes | yes | no | no | no |
 | Invoices: read | all | all | no | no | own, once sent |
 | Invoices: create, update, send, record payments, void, delete drafts | yes | yes | no | no | no |
@@ -264,7 +286,7 @@ company is refused with 422 `INVALID_REFERENCE`.
 
 A job can repeat: `repeat` is `{ every, unit, timeZone }`, with `unit` `week`, `month`, or
 `year`, and needs a `scheduledStart`. Completing or cancelling the job creates the next
-one, with the same details, attached profile photos, and time of day, at the first coming
+one, with the same details, attached profile photos, checklist (unticked), equipment still in use, and time of day, at the first coming
 date in that rhythm; `nextJobId` then points to it. Nothing runs in the background, so only
 one coming visit exists at a time. A visit on the 31st
 moves to an earlier day in a shorter month, and stays there. To stop, set `repeat` to `null` or delete the coming job.
@@ -294,6 +316,16 @@ Whoever adds a photo to a job chooses whether the customer sees it. A job that m
 to another customer loses its profile photos, and its own photos stop being shared.
 Deleting a job or customer deletes their pictures too. A job holds up to 100 photos
 and a profile 500.
+
+A saved checklist is copied onto a job, never linked, so changing or deleting it leaves
+jobs alone. A ticked step keeps who ticked it first, and when. A job can be completed with
+steps left: the web app warns, and the API allows it. Customers are never told of checklists.
+
+Equipment belongs to one customer for good. Linking it to a job shows it to the job's
+contractor, for as long as the job is theirs. Its `notes` are left out for contractors and
+customers, and customers are not told who changed it. `warrantyUntil` is the last day of the
+warranty. A job that moves to another customer loses its equipment, but keeps its steps. A
+customer can have up to 200 pieces, and deleting the customer deletes them.
 
 On the dashboard, a job needs attention when it is open (`new`, `scheduled`, or
 `in_progress`) and either its last scheduled day has passed or nobody is
