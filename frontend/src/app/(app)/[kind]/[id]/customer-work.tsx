@@ -18,17 +18,17 @@ import { QuoteRows } from '../../quotes/quotes-list';
 export function CustomerWork({ customerId, seesMoney }: { customerId: string; seesMoney: boolean }) {
   return (
     <>
-      <List<Job> what="jobs" title="Jobs" add="New job" customerId={customerId}>
+      <WorkList<Job> what="jobs" title="Jobs" path={`/jobs?customerId=${customerId}`} add={{ label: 'New job', href: `/jobs/new?customer=${customerId}` }}>
         {(jobs) => <JobRows jobs={jobs} />}
-      </List>
+      </WorkList>
       {seesMoney && (
         <>
-          <List<Quote> what="quotes" title="Quotes" add="New quote" customerId={customerId}>
+          <WorkList<Quote> what="quotes" title="Quotes" path={`/quotes?customerId=${customerId}`} add={{ label: 'New quote', href: `/quotes/new?customer=${customerId}` }}>
             {(quotes) => <QuoteRows quotes={quotes} showCustomer={false} />}
-          </List>
-          <List<Invoice> what="invoices" title="Invoices" add="Statement" addHref={`/customers/${customerId}/statement`} customerId={customerId}>
+          </WorkList>
+          <WorkList<Invoice> what="invoices" title="Invoices" path={`/invoices?customerId=${customerId}`} add={{ label: 'Statement', href: `/customers/${customerId}/statement` }}>
             {(invoices) => <InvoiceRows invoices={invoices} showCustomer={false} />}
-          </List>
+          </WorkList>
         </>
       )}
     </>
@@ -36,19 +36,20 @@ export function CustomerWork({ customerId, seesMoney }: { customerId: string; se
 }
 
 interface ListProps<T> {
-  what: 'jobs' | 'quotes' | 'invoices';
+  what: 'jobs' | 'quotes' | 'invoices' | 'places';
   title: string;
-  /** The label of a button that starts one for this customer, or opens `addHref`. */
-  add: string;
-  addHref?: string;
-  customerId: string;
+  /** What to list, in the API. */
+  path: string;
+  /** A button next to the title. */
+  add?: { label: string; href: string };
   children: (items: T[]) => ReactNode;
 }
 
-function List<T>({ what, title, customerId, add, addHref = `/${what}/new?customer=${customerId}`, children }: ListProps<T>) {
+/** A short list inside a page, a few at a time. */
+export function WorkList<T>({ what, title, path, add, children }: ListProps<T>) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [page, setPage] = useState(1);
-  const { data, error, loading, reload } = useLoad<Page<T>>(`/${what}?customerId=${customerId}&pageSize=5&page=${page}`);
+  const { data, error, loading, reload } = useLoad<Page<T>>(`${path}${path.includes('?') ? '&' : '?'}pageSize=5&page=${page}`);
   const total = data?.pagination.total ?? 0;
   return (
     <section aria-labelledby={`customer-${what}`} className="mt-8 max-w-3xl">
@@ -57,9 +58,11 @@ function List<T>({ what, title, customerId, add, addHref = `/${what}/new?custome
           {title}
           {total > 0 && <span className="ml-2 text-stone-600">{total}</span>}
         </h2>
-        <Link href={addHref} className={buttonClass('secondary')}>
-          {add}
-        </Link>
+        {add && (
+          <Link href={add.href} className={buttonClass('secondary')}>
+            {add.label}
+          </Link>
+        )}
       </div>
       {error ? (
         <Problem message={messageFor(error)} retry={reload} />
@@ -84,7 +87,7 @@ function List<T>({ what, title, customerId, add, addHref = `/${what}/new?custome
   );
 }
 
-function JobRows({ jobs }: { jobs: Job[] }) {
+export function JobRows({ jobs }: { jobs: Job[] }) {
   return (
     <ul className="mt-3 border-t-2 border-charcoal">
       {jobs.map((job) => (

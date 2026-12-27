@@ -32,8 +32,8 @@ const visibility = (auth: AuthContext, scope: Scope): repo.Visibility =>
 /** A customer sees what they asked and the answer, not what the company does with it. */
 function present(request: repo.WorkRequest, scope: Scope) {
   if (scope === 'all') return request;
-  const { id, description, preferredTime, status, createdAt } = request;
-  return { id, description, preferredTime, status, createdAt };
+  const { id, description, preferredTime, placeLabel, status, createdAt } = request;
+  return { id, description, preferredTime, placeLabel, status, createdAt };
 }
 
 export async function list(auth: AuthContext, scope: Scope, q: ListWorkRequestsInput) {
@@ -74,7 +74,7 @@ function tellCompany(companyId: string, id: string) {
 export async function create(auth: AuthContext, input: CreateWorkRequestInput) {
   if ((await repo.countToday(pool, auth.companyId, auth.userId)) >= MAX_PER_CUSTOMER_PER_DAY) throw tooManyRequests();
   const id = await repo.insertFromCustomer(pool, auth.companyId, auth.userId, input);
-  if (!id) throw notFound('Customer');
+  if (!id) throw input.placeId ? invalidReference('placeId') : notFound('Customer');
   tellCompany(auth.companyId, id);
   return get(auth, 'own', id);
 }

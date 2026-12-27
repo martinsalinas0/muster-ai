@@ -1,5 +1,6 @@
 import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
+import { addressText, placeAddressText, placeLabel } from '../../lib/addresses.ts';
 import { nameSearch } from '../../lib/names.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
@@ -20,6 +21,10 @@ export interface Quote extends Totals {
   customerName: string;
   customerAddress: string | null;
   customerEmail: string | null;
+  placeId: string | null;
+  placeLabel: string | null;
+  /** Where the work is, when that is not the customer's own address. */
+  workAddress: string | null;
   /** The job made when it was accepted. */
   jobId: string | null;
   jobTitle: string | null;
@@ -41,9 +46,9 @@ export interface Quote extends Totals {
 
 // Dates are read as text: pg would turn them into midnight in the server's zone.
 const COLUMNS = `q.id, q.number, q.title, q.status, q.revision, q.customer_id AS "customerId", cu.name AS "customerName",
-  NULLIF(concat_ws(', ', cu.address_line1, cu.address_line2, cu.city,
-    NULLIF(concat_ws(' ', cu.state, cu.postal_code), '')), '') AS "customerAddress",
-  cu.email AS "customerEmail", j.id AS "jobId", j.title AS "jobTitle",
+  ${addressText('cu')} AS "customerAddress", cu.email AS "customerEmail", q.place_id AS "placeId",
+  CASE WHEN p.id IS NOT NULL THEN ${placeLabel('p')} END AS "placeLabel",
+  CASE WHEN NOT p.is_main THEN ${placeAddressText('p', 'cu')} END AS "workAddress", j.id AS "jobId", j.title AS "jobTitle",
   q.issued_on::text AS "issuedOn", q.expires_on::text AS "expiresOn", q.message,
   q.tax_millipercent AS "taxMillipercent", q.subtotal_cents AS "subtotalCents", q.tax_cents AS "taxCents",
   q.total_cents AS "totalCents", q.deposit_cents AS "depositCents", q.sent_at AS "sentAt",
@@ -53,6 +58,7 @@ const COLUMNS = `q.id, q.number, q.title, q.status, q.revision, q.customer_id AS
 // If the job was moved to another customer, its title must not show on this one's quote.
 const FROM = `FROM quotes q
   JOIN customers cu ON cu.company_id = q.company_id AND cu.id = q.customer_id
+  LEFT JOIN customer_places p ON p.company_id = q.company_id AND p.id = q.place_id
   LEFT JOIN jobs j ON j.company_id = q.company_id AND j.id = q.job_id AND j.customer_id = q.customer_id`;
 
 /** Restricts a query to the caller's own quotes, once they have been sent. */
@@ -142,6 +148,7 @@ async function nextNumber(db: Queryable, companyId: string): Promise<number> {
 
 export interface QuoteFields extends Totals {
   customerId: string;
+  placeId: string | null;
   title: string;
   issuedOn: string;
   expiresOn: string;
@@ -152,6 +159,7 @@ export interface QuoteFields extends Totals {
 
 const FIELD_COLUMNS: Record<keyof QuoteFields, string> = {
   customerId: 'customer_id',
+  placeId: 'place_id',
   title: 'title',
   issuedOn: 'issued_on',
   expiresOn: 'expires_on',

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Redirect, UserOnly, isStaff } from '@/components/gate';
+import { PlacePicker } from '@/components/place-picker';
 import { Button, Checkbox, Field, FormError, TextArea, buttonClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { EQUIPMENT_FIELDS, canEditEquipment, readEquipmentForm, type Equipment } from '@/lib/equipment';
@@ -13,6 +14,7 @@ interface Props {
   equipment?: Equipment;
   /** Where new equipment belongs: to a customer, or to the customer of a job, which it is then linked to. */
   owner?: { customerId: string } | { jobId: string };
+  startPlaceId?: string;
   /** Where to go afterwards. */
   back: string;
 }
@@ -25,7 +27,7 @@ export function EquipmentForm(props: Props) {
   );
 }
 
-function Form({ equipment, owner, back, staff }: Props & { staff: boolean }) {
+function Form({ equipment, owner, startPlaceId, back, staff }: Props & { staff: boolean }) {
   const router = useRouter();
   // Stays true while the next page opens, so nothing is added twice.
   const [saved, setSaved] = useState(false);
@@ -38,6 +40,8 @@ function Form({ equipment, owner, back, staff }: Props & { staff: boolean }) {
     setSaved(true);
     router.replace(back);
   });
+  const [placeId, setPlaceId] = useState(equipment?.placeId ?? startPlaceId ?? '');
+  const customerId = equipment?.customerId ?? (owner && 'customerId' in owner ? owner.customerId : undefined);
   const date = { type: 'date', max: '9999-12-31' };
 
   return (
@@ -65,6 +69,16 @@ function Form({ equipment, owner, back, staff }: Props & { staff: boolean }) {
             error={form.fields.warrantyUntil}
           />
         </div>
+        {staff && customerId && (
+          <PlacePicker
+            customerId={customerId}
+            value={placeId}
+            onChange={(place) => setPlaceId(place?.id ?? '')}
+            none={equipment ? 'Not at a saved place' : 'Main address'}
+            quiet
+            error={form.fields.placeId}
+          />
+        )}
         {staff && (
           <TextArea
             label="Notes"

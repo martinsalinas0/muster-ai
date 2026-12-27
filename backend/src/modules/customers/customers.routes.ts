@@ -3,6 +3,7 @@ import { created, ok } from '../../lib/http.ts';
 import { idParams, parse } from '../../lib/validation.ts';
 import { authenticate, getAuth, requirePermission, requireScope } from '../../middleware/authenticate.ts';
 import { profilePhotosRouter } from '../photos/photos.routes.ts';
+import { placesRouter } from '../places/places.routes.ts';
 import { statementsRouter } from '../statements/statements.routes.ts';
 import { createCustomerSchema, listCustomersSchema, updateCustomerSchema } from './customers.schemas.ts';
 import { accountSchema } from '../users/users.schemas.ts';
@@ -13,6 +14,7 @@ export const customersRouter = Router();
 
 customersRouter.use(authenticate);
 customersRouter.use('/:customerId/photos', profilePhotosRouter);
+customersRouter.use('/:customerId/places', placesRouter);
 customersRouter.use('/:customerId/statement', statementsRouter);
 
 customersRouter.get('/', async (req, res) => {

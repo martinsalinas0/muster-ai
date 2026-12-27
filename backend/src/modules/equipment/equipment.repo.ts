@@ -1,5 +1,6 @@
 import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
+import { placeLabel } from '../../lib/addresses.ts';
 import { offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
 import type { Visibility } from '../jobs/jobs.repo.ts';
@@ -9,6 +10,8 @@ export interface Equipment {
   id: string;
   customerId: string;
   customerName: string;
+  placeId: string | null;
+  placeLabel: string | null;
   name: string;
   make: string | null;
   model: string | null;
@@ -24,14 +27,17 @@ export interface Equipment {
 }
 
 const SELECT = `
-  SELECT e.id, e.customer_id AS "customerId", c.name AS "customerName", e.name, e.make, e.model,
+  SELECT e.id, e.customer_id AS "customerId", c.name AS "customerName", e.place_id AS "placeId",
+         CASE WHEN p.id IS NOT NULL THEN ${placeLabel('p')} END AS "placeLabel", e.name, e.make, e.model,
          e.serial_number AS "serialNumber", e.location,
          to_char(e.installed_on, 'YYYY-MM-DD') AS "installedOn",
          to_char(e.warranty_until, 'YYYY-MM-DD') AS "warrantyUntil",
          e.notes, e.is_active AS "isActive", e.updated_by_name AS "updatedByName", e.updated_at AS "updatedAt"
-  FROM equipment e JOIN customers c ON c.company_id = e.company_id AND c.id = e.customer_id`;
+  FROM equipment e JOIN customers c ON c.company_id = e.company_id AND c.id = e.customer_id
+  LEFT JOIN customer_places p ON p.company_id = e.company_id AND p.id = e.place_id`;
 
 const UPDATABLE: Record<string, string> = {
+  placeId: 'place_id',
   name: 'name',
   make: 'make',
   model: 'model',
@@ -66,6 +72,7 @@ export async function list(db: Queryable, companyId: string, q: ListEquipmentInp
   if (own) add(own.userId, (p) => ownFilter(own.as, 'e', p));
   if (q.customerId) add(q.customerId, (p) => `e.customer_id = ${p}`);
   if (q.jobId) add(q.jobId, (p) => `e.id IN (SELECT equipment_id FROM job_equipment WHERE company_id = $1 AND job_id = ${p})`);
+  if (q.placeId) add(q.placeId, (p) => `e.place_id = ${p}`);
   const whereSql = where.join(' AND ');
   const count = await tenantQuery<{ n: number }>(
     db,
@@ -102,16 +109,16 @@ export async function countOf(db: Queryable, companyId: string, customerId: stri
 export async function insert(
   db: Queryable,
   companyId: string,
-  e: Omit<Equipment, 'id' | 'customerName' | 'isActive' | 'updatedAt'>,
+  e: Omit<Equipment, 'id' | 'customerName' | 'placeLabel' | 'isActive' | 'updatedAt'>,
 ): Promise<string> {
   const { rows } = await tenantQuery<{ id: string }>(
     db,
     companyId,
     `INSERT INTO equipment
-       (company_id, customer_id, name, make, model, serial_number, location, installed_on, warranty_until, notes, updated_by_name)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+       (company_id, customer_id, place_id, name, make, model, serial_number, location, installed_on, warranty_until, notes, updated_by_name)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
     [
-      e.customerId, e.name, e.make, e.model, e.serialNumber, e.location,
+      e.customerId, e.placeId, e.name, e.make, e.model, e.serialNumber, e.location,
       e.installedOn, e.warrantyUntil, e.notes, e.updatedByName,
     ],
   );

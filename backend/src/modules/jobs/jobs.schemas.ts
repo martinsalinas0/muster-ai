@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_JOB_ADDRESS } from '../../lib/addresses.ts';
 import { paginationShape } from '../../lib/pagination.ts';
 import { photoIdsSchema } from '../photos/photos.schemas.ts';
 import { nonEmpty, optionalText, requiredName, timeZoneQuery } from '../../lib/validation.ts';
@@ -40,7 +41,9 @@ const optionalFields = {
   status: statusSchema.optional(),
   scheduledStart: timestamp.nullable().optional(),
   scheduledEnd: timestamp.nullable().optional(),
-  serviceAddress: optionalText(500),
+  /** One of the customer's places. Without a serviceAddress, the job gets its address. */
+  placeId: reference.nullable().optional(),
+  serviceAddress: optionalText(MAX_JOB_ADDRESS),
   // The column is a 32-bit integer.
   amountCents: z.number().int().min(0).max(2_147_483_647).nullable().optional(),
 };
@@ -91,6 +94,7 @@ export const listJobsSchema = z.strictObject({
   customerId: reference.optional(),
   contractorId: reference.optional(),
   assignedEmployeeId: reference.optional(),
+  placeId: reference.optional(),
   /** The jobs done on one piece of equipment. */
   equipmentId: reference.optional(),
   /** A list the dashboard counts, such as late jobs. Days and months begin in the time zone. */

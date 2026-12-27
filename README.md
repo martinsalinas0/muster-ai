@@ -99,6 +99,11 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /customers/:id/login | Give a login to a customer who has none (`email`, `password`) |
 | PATCH | /customers/:id | Update a customer (any subset of fields; `null` clears a field) |
 | DELETE | /customers/:id | Delete a customer and its login (409 if it has jobs, invoices, or quotes) |
+| GET | /customers/:customerId/places | Where a customer has work done, the main place first (`page`, `pageSize`); empty for employees who may not see addresses |
+| POST | /customers/:customerId/places | Add one (`addressLine1` required; optional `name`, `addressLine2`, `city`, `state`, `postalCode`, `contactName`, `contactPhone`, `entryNote`) |
+| GET | /customers/:customerId/places/:id | Get one |
+| PATCH | /customers/:customerId/places/:id | Change any of these; `isActive: false` takes it off the list, and nothing deletes one. 409 for the address of the main place, which is changed on the customer |
+| GET | /my/places | A customer's own places: `id`, `isMain`, `label`, `name`, and `address` |
 | GET | /customers/:id/statement | What the customer owes today: unpaid `invoices`, `owedCents`, and `pastDueCents` (`timeZone`); owners and admins |
 | POST | /customers/:id/statement/email | Email it (`email`, `timeZone`); 409 when nothing is owed |
 | GET | /customer-access | What employees and contractors see of customers: `{ employee: { phone, email, address, notes }, contractor: { phone, email, address } }`; owners and admins only |
@@ -124,8 +129,8 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | DELETE | /contractors/:contractorId/papers/:paperId/file | Delete only the copy |
 | GET | /my/papers, /my/papers/:paperId/file | The same for the contractor who is logged in, to look at |
 | GET | /exports/:kind | A CSV file, not JSON: `invoices`, `invoice-lines`, or `payments` (`from` and `to`, both included, at most two years), or `customers` |
-| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `equipmentId`, `view`, `timeZone`, `scheduledFrom`, `scheduledTo`); with either date, only scheduled jobs, earliest first |
-| POST | /jobs | Create a job (`customerId`, `title` required); `workRequestId` answers a work request with it, and `checklistId` copies a saved checklist onto it |
+| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `equipmentId`, `placeId`, `view`, `timeZone`, `scheduledFrom`, `scheduledTo`); with either date, only scheduled jobs, earliest first |
+| POST | /jobs | Create a job (`customerId`, `title` required); `placeId` is one of the customer's places, whose address it gets unless `serviceAddress` is sent; `workRequestId` answers a work request with it, and `checklistId` copies a saved checklist onto it |
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
 | GET | /jobs/:id/history | Who changed what on the job, newest first (`page`, `pageSize`): `byName`, `action` (`created`, `repeated`, `changed`, `emailed`), and `changes` with `field`, `from`, `to` |
@@ -148,8 +153,8 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /jobs/:jobId/checklist | Add one step (`text`) or a copy of a saved list (`checklistId`); 409 above 100 steps |
 | PATCH | /jobs/:jobId/checklist/:itemId | Tick or untick a step (`isDone`) |
 | DELETE | /jobs/:jobId/checklist/:itemId | Remove a step |
-| GET | /equipment | List the equipment the caller may see (`page`, `pageSize`, `customerId`, `jobId`) |
-| POST | /equipment | Add equipment (`name`, and either `customerId` or `jobId`, which also links it to that job; optional `make`, `model`, `serialNumber`, `location`, `installedOn`, `warrantyUntil`, `notes`); contractors use `jobId` and cannot send `notes` |
+| GET | /equipment | List the equipment the caller may see (`page`, `pageSize`, `customerId`, `jobId`, `placeId`) |
+| POST | /equipment | Add equipment (`name`, and either `customerId` or `jobId`, which also links it to that job; optional `make`, `model`, `serialNumber`, `location`, `installedOn`, `warrantyUntil`, `notes`, `placeId`); contractors use `jobId` and cannot send `notes` or `placeId` |
 | GET | /equipment/:id | Get one |
 | PATCH | /equipment/:id | Change any of these but its customer; staff can also set `isActive` to `false` when it is no longer in use |
 | DELETE | /equipment/:id | Delete it, and take it off every job |
@@ -170,7 +175,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /invoices/:id/void | Void a sent invoice that has no payments |
 | DELETE | /invoices/:id | Delete a draft |
 | GET | /quotes | List quotes (`page`, `pageSize`, `search` by number, title, or customer, `status`, `customerId`, `jobId`); `status=expired` uses `timeZone` |
-| POST | /quotes | Create a draft (`customerId`, `title`, `issuedOn`, `expiresOn`, `items` required; optional `taxMillipercent`, `depositCents`, `message`, and `workRequestId`, the work request it answers) |
+| POST | /quotes | Create a draft (`customerId`, `title`, `issuedOn`, `expiresOn`, `items` required; optional `placeId`, `taxMillipercent`, `depositCents`, `message`, and `workRequestId`, the work request it answers) |
 | GET | /quotes/:id | Get a quote with its items |
 | PATCH | /quotes/:id | Edit a quote that is not accepted; `items` replaces all lines, and a declined quote becomes a draft again |
 | POST | /quotes/:id/email | Email the customer a private link (`email`); marks a draft as sent and replaces any earlier link |
@@ -182,7 +187,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /public/quote | See a quote with the `token` from a private link; no login |
 | POST | /public/quote/accept, /public/quote/decline | Answer it (`token`, `revision`); no login |
 | GET | /work-requests | List work requests (`page`, `pageSize`, `status`) |
-| POST | /work-requests | Ask for work from a customer login (`description`, optional `preferredTime`) |
+| POST | /work-requests | Ask for work from a customer login (`description`, optional `preferredTime` and `placeId`, one of their own places) |
 | GET | /work-requests/:id | Get one; owners and admins also get `matches`, customers with the same email or phone |
 | PATCH | /work-requests/:id | Decline it, or put it back (`status`: `declined` or `new`); 409 once it has a job or quote |
 | POST | /work-requests/:id/customer | Say who it is from: `{ customerId }`, or `{ create: true }` to add them with the details they typed |
@@ -244,6 +249,8 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Customers: read | all | all | names, and what is switched on | no | own record |
 | Customers: create, update | yes | yes | no | no | no |
 | Choose what employees and contractors see of customers | yes | yes | no | no | no |
+| Places of a customer: read | yes | yes | when addresses are switched on | no | own, without notes |
+| Places of a customer: add, change | yes | yes | no | no | no |
 | Customers: delete | yes | yes | no | no | no |
 | Employees: read | all | all | all | no | no |
 | Employees: create | yes | yes | no | no | no |
@@ -383,6 +390,19 @@ one is left out of it. Contractors in the crew see and do the same as the main o
 staff learns who is on the job, except that customers get the names. The `contractorId` and
 `assignedEmployeeId` filters find crew too. The next visit of a repeating job keeps the crew,
 without anyone deactivated.
+
+Every customer has a main place, which is the address on the customer itself: the database adds it
+with the customer, and it stores no address of its own. Others hold their own address. A job, quote,
+piece of equipment, or work request can point to one through `placeId`, and the database refuses the
+place of another customer. A job's `serviceAddress` is a copy. When a place's address, or the
+customer's, is corrected, jobs there that are not completed or cancelled and still had the old address get the new
+one, and their history says so. A job that changes customer loses its place, and one that repeats keeps it.
+
+On a job, `place` holds what the place is called for customers, who to call there (`contactName`,
+`contactPhone`) and how to get in (`entryNote`) for contractors, and all of it for staff. Customers never get
+the last three. A quote's and an invoice's `workAddress` is only set when it is not the customer's own
+address. An accepted quote without a place makes its job at the main one. Equipment
+added without a place goes to the job's, or else to the main one.
 
 A statement lists invoices that were sent and are not fully paid. Its email has no links, because a new
 private link would switch off the one already sent for that invoice.

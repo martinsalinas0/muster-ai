@@ -6,11 +6,13 @@ import { Address } from '@/components/address';
 import { Detail, None } from '@/components/detail';
 import { Problem, Waiting } from '@/components/gate';
 import { PhoneLink } from '@/components/phone-link';
+import { PlaceContact } from '@/components/place-details';
 import { StatusBadge } from '@/components/status-badge';
 import { linkClass } from '@/components/ui';
 import type { User } from '@/lib/api';
 import { formatDay, formatMoney, formatSchedule, formatTime, workersOf, type Page, type SharedJob } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
+import { placeName } from '@/lib/places';
 import type { SharedNote } from '@/lib/notes';
 import { useLoad } from '@/lib/use-load';
 import { WithJob } from '../with-job';
@@ -81,8 +83,10 @@ function Details({ loaded, role }: { loaded: SharedJob; role: User['role'] }) {
           {formatSchedule(job.scheduledStart, job.scheduledEnd) ?? <None>Not scheduled</None>}
         </Detail>
         <Detail label="Address">
+          {placeName(job.place?.label) && <span className="block">{job.place!.label}</span>}
           {role === 'contractor' ? <Address address={job.serviceAddress} /> : (job.serviceAddress ?? <None>None</None>)}
         </Detail>
+        <PlaceContact place={job.place} />
         {job.completedAt && <Detail label="Completed">{formatDay(job.completedAt)}</Detail>}
       </dl>
       <h2 className="mt-8 text-2xl">Description</h2>

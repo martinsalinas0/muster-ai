@@ -57,7 +57,7 @@ describe('keeping records', () => {
     const { id } = res.body.data;
     const changed = await call('patch', `/equipment/${id}`, admin, { model: 'W2', installedOn: null, isActive: false });
     expect(changed.body.data).toMatchObject({ make: 'Acme', model: 'W2', installedOn: null, isActive: false, updatedByName: 'Test admin' });
-    expect((await call('get', `/equipment/${id}`, employee)).body.data).toEqual(changed.body.data);
+    expect((await call('get', `/equipment/${id}`, employee)).body.data).toEqual({ ...changed.body.data, placeId: null, placeLabel: null });
     expect((await call('delete', `/equipment/${id}`, employee)).status).toBe(403);
     expect((await call('delete', `/equipment/${id}`, admin)).status).toBe(200);
     expect((await call('get', `/equipment/${id}`, owner)).status).toBe(404);
@@ -197,7 +197,7 @@ describe('customers', () => {
     const mine = await add();
     const theirs = await add({ customerId: neighbor });
     const { notes: _, ...shared } = heater;
-    expect((await call('get', `/equipment/${mine}`, customer)).body.data).toEqual({ id: mine, ...shared, isActive: true });
+    expect((await call('get', `/equipment/${mine}`, customer)).body.data).toEqual({ id: mine, ...shared, placeLabel: 'Main address', isActive: true });
     expect((await call('get', `/equipment/${theirs}`, customer)).status).toBe(404);
     const all = await idsOf('', customer);
     expect(all).toContain(mine);

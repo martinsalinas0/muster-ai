@@ -14,6 +14,7 @@ import { customerAccessOf } from '../customer-access/customer-access.service.ts'
 import { findById as findCustomer } from '../customers/customers.repo.ts';
 import { findById as findEmployee } from '../employees/employees.repo.ts';
 import { unlinkAll as unlinkEquipment } from '../equipment/equipment.repo.ts';
+import { choosePlace } from '../places/places.service.ts';
 import * as photos from '../photos/photos.repo.ts';
 import { nameOf } from '../users/caller.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
@@ -51,8 +52,9 @@ const isOver = (status: JobStatus) => status === 'completed' || status === 'canc
 /**
  * What the caller may see of these jobs. Owners and employees see everything.
  * A contractor never sees the amount, which is what the customer pays, but
- * gets the customer's name and what the company has switched on for contractors.
- * A customer gets the names, and nothing else, of who is coming.
+ * gets the customer's name, what the company has switched on for contractors, and
+ * who to call at the place and how to get in. A customer gets the names, and nothing
+ * else, of who is coming, and of the place only what it is called.
  */
 async function present(db: Queryable, auth: AuthContext, jobs: repo.Job[]) {
   const people = await repo.findPeople(db, auth.companyId, jobs);
@@ -62,9 +64,10 @@ async function present(db: Queryable, auth: AuthContext, jobs: repo.Job[]) {
     const customer = find(job.customerId);
     const customerName = customer?.name ?? null;
     if (access) {
-      const { amountCents: _, crew: _crew, ...visible } = forOthers(job);
+      const { amountCents: _, crew: _crew, placeId: _p, place, ...visible } = forOthers(job);
       return {
         ...visible,
+        place: place && { contactName: place.contactName, contactPhone: place.contactPhone, entryNote: place.entryNote },
         customerName,
         onTheWayEmailedAt: job.onTheWayEmailedAt,
         ...(access.phone && { customerPhone: customer?.phone ?? null }),
@@ -78,7 +81,7 @@ async function present(db: Queryable, auth: AuthContext, jobs: repo.Job[]) {
     };
     const crew = job.crew.map((member) => ({ ...member, name: find(member.id)?.name ?? 'Unknown' }));
     return auth.role === 'customer'
-      ? { ...forOthers(job), ...workers, crew: crew.map(({ name }) => ({ name })) }
+      ? { ...forOthers(job), place: job.place && { label: job.place.label }, ...workers, crew: crew.map(({ name }) => ({ name })) }
       : { ...job, customerName, ...workers, crew };
   });
 }
@@ -159,6 +162,7 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
       if (workRequestId) await claim(client, auth.companyId, workRequestId);
       await checkReferences(client, auth.companyId, input);
       await checkAssignees(client, auth.companyId, input);
+      const place = input.placeId ? await choosePlace(client, auth, input.customerId, input.placeId) : null;
       const inserted = await repo.insert(client, auth.companyId, {
         customerId: input.customerId,
         contractorId: input.contractorId ?? null,
@@ -168,7 +172,8 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
         status,
         scheduledStart: input.scheduledStart ?? null,
         scheduledEnd: input.scheduledEnd ?? null,
-        serviceAddress: input.serviceAddress ?? null,
+        placeId: place?.id ?? null,
+        serviceAddress: (input.serviceAddress === undefined ? place?.address : input.serviceAddress) ?? null,
         amountCents: input.amountCents ?? null,
         completedAt: status === 'completed' ? new Date() : null,
         repeat: input.repeat ?? null,
@@ -204,6 +209,16 @@ function completionChange(job: repo.Job, input: UpdateJobInput): { completedAt?:
   return { completedAt: input.status === 'completed' ? new Date() : null };
 }
 
+/** A new place brings its address, unless one is given. A new customer leaves the old one's place behind. */
+async function placeChange(db: Queryable, auth: AuthContext, job: repo.Job, input: UpdateJobInput) {
+  const customerId = input.customerId ?? job.customerId;
+  if (input.placeId) {
+    const place = await choosePlace(db, auth, customerId, input.placeId, job.placeId);
+    return place.id !== job.placeId && input.serviceAddress === undefined ? { serviceAddress: place.address } : {};
+  }
+  return customerId !== job.customerId ? { placeId: null } : {};
+}
+
 export async function update(auth: AuthContext, scope: Scope, id: string, input: UpdateJobInput) {
   try {
     return await withTransaction(async (client) => {
@@ -231,6 +246,7 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
       if (input.crew || crew.length !== job.crew.length) await repo.setCrew(client, auth.companyId, id, crew);
       const updated = await repo.update(client, auth.companyId, id, {
         ...input,
+        ...(await placeChange(client, auth, job, input)),
         ...completionChange(job, input),
         // A new customer has not been told anything yet.
         ...(input.customerId && input.customerId !== job.customerId && repo.NEVER_EMAILED),

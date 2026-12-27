@@ -13,7 +13,8 @@ const shared = {
   installedOn: date,
   warrantyUntil: date,
 };
-const internal = { notes: optionalText(5000) };
+// For staff. Which place it is at is not something contractors are told.
+const internal = { notes: optionalText(5000), placeId: id.nullable().optional() };
 
 /** The customer it belongs to, or a job of that customer, which it is then linked to. */
 export const createEquipmentSchema = z
@@ -37,6 +38,7 @@ export const listEquipmentSchema = z.strictObject({
   ...paginationShape,
   customerId: id.optional(),
   jobId: id.optional(),
+  placeId: id.optional(),
 });
 
 export const jobParams = z.strictObject({ jobId: id });

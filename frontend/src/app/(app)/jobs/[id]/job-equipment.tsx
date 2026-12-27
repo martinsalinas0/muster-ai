@@ -13,7 +13,7 @@ import { useSession } from '@/lib/session';
 import { useLoad } from '@/lib/use-load';
 
 /** What the job is about, for staff and its contractor. Only staff pages pass the customer. */
-export function JobEquipment({ jobId, customerId }: { jobId: string; customerId?: string }) {
+export function JobEquipment({ jobId, customerId, placeId }: { jobId: string; customerId?: string; placeId?: string | null }) {
   const { state } = useSession();
   const [choosing, setChoosing] = useState(false);
   const { data, error, reload } = useLoad<Equipment[]>(`/equipment?jobId=${jobId}`, loadAll);
@@ -33,6 +33,7 @@ export function JobEquipment({ jobId, customerId }: { jobId: string; customerId?
           <Choose
             jobId={jobId}
             customerId={customerId}
+            placeId={placeId}
             before={data.map((item) => item.id)}
             onCancel={() => setChoosing(false)}
             onSaved={() => {
@@ -63,12 +64,13 @@ export function JobEquipment({ jobId, customerId }: { jobId: string; customerId?
 interface ChooseProps {
   jobId: string;
   customerId: string;
+  placeId?: string | null;
   before: string[];
   onSaved: () => void;
   onCancel: () => void;
 }
 
-function Choose({ jobId, customerId, before, onSaved, onCancel }: ChooseProps) {
+function Choose({ jobId, customerId, placeId, before, onSaved, onCancel }: ChooseProps) {
   const { data, error } = useLoad<Equipment[]>(`/equipment?customerId=${customerId}`, loadAll);
   const [chosen, setChosen] = useState(before);
   const [pending, setPending] = useState(false);
@@ -87,7 +89,10 @@ function Choose({ jobId, customerId, before, onSaved, onCancel }: ChooseProps) {
   }
 
   // What is no longer in use is only offered while it is still on the job.
-  const offered = data?.filter((item) => item.isActive || before.includes(item.id));
+  const inUse = data?.filter((item) => item.isActive || before.includes(item.id));
+  // What is at the job's place comes first.
+  const isHere = (item: Equipment) => Boolean(placeId) && item.placeId === placeId;
+  const offered = inUse && [...inUse.filter(isHere), ...inUse.filter((item) => !isHere(item))];
   return (
     <fieldset className="space-y-4">
       <legend className="text-stone-600">Tick what this job is about. The contractor on the job sees it too.</legend>

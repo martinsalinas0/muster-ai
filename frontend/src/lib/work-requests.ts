@@ -11,6 +11,8 @@ export interface OwnRequest {
   id: string;
   description: string;
   preferredTime: string | null;
+  /** What the place they picked is called. */
+  placeLabel: string | null;
   status: RequestStatus;
   createdAt: string;
 }
@@ -28,6 +30,7 @@ export interface WorkRequest extends OwnRequest {
   city: string | null;
   state: string | null;
   postalCode: string | null;
+  placeId: string | null;
   /** Empty until the company says who it is from. */
   customerId: string | null;
   customerName: string | null;
@@ -117,11 +120,19 @@ export function readPublicRequest(
   return Object.keys(errors).length > 0 ? { errors } : { body };
 }
 
-/** The same for customers who are logged in. */
+/** Stands for work that is not at any of their places. */
+export const ELSEWHERE = 'elsewhere';
+
+/** The same for customers who are logged in. Those with one place are not asked which. */
 export function readOwnRequest(submitted: Record<string, string>) {
   const description = tidy(submitted.description);
-  if (!description) return { errors: { description: 'Say what you need' } };
-  return { body: { description, preferredTime: tidy(submitted.preferredTime) } };
+  const { placeId } = submitted;
+  const errors: Record<string, string> = {};
+  if (placeId === '') errors.placeId = 'Choose where the work is';
+  if (!description) errors.description = 'Say what you need';
+  if (Object.keys(errors).length > 0) return { errors };
+  const place = placeId && placeId !== ELSEWHERE ? { placeId } : {};
+  return { body: { description, preferredTime: tidy(submitted.preferredTime), ...place } };
 }
 
 /** The person's own words, with when it suits them. */
@@ -147,6 +158,11 @@ export const quoteFrom = (request: WorkRequest) => ({
   // A line holds up to 500 characters.
   line: request.description.replace(/\s+/g, ' ').slice(0, 500).trim(),
 });
+
+/** What a new place starts with: the address a stranger typed. A customer's own is already a place. */
+export function newPlaceFrom({ fromCustomer, addressLine1, addressLine2, city, state, postalCode }: WorkRequest) {
+  return fromCustomer ? undefined : { addressLine1, addressLine2, city, state, postalCode };
+}
 
 /** Who the job or quote is for, once that is settled. */
 export const customerOf = ({ customerId, customerName }: WorkRequest): Person | null =>

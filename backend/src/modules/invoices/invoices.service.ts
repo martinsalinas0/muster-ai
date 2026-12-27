@@ -54,11 +54,11 @@ export const get = async (auth: AuthContext, scope: Scope, id: string) =>
 /** What the holder of a private link sees: the invoice itself, without any ids. */
 export async function getForLink(companyId: string, id: string) {
   const invoice = await load(pool, companyId, id);
-  const { number, customerName, customerAddress, jobTitle, issuedOn, dueOn, message, taxMillipercent, items } = invoice;
+  const { number, customerName, customerAddress, workAddress, jobTitle, issuedOn, dueOn, message, taxMillipercent, items } = invoice;
   const { company, subtotalCents, taxCents, totalCents, paidCents, depositCents, status } = invoice;
   return {
     company,
-    ...{ number, status, customerName, customerAddress, jobTitle, issuedOn, dueOn, message, taxMillipercent, items },
+    ...{ number, status, customerName, customerAddress, workAddress, jobTitle, issuedOn, dueOn, message, taxMillipercent, items },
     ...{ subtotalCents, taxCents, totalCents, paidCents, depositCents },
     payments: invoice.payments.map(({ id: _, ...payment }) => payment),
   };

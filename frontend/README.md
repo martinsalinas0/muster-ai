@@ -33,7 +33,7 @@ The value is fixed when the app is built.
 | `/jobs/[id]/edit` | owner, admin, employee | Edit a job; only the changed fields are sent |
 | `/checklists` | owner, admin | Saved lists of steps to put on a job |
 | `/equipment` | customer | Their own equipment, to look at |
-| `/equipment/new` | all but customers | Add equipment for a customer (`?customer=`) or from a job (`?job=`); contractors only from their jobs |
+| `/equipment/new` | all but customers | Add equipment for a customer (`?customer=`, and perhaps `&place=`) or from a job (`?job=`); contractors only from their jobs |
 | `/equipment/[id]`, `/equipment/[id]/edit` | logged in; customers cannot edit | One piece of equipment, its warranty, and the jobs done on it. Only owners and admins delete |
 | `/paperwork` | contractor | Their own license, insurance, and W-9 record, to look at and download |
 | `/profit` | owner, admin | What completed jobs made, by month, job, and customer |
@@ -51,7 +51,9 @@ The value is fixed when the app is built.
 | `/quotes/[id]/edit` | owner, admin | Edit a quote that is not accepted |
 | `/price-list/services`, `/price-list/parts` | owner, admin | Saved services and parts with their prices. Invoices and quotes pick lines from them, and can save a line to them |
 | `/customers`, `/employees`, `/contractors` | owner, admin, employee | Lists with search and pages |
-| `/customers/[id]` and so on | owner, admin, employee | One person, a customer's jobs, equipment, and profile photos (owners and admins also their quotes and invoices), and a contractor's paperwork (owners and admins). Employees see only what is switched on for them about customers. Owners also manage their login, deactivate, delete, and choose admins |
+| `/customers/[id]` and so on | owner, admin, employee | One person, a customer's places, jobs, equipment, and profile photos (owners and admins also their quotes and invoices), and a contractor's paperwork (owners and admins). Employees see only what is switched on for them about customers. Owners also manage their login, deactivate, delete, and choose admins |
+| `/customers/[id]/places/[placeId]` | owner, admin, employee (if they may see addresses) | One place of a customer: its address, who to call, how to get in, its jobs, and its equipment |
+| `/customers/[id]/places/new`, `/customers/[id]/places/[placeId]/edit` | owner, admin | Add or change a place |
 | `/customers/[id]/statement` | owner, admin | What a customer owes, to print or email |
 | `/customers/new`, `/customers/[id]/edit` and so on | owner, admin (only owners edit employees) | Add or edit a person |
 | `/permissions` | owner, admin | Choose what employees and contractors see of customers besides the name |
@@ -84,6 +86,7 @@ The value is fixed when the app is built.
 - `src/lib/reports.ts`: the profit report and the wording of what it leaves out
 - `src/lib/days-off.ts`: when people are away, for the warning and the calendar
 - `src/lib/job-history.ts`: the wording of a job's history
+- `src/lib/places.ts`: a customer's places, which one a form starts with, and their form
 - `src/lib/directions.ts`: opens an address in the device's maps app
 - `src/lib/statements.ts`: what one customer owes
 - `src/lib/papers.ts`: contractors' papers, and the wording of what runs out

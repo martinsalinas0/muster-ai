@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { PersonPicker } from '@/components/person-picker';
+import { PlacePicker } from '@/components/place-picker';
 import { ProfilePhotoChoice } from '@/components/photo-choice';
 import { Button, Checkbox, Field, FormError, Select, TextArea, buttonClass, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -12,12 +13,12 @@ import { loadSteps, untickedText } from '@/lib/checklists';
 import { LATEST_TIME, jobValues, readJobForm, repeatChoices, type JobBody } from '@/lib/job-form';
 import { NO_WARNINGS, bookingOf, findWarnings, hasWarnings } from '@/lib/job-warnings';
 import { JOB_STATUSES, isOver, statusNames, type Job, type JobStatus } from '@/lib/jobs';
-import { addressOf, canAdd, type Person } from '@/lib/people';
+import { canAdd, type Person } from '@/lib/people';
 import { isManager } from '@/lib/roles';
 import { useSession } from '@/lib/session';
 import { useForm } from '@/lib/use-form';
 import { emailCustomer, emailProblem } from '@/lib/visits';
-import { customerOf, jobFrom, type WorkRequest } from '@/lib/work-requests';
+import { customerOf, jobFrom, newPlaceFrom, type WorkRequest } from '@/lib/work-requests';
 import { AddCustomer } from './add-customer';
 import { ChecklistSelect } from './checklist-select';
 import { CrewPicker } from './crew-picker';
@@ -34,10 +35,11 @@ interface Props {
   request?: WorkRequest;
   /** Who a new job is for, when it was started from their page. */
   startCustomer?: Person;
+  startPlaceId?: string;
 }
 
 /** Creates a job, perhaps at a time picked on the calendar or from a work request, or edits the given one. */
-export function JobForm({ job, slot, request, startCustomer }: Props) {
+export function JobForm({ job, slot, request, startCustomer, startPlaceId = '' }: Props) {
   const router = useRouter();
   const { state } = useSession();
   const element = useRef<HTMLFormElement>(null);
@@ -47,6 +49,7 @@ export function JobForm({ job, slot, request, startCustomer }: Props) {
       ...jobValues(job),
       ...(slot && { ...slot, status: 'scheduled' }),
       ...(asked && { title: asked.title, description: asked.description ?? '', serviceAddress: asked.serviceAddress ?? '' }),
+      placeId: job?.placeId ?? request?.placeId ?? startPlaceId,
     };
   });
   const [customer, setCustomer] = useState(() => (request ? customerOf(request) : (startCustomer ?? person(job?.customerId, job?.customerName))));
@@ -54,6 +57,9 @@ export function JobForm({ job, slot, request, startCustomer }: Props) {
   const [contractor, setContractor] = useState(() => person(job?.contractorId, job?.contractorName));
   const [crew, setCrew] = useState(job?.crew ?? []);
   const [address, setAddress] = useState(initial.serviceAddress);
+  const [placeId, setPlaceId] = useState(initial.placeId);
+  // Whether the place still has to be guessed. A job being edited has said where it is.
+  const [guessPlace, setGuessPlace] = useState(!job);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   // Stays true while the next page opens, so a job is not created twice.
@@ -111,7 +117,16 @@ export function JobForm({ job, slot, request, startCustomer }: Props) {
 
   const timeChanged = !job || times.start !== initial.scheduledStart || times.end !== initial.scheduledEnd;
   const canEmail = timeChanged && times.start !== '' && new Date(times.end || times.start) > new Date();
-  const customerAddress = customer ? addressOf(customer) : '';
+
+  function changeCustomer(next: Person | null) {
+    setCustomer(next);
+    setPhotoIds([]);
+    if (next?.id === customer?.id) return;
+    // The old customer's place goes, with its address.
+    if (placeId) setAddress('');
+    setPlaceId('');
+    setGuessPlace(true);
+  }
 
   return (
     <div className="max-w-3xl">
@@ -133,10 +148,7 @@ export function JobForm({ job, slot, request, startCustomer }: Props) {
             name="customerId"
             path="/customers"
             value={customer}
-            onChange={(next) => {
-              setCustomer(next);
-              setPhotoIds([]);
-            }}
+            onChange={changeCustomer}
             required
             error={form.fields.customerId}
           />
@@ -189,26 +201,34 @@ export function JobForm({ job, slot, request, startCustomer }: Props) {
           ) : (
             <Checkbox label="Email the customer the visit time" name="emailCustomer" defaultChecked />
           ))}
-        <div>
-          <TextArea
-            label="Address"
-            name="serviceAddress"
-            rows={2}
-            maxLength={500}
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            error={form.fields.serviceAddress}
+        {customer ? (
+          <PlacePicker
+            // The photos below have the customer's id as their key.
+            key={`place-${customer.id}`}
+            customerId={customer.id}
+            value={placeId}
+            onChange={(place) => {
+              setPlaceId(place?.id ?? '');
+              setAddress(place?.address ?? '');
+            }}
+            start={guessPlace ? { address } : undefined}
+            suggest={request && newPlaceFrom(request)}
+            none="Another address, just for this job"
+            error={form.fields.placeId}
           />
-          {customerAddress && customerAddress !== address.trim() && (
-            <button
-              type="button"
-              onClick={() => setAddress(customerAddress)}
-              className={`mt-2 cursor-pointer text-left ${linkClass}`}
-            >
-              Use customer&apos;s address: {customerAddress}
-            </button>
-          )}
-        </div>
+        ) : (
+          <input type="hidden" name="placeId" value="" />
+        )}
+        <TextArea
+          label="Address"
+          name="serviceAddress"
+          rows={2}
+          maxLength={500}
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          hint={placeId ? 'Filled in from the place. A change here is only for this job.' : undefined}
+          error={form.fields.serviceAddress}
+        />
         <div className="grid gap-5 sm:grid-cols-2">
           <Field
             label="Price in dollars"
@@ -293,8 +313,7 @@ export function JobForm({ job, slot, request, startCustomer }: Props) {
         <AddCustomer
           onClose={() => setAdding(false)}
           onAdded={(added) => {
-            setCustomer(added);
-            setPhotoIds([]);
+            changeCustomer(added);
             setAdding(false);
           }}
         />

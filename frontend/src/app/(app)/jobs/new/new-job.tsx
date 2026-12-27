@@ -6,7 +6,7 @@ import { WithRequest } from '../../requests/with-request';
 import { readSlot } from '@/lib/calendar';
 import { JobForm } from '../job-form';
 
-/** An empty job, one for a customer (`?customer=`), at a time from the calendar, or filled in from a work request (`?request=`). */
+/** An empty job, one for a customer (`?customer=`) and perhaps one of their places (`&place=`), at a time from the calendar, or filled in from a work request (`?request=`). */
 export function NewJob() {
   const params = useSearchParams();
   const requestId = params.get('request');
@@ -14,7 +14,7 @@ export function NewJob() {
   if (!requestId && customerId) {
     return (
       <WithCustomer key={customerId} id={customerId}>
-        {(customer) => <JobForm startCustomer={customer} />}
+        {(customer) => <JobForm startCustomer={customer} startPlaceId={params.get('place') ?? undefined} />}
       </WithCustomer>
     );
   }

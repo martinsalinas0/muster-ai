@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, profit report, days off, payment reminders, job crews, customer statements, directions, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, profit report, days off, payment reminders, job crews, customers' places, customer statements, directions, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -141,6 +141,10 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   `/quotes/:id/remind`), never by themselves.
 - A job has a main employee and contractor, and everyone else in `job_crew`. Any check of who is on
   a job must look at both. Contractors in the crew count as on the job; they never learn who else is.
+- Every customer has a main place (`modules/places`), added by a database trigger, whose address is the
+  customer's own. Never store it twice. A job's `service_address` is a copy; correct one through
+  `followAddress`. Check a `placeId` with `choosePlace`. Customers never get the person to call or how to
+  get in, and contractors only for their own jobs. Employees get places only when they may see addresses.
 - Statements (`modules/statements`) are for owners and admins, and their emails hold no links.
 - `modules/search` only calls the lists' own services, for lists the caller may see in full.
 - Quotes follow the same access rules as invoices, and customers may also accept or

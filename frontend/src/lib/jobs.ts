@@ -37,6 +37,15 @@ export interface Repeat {
 export const repeatText = ({ every, unit }: Pick<Repeat, 'every' | 'unit'>) =>
   every === 1 ? `Every ${unit}` : `Every ${every} ${unit}s`;
 
+/** The place of a job, as staff see it. Its address is the job's own. */
+export interface JobPlace {
+  label: string;
+  isMain: boolean;
+  contactName: string | null;
+  contactPhone: string | null;
+  entryNote: string | null;
+}
+
 /** Someone on a job besides its main employee and contractor. */
 export interface CrewMember {
   kind: 'employee' | 'contractor';
@@ -59,6 +68,8 @@ export interface Job {
   status: JobStatus;
   scheduledStart: string | null;
   scheduledEnd: string | null;
+  placeId: string | null;
+  place: JobPlace | null;
   serviceAddress: string | null;
   amountCents: number | null;
   completedAt: string | null;
@@ -81,7 +92,9 @@ export interface Job {
  * customer gets the price and the names of who is coming.
  */
 export type SharedJob = Omit<Job, StaffField> &
-  Partial<Omit<Pick<Job, StaffField>, 'crew'>> & {
+  Partial<Omit<Pick<Job, StaffField>, 'crew' | 'place'>> & {
+    /** A customer gets what it is called; a contractor who to call and how to get in. */
+    place: Partial<JobPlace> | null;
     /** A customer gets only the names, and a contractor nothing. */
     crew?: { name: string }[];
     // For contractors, and only what the company has switched on.
@@ -95,6 +108,8 @@ type StaffField =
   | 'contractorName'
   | 'assignedEmployeeName'
   | 'crew'
+  | 'placeId'
+  | 'place'
   | 'repeat'
   | 'nextJobId'
   | 'visitEmailedAt'

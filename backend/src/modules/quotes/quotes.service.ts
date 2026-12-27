@@ -5,6 +5,7 @@ import { belongsToCompany } from '../../db/tenant.ts';
 import { runInBackground } from '../../lib/background.ts';
 import { forgetCustomerEmail, recordCustomerEmail } from '../../lib/customer-emails.ts';
 import { mailer } from '../../lib/email.ts';
+import { MAX_JOB_ADDRESS } from '../../lib/addresses.ts';
 import { conflict, emailFailed, invalidReference, notFound, validationError } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { generateOpaqueToken } from '../../lib/tokens.ts';
@@ -12,6 +13,8 @@ import { findDetails } from '../company/company.repo.ts';
 import { checkDeposit, checkedTotals, priced } from '../invoices/invoices.totals.ts';
 import { record as recordJobChange } from '../jobs/jobs.history.ts';
 import { insert as insertJob } from '../jobs/jobs.repo.ts';
+import { findMain as findMainPlace } from '../places/places.repo.ts';
+import { choosePlace } from '../places/places.service.ts';
 import { isForeignKeyViolation, noticeRecipients } from '../users/users.repo.ts';
 import { claim, finish } from '../work-requests/work-requests.service.ts';
 import { quoteAnsweredEmail, quoteEmail, quoteReminderEmail } from './quotes.emails.ts';
@@ -51,10 +54,10 @@ export const get = async (auth: AuthContext, scope: Scope, id: string) =>
 /** What the holder of a private link sees: the quote itself, without any ids. */
 export async function getForLink(companyId: string, id: string) {
   const quote = await load(pool, companyId, id);
-  const { number, title, status, revision, customerName, customerAddress, issuedOn, expiresOn, answeredAt } = quote;
+  const { number, title, status, revision, customerName, customerAddress, workAddress, issuedOn, expiresOn, answeredAt } = quote;
   const { company, items, message, taxMillipercent, subtotalCents, taxCents, totalCents, depositCents } = quote;
   return {
-    ...{ company, number, title, status, revision, customerName, customerAddress, issuedOn, expiresOn, answeredAt },
+    ...{ company, number, title, status, revision, customerName, customerAddress, workAddress, issuedOn, expiresOn, answeredAt },
     ...{ items, message, taxMillipercent, subtotalCents, taxCents, totalCents, depositCents },
   };
 }
@@ -68,12 +71,15 @@ function checkDates(issuedOn: string, expiresOn: string) {
 
 /** A customer deleted after the check is caught by the foreign key. */
 function mapReferenceError(err: unknown): unknown {
-  const isCustomer = (err as { constraint?: string }).constraint === 'quotes_company_id_customer_id_fkey';
-  return isForeignKeyViolation(err) && isCustomer ? invalidReference('customerId') : err;
+  if (!isForeignKeyViolation(err)) return err;
+  const { constraint } = err as { constraint?: string };
+  if (constraint === 'quotes_place_fkey') return invalidReference('placeId');
+  return constraint === 'quotes_company_id_customer_id_fkey' ? invalidReference('customerId') : err;
 }
 
 /** Creates a draft, perhaps from a work request, which it then answers. */
-export async function create({ companyId }: AuthContext, input: CreateQuoteInput) {
+export async function create(auth: AuthContext, input: CreateQuoteInput) {
+  const { companyId } = auth;
   checkDates(input.issuedOn, input.expiresOn);
   const items = priced(input.items);
   const taxMillipercent = input.taxMillipercent ?? 0;
@@ -85,8 +91,10 @@ export async function create({ companyId }: AuthContext, input: CreateQuoteInput
       if (!(await belongsToCompany(client, companyId, 'customers', input.customerId))) {
         throw invalidReference('customerId');
       }
+      if (input.placeId) await choosePlace(client, auth, input.customerId, input.placeId);
       const id = await repo.insert(client, companyId, {
         customerId: input.customerId,
+        placeId: input.placeId ?? null,
         title: input.title,
         issuedOn: input.issuedOn,
         expiresOn: input.expiresOn,
@@ -114,7 +122,8 @@ async function lock(db: Queryable, companyId: string, id: string, vis: repo.Visi
 }
 
 /** Edits a quote that is not accepted. Given items replace all the old ones. */
-export async function update({ companyId }: AuthContext, id: string, input: UpdateQuoteInput) {
+export async function update(auth: AuthContext, id: string, input: UpdateQuoteInput) {
+  const { companyId } = auth;
   try {
     return await withTransaction(async (client) => {
       const quote = await lock(client, companyId, id);
@@ -127,6 +136,10 @@ export async function update({ companyId }: AuthContext, id: string, input: Upda
           throw invalidReference('customerId');
         }
       }
+      const customerId = input.customerId ?? quote.customerId;
+      if (input.placeId) await choosePlace(client, auth, customerId, input.placeId, quote.placeId);
+      // A new customer leaves the old one's place behind.
+      else if (customerId !== quote.customerId) changes.placeId = null;
       checkDates(input.issuedOn ?? quote.issuedOn, input.expiresOn ?? quote.expiresOn);
 
       const items = newItems ? priced(newItems) : await repo.listItems(client, companyId, id);
@@ -159,7 +172,6 @@ const isOver = (expiresOn: string) =>
   expiresOn < new Date(Date.now() - 12 * 3_600_000).toISOString().slice(0, 10);
 
 const MAX_JOB_DESCRIPTION = 5000;
-const MAX_JOB_ADDRESS = 500;
 
 /**
  * Creates the job of an accepted quote. Contractors can read a job's
@@ -167,6 +179,7 @@ const MAX_JOB_ADDRESS = 500;
  */
 async function createJob(db: Queryable, companyId: string, quote: repo.Quote, byName: string | null): Promise<string> {
   const items = await repo.listItems(db, companyId, quote.id);
+  const place = quote.placeId ?? (await findMainPlace(db, companyId, quote.customerId))?.id ?? null;
   const job = await insertJob(db, companyId, {
     customerId: quote.customerId,
     contractorId: null,
@@ -179,7 +192,8 @@ async function createJob(db: Queryable, companyId: string, quote: repo.Quote, by
     status: 'new',
     scheduledStart: null,
     scheduledEnd: null,
-    serviceAddress: quote.customerAddress?.slice(0, MAX_JOB_ADDRESS) ?? null,
+    placeId: place,
+    serviceAddress: (quote.workAddress ?? quote.customerAddress)?.slice(0, MAX_JOB_ADDRESS) ?? null,
     amountCents: quote.totalCents,
     completedAt: null,
     repeat: null,

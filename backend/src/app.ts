@@ -18,6 +18,7 @@ import { equipmentRouter } from './modules/equipment/equipment.routes.ts';
 import { exportsRouter } from './modules/exports/exports.routes.ts';
 import { invoicesRouter } from './modules/invoices/invoices.routes.ts';
 import { myPapersRouter } from './modules/papers/papers.routes.ts';
+import { myPlacesRouter } from './modules/places/places.routes.ts';
 import { priceListRouter } from './modules/price-list/price-list.routes.ts';
 import { publicRouter } from './modules/public/public.routes.ts';
 import { quotesRouter } from './modules/quotes/quotes.routes.ts';
@@ -78,6 +79,7 @@ export function createApp(options: AppOptions = {}) {
   app.use('/checklists', checklistsRouter);
   app.use('/equipment', equipmentRouter);
   app.use('/my/papers', myPapersRouter);
+  app.use('/my/places', myPlacesRouter);
   app.use('/exports', exportsRouter);
   app.use('/days-off', daysOffRouter);
   app.use('/reports', reportsRouter);

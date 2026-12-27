@@ -13,6 +13,7 @@ describe('a job history in words', () => {
     expect(changed('amountCents', 0, 12345)).toBe('Price changed from $0.00 to $123.45');
     expect(changed('repeat', null, { every: 3, unit: 'month', timeZone: 'UTC' })).toBe('Repeats set to every 3 months');
     expect(changed('description', null, null)).toBe('Description changed');
+    expect(changed('place', null, 'Oak St duplex')).toBe('Place set to Oak St duplex');
     expect(changed('later', 1, 2)).toBe('Changed something else');
   });
 

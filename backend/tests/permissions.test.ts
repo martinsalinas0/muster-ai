@@ -10,6 +10,8 @@ const EXPECTED: Record<Permission, Record<Role, 'all' | 'own' | null>> = {
   'customers:create': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'customers:update': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'customers:delete': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
+  'customer_places:read': { owner: 'all', admin: 'all', employee: 'all', contractor: null, customer: 'own' },
+  'customer_places:manage': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'employees:read': { owner: 'all', admin: 'all', employee: 'all', contractor: null, customer: null },
   'customer_access:manage': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'employees:create': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },

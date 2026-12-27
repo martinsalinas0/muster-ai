@@ -9,6 +9,7 @@ const FIELDS = [
   'crew',
   'scheduledStart',
   'scheduledEnd',
+  'placeId',
   'serviceAddress',
   'amountCents',
   'description',
@@ -119,6 +120,7 @@ export function jobValues(job?: Job): JobValues {
     crew: crewText(job?.crew ?? []),
     scheduledStart: toLocalInput(job?.scheduledStart ?? null),
     scheduledEnd: toLocalInput(job?.scheduledEnd ?? null),
+    placeId: job?.placeId ?? '',
     serviceAddress: job?.serviceAddress ?? '',
     amountCents: priceText(job?.amountCents ?? null),
     description: job?.description ?? '',
@@ -169,6 +171,7 @@ export function readJobForm(
     crew: readCrew(values.crew).filter(({ id }) => id !== values.assignedEmployeeId && id !== values.contractorId),
     scheduledStart: start,
     scheduledEnd: end,
+    placeId: values.placeId || null,
     serviceAddress: values.serviceAddress || null,
     amountCents: 'cents' in price ? price.cents : null,
     description: values.description || null,
@@ -183,6 +186,8 @@ export function readJobForm(
     const differs = name === 'amountCents' ? all.amountCents !== job.amountCents : changed(name);
     if (differs) body[name] = all[name];
   }
+  // Otherwise the API takes the new place's own address.
+  if (body.placeId) body.serviceAddress = all.serviceAddress;
   return { body };
 }
 

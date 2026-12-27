@@ -192,7 +192,7 @@ describe('answering', () => {
   it('hides the title of a job that moved to another customer', async () => {
     const { id } = await make({}, true);
     const { jobId } = (await answer(customer, id, 'accept')).body.data;
-    await pool.query("UPDATE jobs SET customer_id = $1, title = 'PRIVATE' WHERE id = $2", [neighborId, jobId]);
+    await pool.query("UPDATE jobs SET customer_id = $1, place_id = NULL, title = 'PRIVATE' WHERE id = $2", [neighborId, jobId]);
     const res = await call(customer, 'get', `/${id}`);
     expect(res.body.data).toMatchObject({ jobId: null, jobTitle: null });
     expect(res.text).not.toContain('PRIVATE');
