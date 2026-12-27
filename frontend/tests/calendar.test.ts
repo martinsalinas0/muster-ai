@@ -21,7 +21,7 @@ import type { Job } from '../src/lib/jobs';
 
 const day = (text: string) => parseDate(text)!;
 const params = (address: string) => new URL(address, 'https://muster.test').searchParams;
-const job = (changes: Partial<Job>) => ({ id: 'j', status: 'scheduled', scheduledStart: null, scheduledEnd: null, ...changes }) as Job;
+const job = (changes: Partial<Job>) => ({ id: 'j', status: 'scheduled', scheduledStart: null, scheduledEnd: null, crew: [], ...changes }) as Job;
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -86,13 +86,14 @@ describe('jobs', () => {
     const jobs = [
       job({ ...base, id: 'amy', assignedEmployeeId: 'e' }),
       job({ ...base, id: 'both', assignedEmployeeId: 'e', contractorId: 'c' }),
+      job({ ...base, id: 'crew', crew: [{ kind: 'contractor', id: 'c', name: 'Cy' }] }),
       job({ ...base, id: 'nobody' }),
       job({ ...base, id: 'off', status: 'cancelled' }),
     ];
     const ids = (person: string) => visibleJobs(jobs, person).map((each) => each.job.id);
-    expect(ids('')).toEqual(['amy', 'both', 'nobody']);
+    expect(ids('')).toEqual(['amy', 'both', 'crew', 'nobody']);
     expect(ids('e')).toEqual(['amy', 'both']);
-    expect(ids('c')).toEqual(['both']);
+    expect(ids('c')).toEqual(['both', 'crew']);
     expect(ids(NOBODY)).toEqual(['nobody']);
   });
 

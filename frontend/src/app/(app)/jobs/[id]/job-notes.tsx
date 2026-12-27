@@ -5,7 +5,7 @@ import { ConfirmDelete } from '@/components/confirm';
 import { Problem, Waiting, isManager } from '@/components/gate';
 import { Button, Checkbox, FormError, TextArea, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { formatTime, type Job, type Page } from '@/lib/jobs';
+import { peopleOn, formatTime, type Job, type Page } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { audienceOf, readNoteForm, type JobNote } from '@/lib/notes';
 import { useSession } from '@/lib/session';
@@ -38,6 +38,7 @@ export function JobNotes({ job }: { job: Job }) {
     heading.current?.focus();
   }
 
+  const hasContractor = peopleOn(job).some(({ kind }) => kind === 'contractor');
   return (
     <section aria-labelledby="notes" className="mt-10 max-w-3xl border-t-2 border-stone-200 pt-6">
       <h2 ref={heading} id="notes" tabIndex={-1} className="text-2xl outline-none">
@@ -51,7 +52,7 @@ export function JobNotes({ job }: { job: Job }) {
           // A new form after each note, so it starts empty and not shared.
           key={added}
           path={path}
-          hasContractor={job.contractorId !== null}
+          hasContractor={hasContractor}
           onSaved={() => {
             setAdded((n) => n + 1);
             refresh('Note added', 1);
@@ -72,7 +73,7 @@ export function JobNotes({ job }: { job: Job }) {
                 key={note.id}
                 note={note}
                 path={`${path}/${note.id}`}
-                hasContractor={job.contractorId !== null}
+                hasContractor={hasContractor}
                 onSaved={() => {
                   setMessage('Note saved');
                   reload();

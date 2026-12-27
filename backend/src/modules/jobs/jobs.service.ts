@@ -26,6 +26,7 @@ import {
   SCHEDULE_ERROR,
   isValidSchedule,
   type CreateJobInput,
+  type CrewMember,
   type EmailCustomerInput,
   type JobStatus,
   type ListJobsInput,
@@ -61,7 +62,7 @@ async function present(db: Queryable, auth: AuthContext, jobs: repo.Job[]) {
     const customer = find(job.customerId);
     const customerName = customer?.name ?? null;
     if (access) {
-      const { amountCents: _, ...visible } = forOthers(job);
+      const { amountCents: _, crew: _crew, ...visible } = forOthers(job);
       return {
         ...visible,
         customerName,
@@ -75,13 +76,18 @@ async function present(db: Queryable, auth: AuthContext, jobs: repo.Job[]) {
       contractorName: find(job.contractorId)?.name ?? null,
       assignedEmployeeName: find(job.assignedEmployeeId)?.name ?? null,
     };
-    return auth.role === 'customer' ? { ...forOthers(job), ...workers } : { ...job, customerName, ...workers };
+    const crew = job.crew.map((member) => ({ ...member, name: find(member.id)?.name ?? 'Unknown' }));
+    return auth.role === 'customer'
+      ? { ...forOthers(job), ...workers, crew: crew.map(({ name }) => ({ name })) }
+      : { ...job, customerName, ...workers, crew };
   });
 }
 
 const presentOne = async (db: Queryable, auth: AuthContext, job: repo.Job) => (await present(db, auth, [job]))[0]!;
 
-type References = Pick<UpdateJobInput, 'customerId' | 'contractorId' | 'assignedEmployeeId'>;
+type References = Pick<UpdateJobInput, 'customerId' | 'contractorId' | 'assignedEmployeeId' | 'crew'>;
+
+const CREW_TABLES = { employee: 'employees', contractor: 'contractors' } as const;
 
 /** Throws 422 unless every given reference belongs to the company. */
 async function checkReferences(db: Queryable, companyId: string, refs: References) {
@@ -93,6 +99,9 @@ async function checkReferences(db: Queryable, companyId: string, refs: Reference
   for (const [field, table, id] of checks) {
     if (id && !(await belongsToCompany(db, companyId, table, id))) throw invalidReference(field);
   }
+  for (const { kind, id } of refs.crew ?? []) {
+    if (!(await belongsToCompany(db, companyId, CREW_TABLES[kind], id))) throw invalidReference('crew');
+  }
 }
 
 /**
@@ -101,15 +110,24 @@ async function checkReferences(db: Queryable, companyId: string, refs: Reference
  * checkReferences, which has already ruled out missing and foreign records.
  */
 async function checkAssignees(db: Queryable, companyId: string, refs: References, current?: repo.Job) {
-  if (refs.contractorId && refs.contractorId !== current?.contractorId) {
-    const contractor = await findContractor(db, companyId, refs.contractorId);
+  const already = new Set([current?.contractorId, current?.assignedEmployeeId, ...(current?.crew ?? []).map(({ id }) => id)]);
+  const added = (kind: CrewMember['kind'], main: string | null | undefined) =>
+    [main, ...(refs.crew ?? []).filter((member) => member.kind === kind).map(({ id }) => id)].filter(
+      (id): id is string => Boolean(id) && !already.has(id),
+    );
+  for (const id of added('contractor', refs.contractorId)) {
+    const contractor = await findContractor(db, companyId, id);
     if (contractor && !contractor.isActive) throw conflict('Contractor has been deactivated');
   }
-  if (refs.assignedEmployeeId && refs.assignedEmployeeId !== current?.assignedEmployeeId) {
-    const employee = await findEmployee(db, companyId, refs.assignedEmployeeId);
+  for (const id of added('employee', refs.assignedEmployeeId)) {
+    const employee = await findEmployee(db, companyId, id);
     if (employee && !employee.isActive) throw conflict('Employee has been deactivated');
   }
 }
+
+/** The crew without the main employee and contractor, who are already on the job. */
+const besides = (crew: CrewMember[], main: Pick<repo.Job, 'contractorId' | 'assignedEmployeeId'>) =>
+  crew.filter(({ id }) => id !== main.contractorId && id !== main.assignedEmployeeId);
 
 /** A reference deleted after the check is caught by the foreign key. */
 function mapReferenceError(err: unknown): unknown {
@@ -141,7 +159,7 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
       if (workRequestId) await claim(client, auth.companyId, workRequestId);
       await checkReferences(client, auth.companyId, input);
       await checkAssignees(client, auth.companyId, input);
-      const job = await repo.insert(client, auth.companyId, {
+      const inserted = await repo.insert(client, auth.companyId, {
         customerId: input.customerId,
         contractorId: input.contractorId ?? null,
         assignedEmployeeId: input.assignedEmployeeId ?? null,
@@ -155,6 +173,9 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
         completedAt: status === 'completed' ? new Date() : null,
         repeat: input.repeat ?? null,
       });
+      const crew = besides(input.crew ?? [], inserted);
+      if (crew.length > 0) await repo.setCrew(client, auth.companyId, inserted.id, crew);
+      const job = { ...inserted, crew };
       if (!(await photos.attach(client, auth.companyId, job, profilePhotoIds))) throw invalidReference('profilePhotoIds');
       if (input.checklistId) await copyToJob(client, auth.companyId, job.id, input.checklistId);
       if (workRequestId) {
@@ -203,6 +224,11 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
 
       await checkReferences(client, auth.companyId, input);
       await checkAssignees(client, auth.companyId, input, job);
+      const main = { contractorId: job.contractorId, assignedEmployeeId: job.assignedEmployeeId };
+      if (input.contractorId !== undefined) main.contractorId = input.contractorId;
+      if (input.assignedEmployeeId !== undefined) main.assignedEmployeeId = input.assignedEmployeeId;
+      const crew = besides(input.crew ?? job.crew, main);
+      if (input.crew || crew.length !== job.crew.length) await repo.setCrew(client, auth.companyId, id, crew);
       const updated = await repo.update(client, auth.companyId, id, {
         ...input,
         ...completionChange(job, input),

@@ -20,12 +20,13 @@ import { emailCustomer, emailProblem } from '@/lib/visits';
 import { customerOf, jobFrom, type WorkRequest } from '@/lib/work-requests';
 import { AddCustomer } from './add-customer';
 import { ChecklistSelect } from './checklist-select';
+import { CrewPicker } from './crew-picker';
 import { WarningNotices } from './clash-notice';
 
 const person = (id?: string | null, name?: string | null): Person | null => (id ? { id, name: name ?? 'Unknown' } : null);
 
 const affectsPeople = (body: JobBody) =>
-  ['scheduledStart', 'scheduledEnd', 'assignedEmployeeId', 'contractorId', 'status'].some((name) => name in body);
+  ['scheduledStart', 'scheduledEnd', 'assignedEmployeeId', 'contractorId', 'crew', 'status'].some((name) => name in body);
 
 interface Props {
   job?: Job;
@@ -51,6 +52,7 @@ export function JobForm({ job, slot, request, startCustomer }: Props) {
   const [customer, setCustomer] = useState(() => (request ? customerOf(request) : (startCustomer ?? person(job?.customerId, job?.customerName))));
   const [employee, setEmployee] = useState(() => person(job?.assignedEmployeeId, job?.assignedEmployeeName));
   const [contractor, setContractor] = useState(() => person(job?.contractorId, job?.contractorName));
+  const [crew, setCrew] = useState(job?.crew ?? []);
   const [address, setAddress] = useState(initial.serviceAddress);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
@@ -161,6 +163,7 @@ export function JobForm({ job, slot, request, startCustomer }: Props) {
             onChange={setContractor}
             error={form.fields.contractorId}
           />
+          <CrewPicker crew={crew} onChange={setCrew} error={form.fields.crew} />
           <Field
             label="Start"
             name="scheduledStart"

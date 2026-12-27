@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
+import { Address } from '@/components/address';
 import { Detail, None } from '@/components/detail';
 import { Problem, Waiting } from '@/components/gate';
 import { PhoneLink } from '@/components/phone-link';
@@ -63,7 +64,9 @@ function Details({ loaded, role }: { loaded: SharedJob; role: User['role'] }) {
               </Detail>
             )}
             {job.customerAddress !== undefined && (
-              <Detail label="Customer address">{job.customerAddress ?? <None>None</None>}</Detail>
+              <Detail label="Customer address">
+                <Address address={job.customerAddress} />
+              </Detail>
             )}
           </>
         ) : (
@@ -77,7 +80,9 @@ function Details({ loaded, role }: { loaded: SharedJob; role: User['role'] }) {
         <Detail label="Scheduled">
           {formatSchedule(job.scheduledStart, job.scheduledEnd) ?? <None>Not scheduled</None>}
         </Detail>
-        <Detail label="Address">{job.serviceAddress ?? <None>None</None>}</Detail>
+        <Detail label="Address">
+          {role === 'contractor' ? <Address address={job.serviceAddress} /> : (job.serviceAddress ?? <None>None</None>)}
+        </Detail>
         {job.completedAt && <Detail label="Completed">{formatDay(job.completedAt)}</Detail>}
       </dl>
       <h2 className="mt-8 text-2xl">Description</h2>

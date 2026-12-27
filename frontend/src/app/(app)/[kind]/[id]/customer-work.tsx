@@ -26,7 +26,7 @@ export function CustomerWork({ customerId, seesMoney }: { customerId: string; se
           <List<Quote> what="quotes" title="Quotes" add="New quote" customerId={customerId}>
             {(quotes) => <QuoteRows quotes={quotes} showCustomer={false} />}
           </List>
-          <List<Invoice> what="invoices" title="Invoices" customerId={customerId}>
+          <List<Invoice> what="invoices" title="Invoices" add="Statement" addHref={`/customers/${customerId}/statement`} customerId={customerId}>
             {(invoices) => <InvoiceRows invoices={invoices} showCustomer={false} />}
           </List>
         </>
@@ -38,13 +38,14 @@ export function CustomerWork({ customerId, seesMoney }: { customerId: string; se
 interface ListProps<T> {
   what: 'jobs' | 'quotes' | 'invoices';
   title: string;
-  /** The label of a button that starts one for this customer. */
-  add?: string;
+  /** The label of a button that starts one for this customer, or opens `addHref`. */
+  add: string;
+  addHref?: string;
   customerId: string;
   children: (items: T[]) => ReactNode;
 }
 
-function List<T>({ what, title, add, customerId, children }: ListProps<T>) {
+function List<T>({ what, title, customerId, add, addHref = `/${what}/new?customer=${customerId}`, children }: ListProps<T>) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [page, setPage] = useState(1);
   const { data, error, loading, reload } = useLoad<Page<T>>(`/${what}?customerId=${customerId}&pageSize=5&page=${page}`);
@@ -56,11 +57,9 @@ function List<T>({ what, title, add, customerId, children }: ListProps<T>) {
           {title}
           {total > 0 && <span className="ml-2 text-stone-600">{total}</span>}
         </h2>
-        {add && (
-          <Link href={`/${what}/new?customer=${customerId}`} className={buttonClass('secondary')}>
-            {add}
-          </Link>
-        )}
+        <Link href={addHref} className={buttonClass('secondary')}>
+          {add}
+        </Link>
       </div>
       {error ? (
         <Problem message={messageFor(error)} retry={reload} />

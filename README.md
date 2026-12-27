@@ -99,6 +99,8 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /customers/:id/login | Give a login to a customer who has none (`email`, `password`) |
 | PATCH | /customers/:id | Update a customer (any subset of fields; `null` clears a field) |
 | DELETE | /customers/:id | Delete a customer and its login (409 if it has jobs, invoices, or quotes) |
+| GET | /customers/:id/statement | What the customer owes today: unpaid `invoices`, `owedCents`, and `pastDueCents` (`timeZone`); owners and admins |
+| POST | /customers/:id/statement/email | Email it (`email`, `timeZone`); 409 when nothing is owed |
 | GET | /customer-access | What employees and contractors see of customers: `{ employee: { phone, email, address, notes }, contractor: { phone, email, address } }`; owners and admins only |
 | PATCH | /customer-access/:role | Switch parts on or off for `employee` or `contractor` (any subset); applies at once |
 | GET | /employees | List employees (`page`, `pageSize`, `search`, `isActive=true\|false`) |
@@ -172,6 +174,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /quotes/:id | Get a quote with its items |
 | PATCH | /quotes/:id | Edit a quote that is not accepted; `items` replaces all lines, and a declined quote becomes a draft again |
 | POST | /quotes/:id/email | Email the customer a private link (`email`); marks a draft as sent and replaces any earlier link |
+| POST | /quotes/:id/remind | Email a follow-up with a new private link (`email`, `timeZone`); 409 unless it is sent, unanswered, and not expired |
 | POST | /quotes/:id/send | Mark a draft as sent, which shows it to the customer; no email is sent |
 | POST | /quotes/:id/accept | Accept a sent quote and create its job (`revision`) |
 | POST | /quotes/:id/decline | Decline a sent quote (`revision`) |
@@ -371,8 +374,18 @@ Days off never say why someone is away. Owners and admins change them, and emplo
 The web app warns when someone gets a job on such a day, and the API allows it. The list leaves
 out deactivated people, unless one person is asked for.
 
-A reminder to pay is sent only when someone asks for it, counts towards the same limits as other
-invoice emails, and sets `remindedAt`, which customers do not get.
+A reminder to pay, or a follow-up on a quote, is sent only when someone asks for it, counts towards
+the same limits as other invoice and quote emails, and sets `remindedAt`, which customers do not get.
+
+A job has a main employee and a main contractor, and `crew` for everyone else: up to 20 of
+`{ kind: "employee" | "contractor", id }`. Sending `crew` replaces the whole list, and whoever is a main
+one is left out of it. Contractors in the crew see and do the same as the main one, and nobody but
+staff learns who is on the job, except that customers get the names. The `contractorId` and
+`assignedEmployeeId` filters find crew too. The next visit of a repeating job keeps the crew,
+without anyone deactivated.
+
+A statement lists invoices that were sent and are not fully paid. Its email has no links, because a new
+private link would switch off the one already sent for that invoice.
 
 `GET /search` asks each list's own service, so nobody finds there what the list would hide.
 Searching jobs also looks at the customer's name, except for contractors and customers.

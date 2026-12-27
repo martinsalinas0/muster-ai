@@ -9,8 +9,9 @@ import { PrintButton } from '@/components/print-button';
 import { Button, FormError, buttonClass } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatTime } from '@/lib/jobs';
+import { deviceTimeZone } from '@/lib/statements';
 import { messageFor } from '@/lib/messages';
-import type { FullQuote } from '@/lib/quotes';
+import { shownQuoteStatus, type FullQuote } from '@/lib/quotes';
 
 const done = {
   send: 'Marked as sent',
@@ -18,7 +19,7 @@ const done = {
   decline: 'Marked as declined',
 };
 type Action = keyof typeof done;
-type Question = 'email' | 'accept' | 'decline' | 'delete';
+type Question = 'email' | 'remind' | 'accept' | 'decline' | 'delete';
 
 /** What an owner or admin can do next, which depends on the status. The API enforces the same rules. */
 export function QuoteActions({ quote, onChanged }: { quote: FullQuote; onChanged: (quote: FullQuote) => void }) {
@@ -30,6 +31,9 @@ export function QuoteActions({ quote, onChanged }: { quote: FullQuote; onChanged
   const [error, setError] = useState<string | null>(null);
   const path = `/quotes/${quote.id}`;
   const is = (...statuses: FullQuote['status'][]) => statuses.includes(quote.status);
+
+  // Still open for an answer, so not expired.
+  const waiting = shownQuoteStatus(quote) === 'sent';
 
   async function act(action: Action) {
     const body = action === 'send' ? undefined : { revision: quote.revision };
@@ -69,6 +73,11 @@ export function QuoteActions({ quote, onChanged }: { quote: FullQuote; onChanged
         {is('draft') && (
           <Button kind="secondary" inline pending={pending} onClick={markSent}>
             Mark as sent
+          </Button>
+        )}
+        {waiting && asking !== 'remind' && (
+          <Button kind="secondary" inline onClick={() => ask('remind')}>
+            {quote.remindedAt ? 'Follow up again' : 'Follow up'}
           </Button>
         )}
         {is('sent') && asking !== 'accept' && (
@@ -118,6 +127,7 @@ export function QuoteActions({ quote, onChanged }: { quote: FullQuote; onChanged
           Last emailed to {quote.emailedTo} on {formatTime(quote.emailedAt)}.
         </p>
       )}
+      {quote.remindedAt && <p className="text-stone-600">Last followed up on {formatTime(quote.remindedAt)}.</p>}
       <FormError>{error}</FormError>
       {asking === 'email' && (
         <EmailForm<FullQuote>
@@ -129,6 +139,23 @@ export function QuoteActions({ quote, onChanged }: { quote: FullQuote; onChanged
           onSent={(sent, email) => {
             onChanged(sent);
             setMessage(`Emailed to ${email}`);
+            setAsking(null);
+            status.current?.focus();
+          }}
+        />
+      )}
+      {asking === 'remind' && (
+        <EmailForm<FullQuote>
+          key="remind"
+          path={`${path}/remind`}
+          defaultEmail={quote.emailedTo ?? quote.customerEmail ?? null}
+          submit="Send follow-up"
+          extra={{ timeZone: deviceTimeZone() }}
+          hint="A short email with the total, the last day it is valid, and a new private link to answer it. It replaces any link you sent before."
+          onCancel={() => setAsking(null)}
+          onSent={(sent, email) => {
+            onChanged(sent);
+            setMessage(`Follow-up sent to ${email}`);
             setAsking(null);
             status.current?.focus();
           }}

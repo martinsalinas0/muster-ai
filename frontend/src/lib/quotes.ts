@@ -29,6 +29,8 @@ export interface Quote {
   customerEmail?: string | null;
   emailedAt?: string | null;
   emailedTo?: string | null;
+  /** When they were last asked for an answer. */
+  remindedAt?: string | null;
   jobId: string | null;
   jobTitle: string | null;
   issuedOn: string;

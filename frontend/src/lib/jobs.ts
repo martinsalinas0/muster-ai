@@ -37,6 +37,13 @@ export interface Repeat {
 export const repeatText = ({ every, unit }: Pick<Repeat, 'every' | 'unit'>) =>
   every === 1 ? `Every ${unit}` : `Every ${every} ${unit}s`;
 
+/** Someone on a job besides its main employee and contractor. */
+export interface CrewMember {
+  kind: 'employee' | 'contractor';
+  id: string;
+  name: string;
+}
+
 /** A job as owners and employees see it. Dates are ISO strings. */
 export interface Job {
   id: string;
@@ -46,6 +53,7 @@ export interface Job {
   contractorName: string | null;
   assignedEmployeeId: string | null;
   assignedEmployeeName: string | null;
+  crew: CrewMember[];
   title: string;
   description: string | null;
   status: JobStatus;
@@ -73,7 +81,9 @@ export interface Job {
  * customer gets the price and the names of who is coming.
  */
 export type SharedJob = Omit<Job, StaffField> &
-  Partial<Pick<Job, StaffField>> & {
+  Partial<Omit<Pick<Job, StaffField>, 'crew'>> & {
+    /** A customer gets only the names, and a contractor nothing. */
+    crew?: { name: string }[];
     // For contractors, and only what the company has switched on.
     customerPhone?: string | null;
     customerEmail?: string | null;
@@ -84,6 +94,7 @@ type StaffField =
   | 'customerName'
   | 'contractorName'
   | 'assignedEmployeeName'
+  | 'crew'
   | 'repeat'
   | 'nextJobId'
   | 'visitEmailedAt'
@@ -92,8 +103,17 @@ type StaffField =
   | 'onTheWayEmailedAt';
 
 /** Who does the job, or an empty string. */
-export const workersOf = (job: Pick<SharedJob, 'assignedEmployeeName' | 'contractorName'>) =>
-  [job.assignedEmployeeName, job.contractorName].filter(Boolean).join(', ');
+export const workersOf = (job: Pick<SharedJob, 'assignedEmployeeName' | 'contractorName' | 'crew'>) =>
+  [job.assignedEmployeeName, job.contractorName, ...(job.crew ?? []).map(({ name }) => name)].filter(Boolean).join(', ');
+
+/** Everyone on a job, the main ones first. */
+export const peopleOn = (
+  job: Pick<Job, 'assignedEmployeeId' | 'assignedEmployeeName' | 'contractorId' | 'contractorName' | 'crew'>,
+): CrewMember[] => [
+  ...(job.assignedEmployeeId ? [{ kind: 'employee' as const, id: job.assignedEmployeeId, name: job.assignedEmployeeName ?? 'The employee' }] : []),
+  ...(job.contractorId ? [{ kind: 'contractor' as const, id: job.contractorId, name: job.contractorName ?? 'The contractor' }] : []),
+  ...job.crew,
+];
 
 export interface Page<T> {
   items: T[];

@@ -46,6 +46,8 @@ export interface DashboardJob {
   customerName: string;
   contractorName: string | null;
   assignedEmployeeName: string | null;
+  /** Everyone else on the job. */
+  crew: { name: string }[];
   isLate: boolean;
   isUnassigned: boolean;
 }
@@ -63,6 +65,11 @@ export async function listJobs(
     companyId,
     `SELECT j.id, j.title, j.status, j.scheduled_start AS "scheduledStart", j.scheduled_end AS "scheduledEnd",
             cu.name AS "customerName", co.name AS "contractorName", e.name AS "assignedEmployeeName",
+            (SELECT COALESCE(json_agg(json_build_object('name', COALESCE(we.name, wk.name)) ORDER BY w.position), '[]')
+             FROM job_crew w
+             LEFT JOIN employees we ON we.company_id = w.company_id AND we.id = w.employee_id
+             LEFT JOIN contractors wk ON wk.company_id = w.company_id AND wk.id = w.contractor_id
+             WHERE w.company_id = $1 AND w.job_id = j.id) AS crew,
             ${VIEWS.late} AS "isLate", ${VIEWS.unassigned} AS "isUnassigned"
      FROM jobs j
      JOIN customers cu ON cu.company_id = j.company_id AND cu.id = j.customer_id

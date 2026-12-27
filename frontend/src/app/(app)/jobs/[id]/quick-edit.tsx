@@ -9,6 +9,7 @@ import { NO_WARNINGS, bookingOf, findWarnings, hasWarnings } from '@/lib/job-war
 import { isOver, type Job } from '@/lib/jobs';
 import type { Person } from '@/lib/people';
 import { useForm } from '@/lib/use-form';
+import { CrewPicker } from '../crew-picker';
 import { WarningNotices } from '../clash-notice';
 
 export type QuickEditKind = 'assign' | 'schedule';
@@ -83,6 +84,7 @@ interface FieldsProps {
 function People({ job, errors }: FieldsProps) {
   const [employee, setEmployee] = useState(() => person(job.assignedEmployeeId, job.assignedEmployeeName));
   const [contractor, setContractor] = useState(() => person(job.contractorId, job.contractorName));
+  const [crew, setCrew] = useState(job.crew);
   return (
     <>
       <PersonPicker
@@ -101,6 +103,7 @@ function People({ job, errors }: FieldsProps) {
         onChange={setContractor}
         error={errors.contractorId}
       />
+      <CrewPicker crew={crew} onChange={setCrew} error={errors.crew} />
     </>
   );
 }

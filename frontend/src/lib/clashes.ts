@@ -1,5 +1,5 @@
 import { loadAll, spanOf } from './calendar';
-import { isOver, type Job } from './jobs';
+import { isOver, peopleOn, type CrewMember, type Job } from './jobs';
 
 /** A time and the people who would be busy then. */
 export interface Booking {
@@ -7,9 +7,16 @@ export interface Booking {
   id?: string;
   scheduledStart: string | null;
   scheduledEnd: string | null;
-  assignedEmployeeId: string | null;
-  contractorId: string | null;
+  people: Pick<CrewMember, 'kind' | 'id'>[];
 }
+
+/** The booking that a saved job is. */
+export const bookingOfJob = (job: Job): Booking => ({
+  id: job.id,
+  scheduledStart: job.scheduledStart,
+  scheduledEnd: job.scheduledEnd,
+  people: peopleOn(job).map(({ kind, id }) => ({ kind, id })),
+});
 
 export interface Clash {
   job: Job;
@@ -27,10 +34,9 @@ export function clashesAmong(booking: Booking, jobs: Job[]): Clash[] {
     const other = spanOf(job);
     if (!other || job.id === booking.id || isOver(job.status)) return [];
     if (other.start >= span.end || other.end <= span.start) return [];
-    const who = [
-      job.assignedEmployeeId && job.assignedEmployeeId === booking.assignedEmployeeId && (job.assignedEmployeeName ?? 'The employee'),
-      job.contractorId && job.contractorId === booking.contractorId && (job.contractorName ?? 'The contractor'),
-    ].filter(Boolean);
+    const who = peopleOn(job)
+      .filter(({ id }) => booking.people.some((person) => person.id === id))
+      .map(({ name }) => name);
     return who.length > 0 ? [{ job, who: who.join(' and ') }] : [];
   });
 }
@@ -41,10 +47,9 @@ export async function findClashes(booking: Booking): Promise<Clash[]> {
   // The API reads a job with one time as being at that moment only, so look an hour further.
   const between = { scheduledFrom: new Date(span.start - HOUR).toISOString(), scheduledTo: new Date(span.end + HOUR).toISOString() };
   const lists = await Promise.all(
-    (['assignedEmployeeId', 'contractorId'] as const).map((field) => {
-      const person = booking[field];
-      return person ? loadAll<Job>(`/jobs?${new URLSearchParams({ ...between, [field]: person })}`) : [];
-    }),
+    booking.people.map(({ kind, id }) =>
+      loadAll<Job>(`/jobs?${new URLSearchParams({ ...between, [kind === 'employee' ? 'assignedEmployeeId' : 'contractorId']: id })}`),
+    ),
   );
   const jobs = new Map(lists.flat().map((job) => [job.id, job]));
   return clashesAmong(booking, [...jobs.values()]);

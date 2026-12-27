@@ -7,7 +7,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const off: DaysOff = { id: 'o', employeeId: 'e', contractorId: null, personName: 'Aisha', startsOn: '2027-03-10', endsOn: '2027-03-12' };
 const iso = (...parts: [number, number, number, number?]) => new Date(...parts).toISOString();
-const booking = { assignedEmployeeId: 'e', contractorId: null };
+const booking = { people: [{ kind: 'employee' as const, id: 'e' }] };
 
 describe('the words', () => {
   it('names one day or a range', () => {

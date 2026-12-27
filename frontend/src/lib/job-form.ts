@@ -1,4 +1,4 @@
-import { repeatText, type Job, type Repeat } from './jobs';
+import { repeatText, type CrewMember, type Job, type Repeat } from './jobs';
 
 /** What the job form holds: the API's field names, with every value as text. */
 const FIELDS = [
@@ -6,6 +6,7 @@ const FIELDS = [
   'customerId',
   'assignedEmployeeId',
   'contractorId',
+  'crew',
   'scheduledStart',
   'scheduledEnd',
   'serviceAddress',
@@ -17,7 +18,28 @@ const FIELDS = [
 type FieldName = (typeof FIELDS)[number];
 export type JobValues = Record<FieldName, string>;
 
-export type JobBody = Partial<Record<FieldName, string | number | null | Repeat>>;
+type Member = Pick<CrewMember, 'kind' | 'id'>;
+type BodyValue = string | number | null | Repeat | Member[];
+export type JobBody = Partial<Record<FieldName, BodyValue>>;
+
+/** The crew as the form holds it, such as "employee:1 contractor:2". */
+export const crewText = (crew: Member[]) => crew.map(({ kind, id }) => `${kind}:${id}`).join(' ');
+
+const readCrew = (text: string): Member[] =>
+  text.split(' ').flatMap((each) => {
+    const [kind, id] = each.split(':');
+    return id && (kind === 'employee' || kind === 'contractor') ? [{ kind, id }] : [];
+  });
+
+/** Everyone a job form names, once each. */
+export function peopleIn(values: Record<string, string | undefined>): Member[] {
+  const people: Member[] = [
+    ...(values.assignedEmployeeId ? [{ kind: 'employee' as const, id: values.assignedEmployeeId }] : []),
+    ...(values.contractorId ? [{ kind: 'contractor' as const, id: values.contractorId }] : []),
+    ...readCrew(values.crew ?? ''),
+  ];
+  return people.filter(({ id }, i) => people.findIndex((other) => other.id === id) === i);
+}
 
 /** A rhythm as the form holds it, such as "3 month". Empty for a job that does not repeat. */
 const repeatValue = (repeat: Repeat | null | undefined) => (repeat ? `${repeat.every} ${repeat.unit}` : '');
@@ -94,6 +116,7 @@ export function jobValues(job?: Job): JobValues {
     customerId: job?.customerId ?? '',
     assignedEmployeeId: job?.assignedEmployeeId ?? '',
     contractorId: job?.contractorId ?? '',
+    crew: crewText(job?.crew ?? []),
     scheduledStart: toLocalInput(job?.scheduledStart ?? null),
     scheduledEnd: toLocalInput(job?.scheduledEnd ?? null),
     serviceAddress: job?.serviceAddress ?? '',
@@ -138,11 +161,12 @@ export function readJobForm(
 
   if (Object.keys(errors).length > 0) return { errors };
 
-  const all: Record<FieldName, string | number | null | Repeat> = {
+  const all: Record<FieldName, BodyValue> = {
     title: values.title,
     customerId: values.customerId,
     assignedEmployeeId: values.assignedEmployeeId || null,
     contractorId: values.contractorId || null,
+    crew: readCrew(values.crew).filter(({ id }) => id !== values.assignedEmployeeId && id !== values.contractorId),
     scheduledStart: start,
     scheduledEnd: end,
     serviceAddress: values.serviceAddress || null,

@@ -1,6 +1,6 @@
 import { api } from './api';
 import { toLocalInput } from './job-form';
-import { workersOf, type Job, type Page } from './jobs';
+import { peopleOn, workersOf, type Job, type Page } from './jobs';
 
 export const VIEWS = ['day', 'week', 'month', 'list'] as const;
 export type View = (typeof VIEWS)[number];
@@ -134,11 +134,10 @@ export function toCalendarJob(job: Job): CalendarJob | null {
 export function visibleJobs(jobs: Job[], person: string): CalendarJob[] {
   return jobs
     .filter((job) => job.status !== 'cancelled')
-    .filter((job) =>
-      person === NOBODY
-        ? !job.assignedEmployeeId && !job.contractorId
-        : !person || job.assignedEmployeeId === person || job.contractorId === person,
-    )
+    .filter((job) => {
+      const people = peopleOn(job);
+      return person === NOBODY ? people.length === 0 : !person || people.some(({ id }) => id === person);
+    })
     .map(toCalendarJob)
     .filter((each) => each !== null);
 }

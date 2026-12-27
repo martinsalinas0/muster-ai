@@ -122,6 +122,7 @@ describe('jobs CRUD (owner)', () => {
       contractorId: null,
       contractorName: null,
       assignedEmployeeId: null,
+      crew: [],
       assignedEmployeeName: null,
       title: 'Leaky faucet',
       description: null,
@@ -418,7 +419,7 @@ describe('job tenant isolation', () => {
   });
 
   it('knows the real names of the foreign keys it maps to 422', async () => {
-    const { rows } = await pool.query("SELECT conname FROM pg_constraint WHERE conrelid = 'jobs'::regclass AND contype = 'f'");
+    const { rows } = await pool.query("SELECT conname FROM pg_constraint WHERE conrelid IN ('jobs'::regclass, 'job_crew'::regclass) AND contype = 'f'");
     expect(rows.map((r) => r.conname)).toEqual(expect.arrayContaining(Object.keys(REFERENCE_CONSTRAINTS)));
   });
 });

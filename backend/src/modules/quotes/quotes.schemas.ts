@@ -34,6 +34,8 @@ export const updateQuoteSchema = z
   .refine(nonEmpty, 'At least one field is required');
 
 export const emailQuoteSchema = z.strictObject({ email: emailSchema });
+/** The time zone decides whether the quote has expired. */
+export const remindSchema = z.strictObject({ email: emailSchema, timeZone: timeZoneQuery.unwrap() });
 
 /** The version of the quote that the person answering has seen. */
 export const revisionShape = { revision: z.number().int().min(1) };
