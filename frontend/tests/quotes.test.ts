@@ -29,6 +29,7 @@ describe('the quote form', () => {
         issuedOn: '2027-01-01',
         expiresOn: '2027-01-31',
         taxMillipercent: 8250,
+        discountCents: 0,
         depositCents: 5000,
         message: 'One\nTwo',
         items: [{ description: 'Labor', quantity: 2.5, unitPriceCents: 9999, taxable: false }],

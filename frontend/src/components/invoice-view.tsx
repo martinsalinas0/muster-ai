@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { formatDate, paymentText, taxText, type InvoiceDocument } from '@/lib/invoices';
+import { formatDate, paymentText, type InvoiceDocument } from '@/lib/invoices';
 import { formatDay } from '@/lib/jobs';
 import { Detail } from './detail';
 import { CompanyLines, Logo } from './company-lines';
 import { InvoiceBadge } from './invoice-badge';
-import { LineTable, TotalRow } from './line-table';
+import { BeforeTotal, LineTable, TotalRow } from './line-table';
 
 interface Props {
   invoice: InvoiceDocument;
@@ -41,12 +41,7 @@ export function InvoiceView({ invoice, customer, job, children }: Props) {
 
       <LineTable items={invoice.items} taxMillipercent={invoice.taxMillipercent} />
       <dl className="mt-4 ml-auto max-w-xs space-y-1 text-lg">
-        {invoice.taxCents > 0 && (
-          <>
-            <TotalRow label="Subtotal" cents={invoice.subtotalCents} />
-            <TotalRow label={`Tax (${taxText(invoice.taxMillipercent)}%)`} cents={invoice.taxCents} />
-          </>
-        )}
+        <BeforeTotal charges={invoice} />
         <TotalRow label="Total" cents={invoice.totalCents} strong />
         {invoice.payments.map((payment, i) => (
           <TotalRow key={i} label={`Paid ${formatDate(payment.receivedOn)}`} note={paymentText(payment)} cents={-payment.amountCents} />

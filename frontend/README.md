@@ -103,7 +103,7 @@ The value is fixed when the app is built.
 - `src/lib/invoices.ts`: statuses, totals while typing, and the invoice form
 - `src/lib/quotes.ts`: the same for quotes
 - `src/lib/work-requests.ts`: work requests, and what a job or quote made from one starts with
-- `src/components/charges-fields.tsx`: the lines, tax, and deposit fields that invoices and quotes share
+- `src/components/charges-fields.tsx`: the lines, discount, tax, and deposit fields that invoices and quotes share
 - `src/lib/logo.ts`: shrinks a chosen picture to a small PNG in the browser
 - `src/lib/notes.ts`: turns the note form into an API request; notes start internal
 - `src/lib/people.ts`: the three kinds of people, their fields, and who may manage them;

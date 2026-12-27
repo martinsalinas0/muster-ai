@@ -164,7 +164,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /price-list | Add one (`kind`, `name`, `unitPriceCents`; optional `taxable`, true unless given); 409 if the name is already there |
 | PATCH | /price-list/:id | Change `name`, `unitPriceCents`, `taxable`, or `isActive`; `false` takes it off the list, and nothing is ever deleted |
 | GET | /invoices | List invoices (`page`, `pageSize`, `search` by number or customer, `status`, `customerId`, `jobId`); `status=overdue` and `status=paid_this_month` use `timeZone` |
-| POST | /invoices | Create a draft (`customerId`, `issuedOn`, `dueOn`, `items` required; optional `jobId`, `taxMillipercent`, `depositCents`, `message`) |
+| POST | /invoices | Create a draft (`customerId`, `issuedOn`, `dueOn`, `items` required; optional `jobId`, `taxMillipercent`, `discountMillipercent` or `discountCents`, `depositCents`, `message`) |
 | GET | /invoices/:id | Get an invoice with its items |
 | PATCH | /invoices/:id | Edit a draft or an unpaid invoice; `items` replaces all lines |
 | POST | /invoices/:id/email | Email the customer a private link (`email`); marks a draft as sent and replaces any earlier link |
@@ -176,7 +176,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /invoices/:id/void | Void a sent invoice that has no payments |
 | DELETE | /invoices/:id | Delete a draft |
 | GET | /quotes | List quotes (`page`, `pageSize`, `search` by number, title, or customer, `status`, `customerId`, `jobId`); `status=expired` uses `timeZone` |
-| POST | /quotes | Create a draft (`customerId`, `title`, `issuedOn`, `expiresOn`, `items` required; optional `placeId`, `taxMillipercent`, `depositCents`, `message`, and `workRequestId`, the work request it answers) |
+| POST | /quotes | Create a draft (`customerId`, `title`, `issuedOn`, `expiresOn`, `items` required; optional `placeId`, `taxMillipercent`, `discountMillipercent` or `discountCents`, `depositCents`, `message`, and `workRequestId`, the work request it answers) |
 | GET | /quotes/:id | Get a quote with its items |
 | PATCH | /quotes/:id | Edit a quote that is not accepted; `items` replaces all lines, and a declined quote becomes a draft again |
 | POST | /quotes/:id/email | Email the customer a private link (`email`); marks a draft as sent and replaces any earlier link |
@@ -462,6 +462,13 @@ Each of the `items` has a `description`, `quantity`, `unitPriceCents`, and
 `taxable` (true unless given). Tax is worked out once, on the taxable lines
 together.
 
+An invoice or quote can have one discount on the whole of it: a percentage of the subtotal
+(`discountMillipercent`) or an amount (`discountCents`), never both in one request. It comes off
+before tax, spread evenly over all lines, so the taxable ones lose their share of it. Answers
+always have `discountCents`, what it takes off. A percentage follows the lines when they change.
+Send `discountCents: 0` to take a discount off. Lines keep their full price, also in the exports,
+where the invoices file has a Discount column.
+
 A payment's `method` is `cash`, `check`, `card`, `bank_transfer`, or `other`, and
 null for payments recorded before methods existed. `reference` is a check or
 receipt number the customer also sees; card numbers are refused. Past due is
@@ -483,8 +490,8 @@ voiding the invoice turns it off. The email holds the number, the amounts, and a
 cleaned company name, never other typed text. A company can send 50 of these emails a
 day, and 5 for one invoice.
 
-A quote is `draft`, `sent`, `accepted`, or `declined`. Its lines, tax, deposit,
-numbers, private link, and email limits work as for invoices. Accepting it creates
+A quote is `draft`, `sent`, `accepted`, or `declined`. Its lines, discount, tax,
+deposit, numbers, private link, and email limits work as for invoices. Accepting it creates
 a `new` job in the same step, with the quote's `title`, its total as the price, the
 customer's address, and the lines without prices as the description, which
 contractors on the job can read. `answeredBy` says whether the customer answered

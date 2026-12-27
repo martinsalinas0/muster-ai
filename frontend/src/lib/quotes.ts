@@ -42,6 +42,9 @@ export interface Quote {
   message: string | null;
   taxMillipercent: number;
   subtotalCents: number;
+  /** Set when the discount is a percentage. */
+  discountMillipercent: number | null;
+  discountCents: number;
   taxCents: number;
   totalCents: number;
   depositCents: number | null;

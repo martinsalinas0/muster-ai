@@ -10,7 +10,7 @@ import { conflict, emailFailed, invalidReference, notFound, validationError } fr
 import { paginated } from '../../lib/pagination.ts';
 import { generateOpaqueToken } from '../../lib/tokens.ts';
 import { findDetails } from '../company/company.repo.ts';
-import { checkDeposit, checkedTotals, priced } from '../invoices/invoices.totals.ts';
+import { checkDeposit, checkedTotals, chosenDiscount, priced } from '../invoices/invoices.totals.ts';
 import { record as recordJobChange } from '../jobs/jobs.history.ts';
 import { insert as insertJob } from '../jobs/jobs.repo.ts';
 import { findMain as findMainPlace } from '../places/places.repo.ts';
@@ -56,9 +56,10 @@ export async function getForLink(companyId: string, id: string) {
   const quote = await load(pool, companyId, id);
   const { number, title, status, revision, customerName, customerAddress, workAddress, issuedOn, expiresOn, answeredAt } = quote;
   const { company, items, message, taxMillipercent, subtotalCents, taxCents, totalCents, depositCents } = quote;
+  const { discountMillipercent, discountCents } = quote;
   return {
     ...{ company, number, title, status, revision, customerName, customerAddress, workAddress, issuedOn, expiresOn, answeredAt },
-    ...{ items, message, taxMillipercent, subtotalCents, taxCents, totalCents, depositCents },
+    ...{ items, message, taxMillipercent, subtotalCents, discountMillipercent, discountCents, taxCents, totalCents, depositCents },
   };
 }
 
@@ -83,7 +84,8 @@ export async function create(auth: AuthContext, input: CreateQuoteInput) {
   checkDates(input.issuedOn, input.expiresOn);
   const items = priced(input.items);
   const taxMillipercent = input.taxMillipercent ?? 0;
-  const totals = checkedTotals(items, taxMillipercent);
+  const discount = chosenDiscount(input);
+  const totals = checkedTotals(items, taxMillipercent, discount);
   checkDeposit(input.depositCents ?? null, totals.totalCents);
   try {
     return await withTransaction(async (client) => {
@@ -101,6 +103,7 @@ export async function create(auth: AuthContext, input: CreateQuoteInput) {
         message: input.message ?? null,
         taxMillipercent,
         depositCents: input.depositCents ?? null,
+        ...discount,
         ...totals,
       });
       await repo.replaceItems(client, companyId, id, items);
@@ -143,9 +146,10 @@ export async function update(auth: AuthContext, id: string, input: UpdateQuoteIn
       checkDates(input.issuedOn ?? quote.issuedOn, input.expiresOn ?? quote.expiresOn);
 
       const items = newItems ? priced(newItems) : await repo.listItems(client, companyId, id);
-      const totals = checkedTotals(items, input.taxMillipercent ?? quote.taxMillipercent);
+      const discount = chosenDiscount(input, quote);
+      const totals = checkedTotals(items, input.taxMillipercent ?? quote.taxMillipercent, discount);
       checkDeposit(input.depositCents === undefined ? quote.depositCents : input.depositCents, totals.totalCents);
-      await repo.update(client, companyId, id, { ...changes, ...totals });
+      await repo.update(client, companyId, id, { ...changes, ...discount, ...totals });
       if (newItems) await repo.replaceItems(client, companyId, id, items);
       return load(client, companyId, id);
     });

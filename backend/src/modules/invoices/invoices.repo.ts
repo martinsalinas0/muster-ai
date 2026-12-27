@@ -43,6 +43,8 @@ export interface Invoice extends Totals {
   dueOn: string;
   message: string | null;
   taxMillipercent: number;
+  /** Set when the discount is a percentage. */
+  discountMillipercent: number | null;
   /** The sum of its payments. */
   paidCents: number;
   depositCents: number | null;
@@ -62,6 +64,7 @@ const COLUMNS = `i.id, i.number, i.status, i.customer_id AS "customerId", cu.nam
   CASE WHEN lower(btrim(j.service_address)) IS DISTINCT FROM lower(${addressText('cu')}) THEN j.service_address END AS "workAddress",
   j.id AS "jobId", j.title AS "jobTitle", i.issued_on::text AS "issuedOn", i.due_on::text AS "dueOn",
   i.message, i.tax_millipercent AS "taxMillipercent", i.subtotal_cents AS "subtotalCents",
+  i.discount_millipercent AS "discountMillipercent", i.discount_cents AS "discountCents",
   i.tax_cents AS "taxCents", i.total_cents AS "totalCents", i.paid_cents AS "paidCents", i.deposit_cents AS "depositCents", i.sent_at AS "sentAt", i.paid_at AS "paidAt",
   i.voided_at AS "voidedAt", i.emailed_at AS "emailedAt", i.emailed_to AS "emailedTo", i.reminded_at AS "remindedAt", i.created_at AS "createdAt", i.updated_at AS "updatedAt"`;
 
@@ -165,6 +168,8 @@ export interface InvoiceFields extends Totals {
   dueOn: string;
   message: string | null;
   taxMillipercent: number;
+  /** Set when the discount is a percentage. */
+  discountMillipercent: number | null;
   depositCents: number | null;
 }
 
@@ -177,6 +182,8 @@ const FIELD_COLUMNS: Record<keyof InvoiceFields, string> = {
   taxMillipercent: 'tax_millipercent',
   depositCents: 'deposit_cents',
   subtotalCents: 'subtotal_cents',
+  discountMillipercent: 'discount_millipercent',
+  discountCents: 'discount_cents',
   taxCents: 'tax_cents',
   totalCents: 'total_cents',
 };

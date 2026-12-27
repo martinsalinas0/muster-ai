@@ -27,7 +27,13 @@ export const chargeFields = {
   message: optionalText(2000),
   taxMillipercent: z.number().int().min(0).max(100_000).optional(),
   depositCents: z.number().int().min(1).max(MAX_CENTS).nullable().optional(),
+  // One or the other. Zero cents takes the discount off again.
+  discountMillipercent: z.number().int().min(1).max(100_000).optional(),
+  discountCents: z.number().int().min(0).max(MAX_CENTS).optional(),
 };
+export const oneDiscount = (input: { discountMillipercent?: number; discountCents?: number }) =>
+  input.discountMillipercent === undefined || input.discountCents === undefined;
+export const ONE_DISCOUNT = { path: ['discountCents'], message: 'Give a percentage or an amount, not both' };
 
 export const createInvoiceSchema = z.strictObject({
   customerId: reference,
@@ -36,7 +42,7 @@ export const createInvoiceSchema = z.strictObject({
   items,
   jobId: reference.nullable().optional(),
   ...chargeFields,
-});
+}).refine(oneDiscount, ONE_DISCOUNT);
 
 // Dates are compared in the service, against the stored ones.
 export const updateInvoiceSchema = z
@@ -48,7 +54,8 @@ export const updateInvoiceSchema = z
     jobId: reference.nullable().optional(),
     ...chargeFields,
   })
-  .refine(nonEmpty, 'At least one field is required');
+  .refine(nonEmpty, 'At least one field is required')
+  .refine(oneDiscount, ONE_DISCOUNT);
 
 /** Where to send an invoice. Often, but not always, the customer's contact email. */
 export const emailInvoiceSchema = z.strictObject({ email: emailSchema });

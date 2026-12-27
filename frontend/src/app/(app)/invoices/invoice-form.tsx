@@ -8,7 +8,7 @@ import { Detail } from '@/components/detail';
 import { PersonPicker } from '@/components/person-picker';
 import { Button, Field, FormError, Notice, buttonClass, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { dayFromNow, readInvoiceForm, startLines, taxText, type FullInvoice } from '@/lib/invoices';
+import { dayFromNow, readInvoiceForm, startDiscount, startLines, taxText, type FullInvoice } from '@/lib/invoices';
 import type { Job } from '@/lib/jobs';
 import type { Person } from '@/lib/people';
 import type { FullQuote } from '@/lib/quotes';
@@ -30,6 +30,7 @@ export function InvoiceForm({ invoice, job, quote }: { invoice?: FullInvoice; jo
   );
   const [lines, setLines] = useState(() => startLines(from, job));
   const [tax, setTax] = useState(() => taxText(from?.taxMillipercent ?? 0));
+  const [discount, setDiscount] = useState(() => startDiscount(from));
   // Stays true while the next page opens, so an invoice is not created twice.
   const [saved, setSaved] = useState(false);
   const sent = invoice?.status === 'sent';
@@ -108,7 +109,7 @@ export function InvoiceForm({ invoice, job, quote }: { invoice?: FullInvoice; jo
         </div>
 
         <ChargesFields
-          {...{ lines, setLines, tax, setTax }}
+          {...{ lines, setLines, tax, setTax, discount, setDiscount }}
           depositCents={from?.depositCents ?? null}
           message={invoice?.message ?? null}
           messageHint="Shown on the invoice, for example how to pay."

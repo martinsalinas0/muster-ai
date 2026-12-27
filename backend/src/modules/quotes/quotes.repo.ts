@@ -33,6 +33,8 @@ export interface Quote extends Totals {
   expiresOn: string;
   message: string | null;
   taxMillipercent: number;
+  /** Set when the discount is a percentage. */
+  discountMillipercent: number | null;
   depositCents: number | null;
   sentAt: Date | null;
   answeredAt: Date | null;
@@ -50,7 +52,8 @@ const COLUMNS = `q.id, q.number, q.title, q.status, q.revision, q.customer_id AS
   CASE WHEN p.id IS NOT NULL THEN ${placeLabel('p')} END AS "placeLabel",
   CASE WHEN NOT p.is_main THEN ${placeAddressText('p', 'cu')} END AS "workAddress", j.id AS "jobId", j.title AS "jobTitle",
   q.issued_on::text AS "issuedOn", q.expires_on::text AS "expiresOn", q.message,
-  q.tax_millipercent AS "taxMillipercent", q.subtotal_cents AS "subtotalCents", q.tax_cents AS "taxCents",
+  q.tax_millipercent AS "taxMillipercent", q.subtotal_cents AS "subtotalCents",
+  q.discount_millipercent AS "discountMillipercent", q.discount_cents AS "discountCents", q.tax_cents AS "taxCents",
   q.total_cents AS "totalCents", q.deposit_cents AS "depositCents", q.sent_at AS "sentAt",
   q.answered_at AS "answeredAt", q.answered_by AS "answeredBy", q.emailed_at AS "emailedAt",
   q.emailed_to AS "emailedTo", q.reminded_at AS "remindedAt", q.created_at AS "createdAt", q.updated_at AS "updatedAt"`;
@@ -154,6 +157,8 @@ export interface QuoteFields extends Totals {
   expiresOn: string;
   message: string | null;
   taxMillipercent: number;
+  /** Set when the discount is a percentage. */
+  discountMillipercent: number | null;
   depositCents: number | null;
 }
 
@@ -167,6 +172,8 @@ const FIELD_COLUMNS: Record<keyof QuoteFields, string> = {
   taxMillipercent: 'tax_millipercent',
   depositCents: 'deposit_cents',
   subtotalCents: 'subtotal_cents',
+  discountMillipercent: 'discount_millipercent',
+  discountCents: 'discount_cents',
   taxCents: 'tax_cents',
   totalCents: 'total_cents',
 };
