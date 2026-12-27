@@ -55,7 +55,7 @@ function PersonForm({ kind, person }: { kind: Kind; person?: Person }) {
       <h1 className="mb-6 text-4xl">{person ? `Edit ${one}` : `New ${one}`}</h1>
       <form method="post" onSubmit={form.onSubmit} className="space-y-5">
         <div className="grid gap-5 sm:grid-cols-2">
-          {fields.map(({ name, label, type, maxLength, required }) =>
+          {fields.map(({ name, label, type, maxLength, required, hint }) =>
             name === 'notes' ? (
               <div key={name} className="sm:col-span-2">
                 <TextArea
@@ -69,18 +69,19 @@ function PersonForm({ kind, person }: { kind: Kind; person?: Person }) {
                 />
               </div>
             ) : (
-              <Field
-                key={name}
-                label={label}
-                name={name}
-                type={type}
-                maxLength={maxLength}
-                required={required}
-                autoComplete="off"
-                defaultValue={person?.[name] ?? ''}
-                hint={name === 'email' && person?.userId ? 'Changing this does not change their login email.' : undefined}
-                error={form.fields[name]}
-              />
+              <div key={name} className={name === 'businessName' ? 'sm:col-span-2' : undefined}>
+                <Field
+                  label={label}
+                  name={name}
+                  type={type}
+                  maxLength={maxLength}
+                  required={required}
+                  autoComplete="off"
+                  defaultValue={person?.[name] ?? ''}
+                  hint={name === 'email' && person?.userId ? 'Changing this does not change their login email.' : hint}
+                  error={form.fields[name]}
+                />
+              </div>
             ),
           )}
         </div>

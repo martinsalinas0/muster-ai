@@ -1,5 +1,6 @@
 import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
+import { nameSearch } from '../../lib/names.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
 import type { InvoiceStatus, ListInvoicesInput, PaymentInput, PaymentMethod } from './invoices.schemas.ts';
@@ -89,7 +90,7 @@ export async function list(
   } else if (q.status) add(q.status, (p) => `i.status = ${p}`);
   if (q.customerId) add(q.customerId, (p) => `i.customer_id = ${p}`);
   if (q.jobId) add(q.jobId, (p) => `i.job_id = ${p}`);
-  if (q.search) add(likePattern(q.search.replace(/^#/, '')), (p) => `(i.number::text LIKE ${p} OR cu.name ILIKE ${p})`);
+  if (q.search) add(likePattern(q.search.replace(/^#/, '')), (p) => `(i.number::text LIKE ${p} OR ${nameSearch('cu.')} ILIKE ${p})`);
   const tail = `${FROM} WHERE ${where.join(' AND ')}`;
 
   const total = (await tenantQuery<{ n: number }>(db, companyId, `SELECT count(*)::int AS n ${tail}`, params)).rows[0]!.n;

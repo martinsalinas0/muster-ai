@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { personName } from '../../lib/names.ts';
+import { requiredName } from '../../lib/validation.ts';
 
 export const emailSchema = z
   .string()
@@ -12,11 +14,9 @@ export const passwordSchema = z
   .min(8, 'Password must be at least 8 characters')
   .refine((p) => Buffer.byteLength(p, 'utf8') <= 72, 'Password must be at most 72 bytes');
 
-const nameSchema = z.string().trim().min(1, 'Required').max(200);
-
 export const registerSchema = z.strictObject({
-  companyName: nameSchema,
-  name: nameSchema,
+  companyName: requiredName,
+  ...personName,
   email: emailSchema,
   password: passwordSchema,
 });
@@ -36,6 +36,6 @@ export const resetPasswordSchema = z.strictObject({
 export const changePasswordSchema = z.strictObject({ currentPassword: existingPassword, newPassword: passwordSchema });
 
 /** Renames the caller. */
-export const renameSchema = z.strictObject({ name: nameSchema });
+export const renameSchema = z.strictObject(personName);
 
 export const changeEmailSchema = z.strictObject({ currentPassword: existingPassword, email: emailSchema });

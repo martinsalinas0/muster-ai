@@ -3,7 +3,7 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { Button, Field, FormError } from '@/components/ui';
 import { api } from '@/lib/api';
-import type { Person } from '@/lib/people';
+import { BUSINESS_HINT, type Person } from '@/lib/people';
 import { useForm } from '@/lib/use-form';
 
 /** Adds a customer in a window over the page. Render it outside any form. */
@@ -35,7 +35,18 @@ export function AddCustomer({ onAdded, onClose }: { onAdded: (customer: Person) 
         Add a customer
       </h2>
       <form method="post" onSubmit={form.onSubmit} className="space-y-5">
-        <Field label="Name" name="name" maxLength={200} required autoComplete="off" error={form.fields.name} />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="First name" name="firstName" maxLength={100} autoComplete="off" error={form.fields.firstName} />
+          <Field label="Last name" name="lastName" maxLength={100} autoComplete="off" error={form.fields.lastName} />
+        </div>
+        <Field
+          label="Business name"
+          name="businessName"
+          maxLength={200}
+          autoComplete="off"
+          hint={BUSINESS_HINT}
+          error={form.fields.businessName}
+        />
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Phone" name="phone" type="tel" maxLength={50} autoComplete="off" error={form.fields.phone} />
           <Field label="Email" name="email" type="email" maxLength={254} autoComplete="off" error={form.fields.email} />

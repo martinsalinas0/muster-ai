@@ -123,7 +123,7 @@ describe('GET /dashboard', () => {
   it('counts customers and active people', async () => {
     const id = await insertRow('contractors', {
       company_id: owner.companyId,
-      name: 'Gone',
+      business_name: 'Gone',
       email: 'gone@example.test',
       is_active: false,
     });
@@ -164,7 +164,7 @@ describe('GET /dashboard', () => {
       [zone],
     );
     const start = rows[0]!.start.getTime();
-    const customerId = await insertRow('customers', { company_id: other.companyId, name: 'Zoned' });
+    const customerId = await insertRow('customers', { company_id: other.companyId, business_name: 'Zoned' });
     const add = (title: string, at: number) =>
       insertRow('jobs', { company_id: other.companyId, customer_id: customerId, title, scheduled_start: new Date(at) });
     await add('Just before', start - 1000);

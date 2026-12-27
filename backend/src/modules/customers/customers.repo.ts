@@ -1,13 +1,13 @@
 import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
+import { NAME_COLUMNS, UPDATABLE_NAMES, nameSearch, toName, type NameParts, type NameRow } from '../../lib/names.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
 import type { UpdateCustomerInput } from './customers.schemas.ts';
 
-interface CustomerRow {
+interface CustomerRow extends NameRow {
   id: string;
   user_id: string | null;
-  name: string;
   email: string | null;
   phone: string | null;
   address_line1: string | null;
@@ -20,7 +20,7 @@ interface CustomerRow {
   updated_at: Date;
 }
 
-export interface Customer {
+export interface Customer extends NameParts {
   id: string;
   userId: string | null;
   name: string;
@@ -36,11 +36,11 @@ export interface Customer {
   updatedAt: Date;
 }
 
-const COLUMNS = `id, user_id, name, email, phone, address_line1, address_line2, city, state, postal_code, notes,
+const COLUMNS = `id, user_id, ${NAME_COLUMNS}, email, phone, address_line1, address_line2, city, state, postal_code, notes,
   created_at, updated_at`;
 
 const UPDATABLE: Record<string, string> = {
-  name: 'name',
+  ...UPDATABLE_NAMES,
   email: 'email',
   phone: 'phone',
   addressLine1: 'address_line1',
@@ -54,7 +54,7 @@ const UPDATABLE: Record<string, string> = {
 const toCustomer = (r: CustomerRow): Customer => ({
   id: r.id,
   userId: r.user_id,
-  name: r.name,
+  ...toName(r),
   email: r.email,
   phone: r.phone,
   addressLine1: r.address_line1,
@@ -87,7 +87,7 @@ export async function list(
     params.push(likePattern(q.search));
     const p = `$${params.length + 1}`;
     // Only what the caller may see, or searching would reveal the rest.
-    const columns = ['name', ...(searchIn.email ? ['email'] : []), ...(searchIn.phone ? ['phone'] : [])];
+    const columns = [nameSearch(), ...(searchIn.email ? ['email'] : []), ...(searchIn.phone ? ['phone'] : [])];
     where.push(`(${columns.map((column) => `${column} ILIKE ${p}`).join(' OR ')})`);
   }
   const whereSql = where.join(' AND ');
@@ -126,16 +126,20 @@ export async function findById(db: Queryable, companyId: string, id: string, vis
 export async function insert(
   db: Queryable,
   companyId: string,
-  c: Omit<Customer, 'id' | 'createdAt' | 'updatedAt'>,
+  c: Omit<Customer, 'id' | 'name' | 'createdAt' | 'updatedAt'>,
 ): Promise<Customer> {
   const { rows } = await tenantQuery<CustomerRow>(
     db,
     companyId,
     `INSERT INTO customers
-       (company_id, user_id, name, email, phone, address_line1, address_line2, city, state, postal_code, notes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       (company_id, user_id, first_name, last_name, business_name, email, phone,
+        address_line1, address_line2, city, state, postal_code, notes)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      RETURNING ${COLUMNS}`,
-    [c.userId, c.name, c.email, c.phone, c.addressLine1, c.addressLine2, c.city, c.state, c.postalCode, c.notes],
+    [
+      c.userId, c.firstName, c.lastName, c.businessName, c.email, c.phone,
+      c.addressLine1, c.addressLine2, c.city, c.state, c.postalCode, c.notes,
+    ],
   );
   return toCustomer(rows[0]!);
 }

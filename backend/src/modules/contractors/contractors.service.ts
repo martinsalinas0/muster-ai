@@ -2,10 +2,11 @@ import { pool, withTransaction } from '../../db/pool.ts';
 import type { AuthContext } from '../../auth/roles.ts';
 import type { Scope } from '../../auth/permissions.ts';
 import { conflict, notFound } from '../../lib/errors.ts';
+import { assertStillNamed, changesName } from '../../lib/names.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { hashPassword } from '../../lib/passwords.ts';
 import { insertUser, revokeAllUserRefreshTokens } from '../auth/auth.repo.ts';
-import { deleteUser, isUniqueViolation, renameUser } from '../users/users.repo.ts';
+import { deleteUser, isUniqueViolation, lockPerson, renameUser } from '../users/users.repo.ts';
 import * as repo from './contractors.repo.ts';
 import type { CreateContractorInput, ListContractorsInput, UpdateContractorInput } from './contractors.schemas.ts';
 
@@ -44,6 +45,11 @@ export async function get(auth: AuthContext, scope: Scope, id: string) {
 /** Creates a contractor, optionally with a contractor login, in one transaction. */
 export async function create(auth: AuthContext, input: CreateContractorInput) {
   const { account, ...fields } = input;
+  const name = {
+    firstName: fields.firstName ?? null,
+    lastName: fields.lastName ?? null,
+    businessName: fields.businessName ?? null,
+  };
   const passwordHash = account ? await hashPassword(account.password) : null;
   try {
     return await withTransaction(async (client) => {
@@ -53,13 +59,13 @@ export async function create(auth: AuthContext, input: CreateContractorInput) {
           email: account.email,
           passwordHash,
           role: 'contractor',
-          name: fields.name,
+          ...name,
         });
         userId = user.id;
       }
       return repo.insert(client, auth.companyId, {
         userId,
-        name: fields.name,
+        ...name,
         email: fields.email,
         phone: fields.phone ?? null,
         trade: fields.trade ?? null,
@@ -75,10 +81,13 @@ export async function create(auth: AuthContext, input: CreateContractorInput) {
 export async function update(auth: AuthContext, id: string, input: UpdateContractorInput) {
   try {
     return await withTransaction(async (client) => {
+      const renaming = changesName(input);
+      const current = renaming && (await lockPerson(client, auth.companyId, 'contractors', id));
+      if (current) assertStillNamed(current, input);
       const contractor = await repo.update(client, auth.companyId, id, input);
       if (!contractor) throw notFound('Contractor');
-      if (input.name && contractor.userId) {
-        await renameUser(client, auth.companyId, contractor.userId, input.name);
+      if (renaming && contractor.userId) {
+        await renameUser(client, auth.companyId, contractor.userId, contractor);
       }
       if (input.isActive === false && contractor.userId) {
         await revokeAllUserRefreshTokens(client, auth.companyId, contractor.userId);

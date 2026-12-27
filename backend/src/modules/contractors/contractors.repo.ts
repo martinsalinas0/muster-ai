@@ -1,13 +1,13 @@
 import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
+import { NAME_COLUMNS, UPDATABLE_NAMES, nameSearch, toName, type NameParts, type NameRow } from '../../lib/names.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
 import type { ListContractorsInput, UpdateContractorInput } from './contractors.schemas.ts';
 
-interface ContractorRow {
+interface ContractorRow extends NameRow {
   id: string;
   user_id: string | null;
-  name: string;
   email: string;
   phone: string | null;
   trade: string | null;
@@ -17,7 +17,7 @@ interface ContractorRow {
   updated_at: Date;
 }
 
-export interface Contractor {
+export interface Contractor extends NameParts {
   id: string;
   userId: string | null;
   name: string;
@@ -33,10 +33,10 @@ export interface Contractor {
 /** Unique index behind the one-email-per-company rule. */
 export const EMAIL_CONSTRAINT = 'contractors_company_email_lower_key';
 
-const COLUMNS = 'id, user_id, name, email, phone, trade, is_active, notes, created_at, updated_at';
+const COLUMNS = `id, user_id, ${NAME_COLUMNS}, email, phone, trade, is_active, notes, created_at, updated_at`;
 
 const UPDATABLE: Record<string, string> = {
-  name: 'name',
+  ...UPDATABLE_NAMES,
   email: 'email',
   phone: 'phone',
   trade: 'trade',
@@ -47,7 +47,7 @@ const UPDATABLE: Record<string, string> = {
 const toContractor = (r: ContractorRow): Contractor => ({
   id: r.id,
   userId: r.user_id,
-  name: r.name,
+  ...toName(r),
   email: r.email,
   phone: r.phone,
   trade: r.trade,
@@ -79,7 +79,7 @@ export async function list(
   if (q.search) {
     params.push(likePattern(q.search));
     const p = `$${params.length + 1}`;
-    where.push(`(name ILIKE ${p} OR email ILIKE ${p} OR phone ILIKE ${p} OR trade ILIKE ${p})`);
+    where.push(`(${nameSearch()} ILIKE ${p} OR email ILIKE ${p} OR phone ILIKE ${p} OR trade ILIKE ${p})`);
   }
   const whereSql = where.join(' AND ');
 
@@ -117,14 +117,14 @@ export async function findById(db: Queryable, companyId: string, id: string, vis
 export async function insert(
   db: Queryable,
   companyId: string,
-  c: Omit<Contractor, 'id' | 'isActive' | 'createdAt' | 'updatedAt'>,
+  c: Omit<Contractor, 'id' | 'name' | 'isActive' | 'createdAt' | 'updatedAt'>,
 ): Promise<Contractor> {
   const { rows } = await tenantQuery<ContractorRow>(
     db,
     companyId,
-    `INSERT INTO contractors (company_id, user_id, name, email, phone, trade, notes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${COLUMNS}`,
-    [c.userId, c.name, c.email, c.phone, c.trade, c.notes],
+    `INSERT INTO contractors (company_id, user_id, first_name, last_name, business_name, email, phone, trade, notes)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${COLUMNS}`,
+    [c.userId, c.firstName, c.lastName, c.businessName, c.email, c.phone, c.trade, c.notes],
   );
   return toContractor(rows[0]!);
 }

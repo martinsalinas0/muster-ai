@@ -19,19 +19,26 @@ export function assertSeedAllowed(nodeEnv: string | undefined): void {
 
 type Status = 'new' | 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
 
+interface Person {
+  firstName: string;
+  lastName: string;
+}
+
+/** A person, a business, or a business with a contact person. */
+type PersonOrBusiness = Partial<Person> & { businessName?: string };
+
 interface CompanySeed {
   name: string;
-  owner: { name: string; email: string };
-  employees: { name: string; email: string; phone: string; jobTitle: string }[];
-  contractors: { name: string; email: string; phone: string; trade: string; login?: boolean }[];
-  customers: {
-    name: string;
+  owner: Person & { email: string };
+  employees: (Person & { email: string; phone: string; jobTitle: string })[];
+  contractors: (PersonOrBusiness & { email: string; phone: string; trade: string; login?: boolean })[];
+  customers: (PersonOrBusiness & {
     email: string;
     phone: string;
     address: [line1: string, city: string, state: string, postalCode: string];
     notes?: string;
     login?: boolean;
-  }[];
+  })[];
   jobs: {
     title: string;
     description: string;
@@ -49,24 +56,24 @@ interface CompanySeed {
 const COMPANIES: CompanySeed[] = [
   {
     name: 'Brightline Plumbing & Heating',
-    owner: { name: 'Dana Whitfield', email: 'dana@brightlineplumbing.test' },
+    owner: { firstName: 'Dana', lastName: 'Whitfield', email: 'dana@brightlineplumbing.test' },
     employees: [
-      { name: 'Marcus Reyes', email: 'marcus@brightlineplumbing.test', phone: '512-555-0141', jobTitle: 'Lead Plumber' },
-      { name: 'Priya Natarajan', email: 'priya@brightlineplumbing.test', phone: '512-555-0142', jobTitle: 'Dispatcher' },
-      { name: 'Tom Baker', email: 'tom@brightlineplumbing.test', phone: '512-555-0143', jobTitle: 'Apprentice Plumber' },
+      { firstName: 'Marcus', lastName: 'Reyes', email: 'marcus@brightlineplumbing.test', phone: '512-555-0141', jobTitle: 'Lead Plumber' },
+      { firstName: 'Priya', lastName: 'Natarajan', email: 'priya@brightlineplumbing.test', phone: '512-555-0142', jobTitle: 'Dispatcher' },
+      { firstName: 'Tom', lastName: 'Baker', email: 'tom@brightlineplumbing.test', phone: '512-555-0143', jobTitle: 'Apprentice Plumber' },
     ],
     contractors: [
-      { name: 'Hill Country HVAC', email: 'office@hillcountryhvac.test', phone: '512-555-0170', trade: 'HVAC', login: true },
-      { name: 'Lone Star Drywall', email: 'jobs@lonestardrywall.test', phone: '512-555-0171', trade: 'Drywall' },
-      { name: 'Ramirez Excavation', email: 'luis@ramirezexcavation.test', phone: '512-555-0172', trade: 'Excavation' },
+      { businessName: 'Hill Country HVAC', email: 'office@hillcountryhvac.test', phone: '512-555-0170', trade: 'HVAC', login: true },
+      { businessName: 'Lone Star Drywall', email: 'jobs@lonestardrywall.test', phone: '512-555-0171', trade: 'Drywall' },
+      { firstName: 'Luis', lastName: 'Ramirez', businessName: 'Ramirez Excavation', email: 'luis@ramirezexcavation.test', phone: '512-555-0172', trade: 'Excavation' },
     ],
     customers: [
-      { name: 'Olivia Chen', email: 'olivia.chen@example.test', phone: '512-555-0101', address: ['1407 Barton Hills Dr', 'Austin', 'TX', '78704'], login: true },
-      { name: 'James Okafor', email: 'james.okafor@example.test', phone: '512-555-0102', address: ['8812 Spicewood Springs Rd', 'Austin', 'TX', '78759'], notes: 'Gate code 4410.' },
-      { name: 'Sunrise Cafe', email: 'manager@sunrisecafe.test', phone: '512-555-0103', address: ['600 E 6th St', 'Austin', 'TX', '78701'], notes: 'Commercial account. Service before 7am only.' },
-      { name: 'Rebecca Lindqvist', email: 'rebecca.l@example.test', phone: '512-555-0104', address: ['3201 Windsor Rd', 'Austin', 'TX', '78703'] },
-      { name: 'Carlos Mendoza', email: 'cmendoza@example.test', phone: '512-555-0105', address: ['11500 Jollyville Rd', 'Austin', 'TX', '78759'] },
-      { name: 'Grace Park', email: 'grace.park@example.test', phone: '512-555-0106', address: ['2104 Kinney Ave', 'Austin', 'TX', '78704'], notes: 'Dog in backyard.' },
+      { firstName: 'Olivia', lastName: 'Chen', email: 'olivia.chen@example.test', phone: '512-555-0101', address: ['1407 Barton Hills Dr', 'Austin', 'TX', '78704'], login: true },
+      { firstName: 'James', lastName: 'Okafor', email: 'james.okafor@example.test', phone: '512-555-0102', address: ['8812 Spicewood Springs Rd', 'Austin', 'TX', '78759'], notes: 'Gate code 4410.' },
+      { businessName: 'Sunrise Cafe', email: 'manager@sunrisecafe.test', phone: '512-555-0103', address: ['600 E 6th St', 'Austin', 'TX', '78701'], notes: 'Commercial account. Service before 7am only.' },
+      { firstName: 'Rebecca', lastName: 'Lindqvist', email: 'rebecca.l@example.test', phone: '512-555-0104', address: ['3201 Windsor Rd', 'Austin', 'TX', '78703'] },
+      { firstName: 'Carlos', lastName: 'Mendoza', email: 'cmendoza@example.test', phone: '512-555-0105', address: ['11500 Jollyville Rd', 'Austin', 'TX', '78759'] },
+      { firstName: 'Grace', lastName: 'Park', email: 'grace.park@example.test', phone: '512-555-0106', address: ['2104 Kinney Ave', 'Austin', 'TX', '78704'], notes: 'Dog in backyard.' },
     ],
     jobs: [
       { title: 'Water heater replacement', description: 'Replace 50 gal gas water heater, haul away old unit.', status: 'completed', customer: 0, employee: 0, dayOffset: -12, hours: 4, amountCents: 185000 },
@@ -87,24 +94,24 @@ const COMPANIES: CompanySeed[] = [
   },
   {
     name: 'Evergreen Electric Co.',
-    owner: { name: 'Sam Holloway', email: 'sam@evergreenelectric.test' },
+    owner: { firstName: 'Sam', lastName: 'Holloway', email: 'sam@evergreenelectric.test' },
     employees: [
-      { name: 'Aisha Thompson', email: 'aisha@evergreenelectric.test', phone: '503-555-0241', jobTitle: 'Master Electrician' },
-      { name: 'Kevin Doyle', email: 'kevin@evergreenelectric.test', phone: '503-555-0242', jobTitle: 'Journeyman Electrician' },
-      { name: 'Mei Tanaka', email: 'mei@evergreenelectric.test', phone: '503-555-0243', jobTitle: 'Office Manager' },
+      { firstName: 'Aisha', lastName: 'Thompson', email: 'aisha@evergreenelectric.test', phone: '503-555-0241', jobTitle: 'Master Electrician' },
+      { firstName: 'Kevin', lastName: 'Doyle', email: 'kevin@evergreenelectric.test', phone: '503-555-0242', jobTitle: 'Journeyman Electrician' },
+      { firstName: 'Mei', lastName: 'Tanaka', email: 'mei@evergreenelectric.test', phone: '503-555-0243', jobTitle: 'Office Manager' },
     ],
     contractors: [
-      { name: 'Cascade Solar Installers', email: 'crew@cascadesolar.test', phone: '503-555-0270', trade: 'Solar', login: true },
-      { name: 'Rose City Trenching', email: 'dispatch@rosecitytrenching.test', phone: '503-555-0271', trade: 'Trenching' },
-      { name: 'Willamette Roofing', email: 'info@willametteroofing.test', phone: '503-555-0272', trade: 'Roofing' },
+      { businessName: 'Cascade Solar Installers', email: 'crew@cascadesolar.test', phone: '503-555-0270', trade: 'Solar', login: true },
+      { businessName: 'Rose City Trenching', email: 'dispatch@rosecitytrenching.test', phone: '503-555-0271', trade: 'Trenching' },
+      { businessName: 'Willamette Roofing', email: 'info@willametteroofing.test', phone: '503-555-0272', trade: 'Roofing' },
     ],
     customers: [
-      { name: 'Hannah Becker', email: 'hannah.becker@example.test', phone: '503-555-0201', address: ['2235 NE Alberta St', 'Portland', 'OR', '97211'], login: true },
-      { name: 'Daniel Nguyen', email: 'daniel.nguyen@example.test', phone: '503-555-0202', address: ['4820 SE Division St', 'Portland', 'OR', '97206'] },
-      { name: 'Pearl District Lofts HOA', email: 'board@pearllofts.test', phone: '503-555-0203', address: ['1200 NW Marshall St', 'Portland', 'OR', '97209'], notes: 'Contact property manager for access.' },
-      { name: 'Fatima Al-Sayed', email: 'fatima.as@example.test', phone: '503-555-0204', address: ['7015 N Interstate Ave', 'Portland', 'OR', '97217'] },
-      { name: 'Ryan Gallagher', email: 'ryan.g@example.test', phone: '503-555-0205', address: ['3340 SW Multnomah Blvd', 'Portland', 'OR', '97219'], notes: 'Prefers text messages.' },
-      { name: 'Lucia Romero', email: 'lucia.romero@example.test', phone: '503-555-0206', address: ['915 SE Hawthorne Blvd', 'Portland', 'OR', '97214'] },
+      { firstName: 'Hannah', lastName: 'Becker', email: 'hannah.becker@example.test', phone: '503-555-0201', address: ['2235 NE Alberta St', 'Portland', 'OR', '97211'], login: true },
+      { firstName: 'Daniel', lastName: 'Nguyen', email: 'daniel.nguyen@example.test', phone: '503-555-0202', address: ['4820 SE Division St', 'Portland', 'OR', '97206'] },
+      { businessName: 'Pearl District Lofts HOA', email: 'board@pearllofts.test', phone: '503-555-0203', address: ['1200 NW Marshall St', 'Portland', 'OR', '97209'], notes: 'Contact property manager for access.' },
+      { firstName: 'Fatima', lastName: 'Al-Sayed', email: 'fatima.as@example.test', phone: '503-555-0204', address: ['7015 N Interstate Ave', 'Portland', 'OR', '97217'] },
+      { firstName: 'Ryan', lastName: 'Gallagher', email: 'ryan.g@example.test', phone: '503-555-0205', address: ['3340 SW Multnomah Blvd', 'Portland', 'OR', '97219'], notes: 'Prefers text messages.' },
+      { firstName: 'Lucia', lastName: 'Romero', email: 'lucia.romero@example.test', phone: '503-555-0206', address: ['915 SE Hawthorne Blvd', 'Portland', 'OR', '97214'] },
     ],
     jobs: [
       { title: 'Panel upgrade to 200A', description: 'Replace 100A Federal Pacific panel with 200A service.', status: 'completed', customer: 0, employee: 0, dayOffset: -20, hours: 8, amountCents: 420000 },
@@ -148,35 +155,38 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
 
   for (const c of COMPANIES) {
     const companyId = await insertId(db, 'INSERT INTO companies (name) VALUES ($1) RETURNING id', [c.name]);
-    const addUser = (email: string, name: string, role: string) =>
+    const addUser = (email: string, p: PersonOrBusiness, role: string) =>
       insertId(
         db,
-        'INSERT INTO users (company_id, email, password_hash, role, name) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-        [companyId, email, passwordHash, role, name],
+        `INSERT INTO users (company_id, email, password_hash, role, first_name, last_name, business_name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [companyId, email, passwordHash, role, p.firstName, p.lastName, p.businessName],
       );
 
-    const ownerId = await addUser(c.owner.email, c.owner.name, 'owner');
+    const ownerId = await addUser(c.owner.email, c.owner, 'owner');
 
     const employeeIds: string[] = [];
     for (const e of c.employees) {
-      const userId = await addUser(e.email, e.name, 'employee');
+      const userId = await addUser(e.email, e, 'employee');
       employeeIds.push(
         await insertId(
           db,
-          'INSERT INTO employees (company_id, user_id, name, phone, job_title) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-          [companyId, userId, e.name, e.phone, e.jobTitle],
+          `INSERT INTO employees (company_id, user_id, first_name, last_name, phone, job_title)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+          [companyId, userId, e.firstName, e.lastName, e.phone, e.jobTitle],
         ),
       );
     }
 
     const contractorIds: string[] = [];
     for (const k of c.contractors) {
-      const userId = k.login ? await addUser(k.email, k.name, 'contractor') : null;
+      const userId = k.login ? await addUser(k.email, k, 'contractor') : null;
       contractorIds.push(
         await insertId(
           db,
-          'INSERT INTO contractors (company_id, user_id, name, email, phone, trade) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
-          [companyId, userId, k.name, k.email, k.phone, k.trade],
+          `INSERT INTO contractors (company_id, user_id, first_name, last_name, business_name, email, phone, trade)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+          [companyId, userId, k.firstName, k.lastName, k.businessName, k.email, k.phone, k.trade],
         ),
       );
     }
@@ -184,15 +194,19 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
     const customerIds: string[] = [];
     const customerAddresses: string[] = [];
     for (const cu of c.customers) {
-      const userId = cu.login ? await addUser(cu.email, cu.name, 'customer') : null;
+      const userId = cu.login ? await addUser(cu.email, cu, 'customer') : null;
       const [line1, city, state, postal] = cu.address;
       customerIds.push(
         await insertId(
           db,
           `INSERT INTO customers
-             (company_id, user_id, name, email, phone, address_line1, city, state, postal_code, notes)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-          [companyId, userId, cu.name, cu.email, cu.phone, line1, city, state, postal, cu.notes ?? null],
+             (company_id, user_id, first_name, last_name, business_name, email, phone,
+              address_line1, city, state, postal_code, notes)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+          [
+            companyId, userId, cu.firstName, cu.lastName, cu.businessName, cu.email, cu.phone,
+            line1, city, state, postal, cu.notes ?? null,
+          ],
         ),
       );
       customerAddresses.push(`${line1}, ${city}, ${state} ${postal}`);
@@ -253,7 +267,7 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
           `INSERT INTO job_notes
              (company_id, job_id, author_user_id, author_name, body, visible_to_customer, visible_to_contractor)
            VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-          [companyId, jobId, ownerId, c.owner.name, n.body, n.customer ?? false, n.contractor ?? false],
+          [companyId, jobId, ownerId, `${c.owner.firstName} ${c.owner.lastName}`, n.body, n.customer ?? false, n.contractor ?? false],
         );
       }
     }

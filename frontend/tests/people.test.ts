@@ -4,6 +4,7 @@ import {
   addressOf,
   canAdd,
   canManage,
+  contactOf,
   isKind,
   personQuery,
   readPersonFilters,
@@ -14,28 +15,42 @@ import {
 const contractor: Person = {
   id: 'p',
   name: 'Hill Country',
+  firstName: 'Lee',
+  lastName: 'Hill',
+  businessName: 'Hill Country',
   email: 'office@example.test',
   phone: null,
   trade: 'HVAC',
   notes: 'One\nTwo',
   isActive: true,
 };
-const same = { name: 'Hill Country', email: 'office@example.test', phone: '', trade: 'HVAC', notes: 'One\r\nTwo' };
+const same = {
+  firstName: 'Lee',
+  lastName: 'Hill',
+  businessName: 'Hill Country',
+  email: 'office@example.test',
+  phone: '',
+  trade: 'HVAC',
+  notes: 'One\r\nTwo',
+};
 
 describe('adding a person', () => {
   it('gives a customer a login only when asked', () => {
-    const typed = { name: ' Casey ', 'account.email': 'c@example.test', 'account.password': ' spaces kept ' };
+    const typed = { firstName: ' Casey ', lastName: 'Jones', 'account.email': 'c@example.test', 'account.password': ' spaces kept ' };
     expect(readPersonForm('customers', typed)).not.toHaveProperty('account');
     expect(readPersonForm('customers', { ...typed, hasLogin: 'on' })).toMatchObject({
-      name: 'Casey',
+      firstName: 'Casey',
+      lastName: 'Jones',
+      businessName: '',
       account: { email: 'c@example.test', password: ' spaces kept ' },
     });
   });
 
   it('always gives an employee a login', () => {
-    const typed = { name: 'Amy', 'account.email': 'a@example.test', 'account.password': 'secret-pass' };
+    const typed = { firstName: 'Amy', lastName: 'Lin', 'account.email': 'a@example.test', 'account.password': 'secret-pass' };
     expect(readPersonForm('employees', typed)).toEqual({
-      name: 'Amy',
+      firstName: 'Amy',
+      lastName: 'Lin',
       phone: '',
       jobTitle: '',
       email: 'a@example.test',
@@ -85,6 +100,12 @@ it('lets employees manage customers only', () => {
 it('knows the kinds and nothing else', () => {
   expect(isKind('customers')).toBe(true);
   for (const text of ['jobs', 'constructor', '']) expect(isKind(text)).toBe(false);
+});
+
+it('names the person to contact only at a business', () => {
+  expect(contactOf(contractor)).toBe('Lee Hill');
+  expect(contactOf({ ...contractor, businessName: null })).toBe('');
+  expect(contactOf({ ...contractor, firstName: null, lastName: null })).toBe('');
 });
 
 it('writes an address on one line', () => {

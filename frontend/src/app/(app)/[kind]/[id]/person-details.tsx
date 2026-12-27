@@ -12,7 +12,7 @@ import { WithRecord } from '@/components/with-record';
 import { api } from '@/lib/api';
 import { formatDay } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
-import { KINDS, addressOf, canManage, type Kind, type Person } from '@/lib/people';
+import { KINDS, addressOf, contactOf, canManage, type Kind, type Person } from '@/lib/people';
 import { InactiveBadge } from '../inactive-badge';
 import { AdminSwitch } from './admin-switch';
 import { ProfilePhotos } from './profile-photos';
@@ -34,6 +34,7 @@ export function PersonDetails({ kind, id }: { kind: Kind; id: string }) {
 function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
   const [person, setPerson] = useState(loaded);
   const address = addressOf(person);
+  const contact = contactOf(person);
 
   return (
     <UserOnly>
@@ -50,6 +51,7 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
             <Actions kind={kind} person={person} canDelete={isManager(user)} onChanged={setPerson} />
           )}
           <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2">
+            {contact && <Detail label="Contact">{contact}</Detail>}
             {person.phone !== undefined && (
               <Detail label="Phone">{person.phone ? <PhoneLink phone={person.phone} /> : <None>None</None>}</Detail>
             )}

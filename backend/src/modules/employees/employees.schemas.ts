@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { personName } from '../../lib/names.ts';
 import { booleanQuery, paginationShape } from '../../lib/pagination.ts';
-import { nonEmpty, optionalText, requiredName } from '../../lib/validation.ts';
+import { nonEmpty, optionalText } from '../../lib/validation.ts';
 import { emailSchema, passwordSchema } from '../auth/auth.schemas.ts';
 
 const fields = {
-  name: requiredName,
+  ...personName,
   phone: optionalText(50),
   jobTitle: optionalText(100),
 };
@@ -17,7 +18,12 @@ export const createEmployeeSchema = z.strictObject({
 });
 
 export const updateEmployeeSchema = z
-  .strictObject({ ...fields, name: requiredName.optional(), isActive: z.boolean().optional() })
+  .strictObject({
+    ...fields,
+    firstName: personName.firstName.optional(),
+    lastName: personName.lastName.optional(),
+    isActive: z.boolean().optional(),
+  })
   .refine(nonEmpty, 'At least one field is required');
 
 export const listEmployeesSchema = z.strictObject({

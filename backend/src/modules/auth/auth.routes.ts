@@ -106,7 +106,7 @@ export function authRouter(options: { rateLimit: { limit: number; refreshLimit: 
   });
 
   router.patch('/me', authenticate, requirePermission('users:rename_self'), async (req, res) => {
-    ok(res, await service.renameSelf(getAuth(req), parse(renameSchema, req.body).name));
+    ok(res, await service.renameSelf(getAuth(req), parse(renameSchema, req.body)));
   });
 
   router.get('/company', authenticate, requirePermission('company:update'), async (req, res) => {

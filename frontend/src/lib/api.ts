@@ -2,7 +2,10 @@ export interface User {
   id: string;
   companyId: string;
   email: string;
+  /** What is shown. */
   name: string;
+  firstName: string | null;
+  lastName: string | null;
   role: 'owner' | 'admin' | 'employee' | 'contractor' | 'customer';
 }
 
@@ -209,7 +212,7 @@ export function createApi(options: ApiOptions) {
       session = null;
     },
     login: (input: { email: string; password: string }) => start('/auth/login', input),
-    register: (input: { companyName: string; name: string; email: string; password: string }) =>
+    register: (input: { companyName: string; firstName: string; lastName: string; email: string; password: string }) =>
       start('/auth/register', input),
     logout: () =>
       lock(async () => {

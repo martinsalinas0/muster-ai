@@ -52,6 +52,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Success: `{ success: true, data }`. Failure: `{ success: false, error: { code, message, details? } }`.
 - Lists: `data: { items, pagination: { page, pageSize, total, totalPages } }`.
 - JSON is camelCase; the database is snake_case. Repositories map between them.
+- A person's name is `firstName` and `lastName`, plus an optional `businessName` for customers
+  and contractors. `name` is a generated column for showing: never write it or split it. Use `src/lib/names.ts`.
 - Validate all input with Zod. The central error handler never leaks
   internal errors; unknown errors become a generic 500.
 - 403 for an action a role can never perform; 404 for records outside the

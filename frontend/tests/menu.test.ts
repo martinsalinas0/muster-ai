@@ -5,7 +5,7 @@ import { readJobFilters } from '../src/lib/jobs';
 import { currentCategory, currentLink, readMenuState, staffMenu } from '../src/lib/menu';
 import { readQuoteFilters } from '../src/lib/quotes';
 
-const as = (role: User['role']): User => ({ id: 'u', companyId: 'c', email: 'u@example.test', name: 'U', role });
+const as = (role: User['role']): User => ({ id: 'u', companyId: 'c', email: 'u@example.test', name: 'U', firstName: 'U', lastName: null, role });
 const menu = staffMenu(as('owner'));
 
 /** The labels highlighted at an address. */

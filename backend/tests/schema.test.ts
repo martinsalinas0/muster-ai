@@ -24,15 +24,15 @@ async function makeTenant(label: string): Promise<Tenant> {
     email: `employee@${label}.test`,
     password_hash: 'x',
     role: 'employee',
-    name: `${label} Employee`,
+    first_name: `${label} Employee`,
   });
-  const customerId = await insertRow('customers', { company_id: companyId, name: `${label} Customer` });
+  const customerId = await insertRow('customers', { company_id: companyId, business_name: `${label} Customer` });
   const contractorId = await insertRow('contractors', {
     company_id: companyId,
-    name: `${label} Contractor`,
+    business_name: `${label} Contractor`,
     email: `contractor@${label}.test`,
   });
-  const employeeId = await insertRow('employees', { company_id: companyId, user_id: userId, name: `${label} Employee` });
+  const employeeId = await insertRow('employees', { company_id: companyId, user_id: userId, first_name: `${label} Employee` });
   return { companyId, userId, customerId, contractorId, employeeId };
 }
 
@@ -107,17 +107,17 @@ describe('tenant isolation enforced by the database', () => {
       email: 'stray@bravo.test',
       password_hash: 'x',
       role: 'customer',
-      name: 'Stray',
+      first_name: 'Stray',
     });
     expect(
-      await pgErrorCode(insertRow('employees', { company_id: a.companyId, user_id: strayUser, name: 'X' })),
+      await pgErrorCode(insertRow('employees', { company_id: a.companyId, user_id: strayUser, first_name: 'X' })),
     ).toBe(FK_VIOLATION);
     expect(
-      await pgErrorCode(insertRow('customers', { company_id: a.companyId, user_id: strayUser, name: 'X' })),
+      await pgErrorCode(insertRow('customers', { company_id: a.companyId, user_id: strayUser, business_name: 'X' })),
     ).toBe(FK_VIOLATION);
     expect(
       await pgErrorCode(
-        insertRow('contractors', { company_id: a.companyId, user_id: strayUser, name: 'X', email: 'x@alpha.test' }),
+        insertRow('contractors', { company_id: a.companyId, user_id: strayUser, business_name: 'X', email: 'x@alpha.test' }),
       ),
     ).toBe(FK_VIOLATION);
   });
@@ -152,8 +152,8 @@ describe('tenant isolation enforced by the database', () => {
   });
 
   it('requires company_id on every tenant table', async () => {
-    expect(await pgErrorCode(insertRow('customers', { name: 'No company' }))).toBe(NOT_NULL_VIOLATION);
-    expect(await pgErrorCode(insertRow('contractors', { name: 'No company', email: 'n@c.test' }))).toBe(
+    expect(await pgErrorCode(insertRow('customers', { business_name: 'No company' }))).toBe(NOT_NULL_VIOLATION);
+    expect(await pgErrorCode(insertRow('contractors', { business_name: 'No company', email: 'n@c.test' }))).toBe(
       NOT_NULL_VIOLATION,
     );
     expect(await pgErrorCode(insertRow('jobs', { customer_id: a.customerId, title: 'No company' }))).toBe(
@@ -170,7 +170,7 @@ describe('constraints', () => {
         email: 'EMPLOYEE@alpha.test',
         password_hash: 'x',
         role: 'owner',
-        name: 'Dup',
+        first_name: 'Dup',
       }),
     );
     expect(code).toBe(UNIQUE_VIOLATION);
@@ -179,10 +179,10 @@ describe('constraints', () => {
   it('makes contractor emails unique per company but allows the same email in another company', async () => {
     expect(
       await pgErrorCode(
-        insertRow('contractors', { company_id: a.companyId, name: 'Dup', email: 'CONTRACTOR@alpha.test' }),
+        insertRow('contractors', { company_id: a.companyId, business_name: 'Dup', email: 'CONTRACTOR@alpha.test' }),
       ),
     ).toBe(UNIQUE_VIOLATION);
-    const id = await insertRow('contractors', { company_id: b.companyId, name: 'Same email', email: 'contractor@alpha.test' });
+    const id = await insertRow('contractors', { company_id: b.companyId, business_name: 'Same email', email: 'contractor@alpha.test' });
     expect(id).toBeTruthy();
   });
 
@@ -193,7 +193,7 @@ describe('constraints', () => {
   });
 
   it('requires a user on every employee', async () => {
-    expect(await pgErrorCode(insertRow('employees', { company_id: a.companyId, name: 'No user' }))).toBe(
+    expect(await pgErrorCode(insertRow('employees', { company_id: a.companyId, first_name: 'No user' }))).toBe(
       NOT_NULL_VIOLATION,
     );
   });
@@ -204,7 +204,7 @@ describe('constraints', () => {
     ).toBe(CHECK_VIOLATION);
     expect(
       await pgErrorCode(
-        insertRow('users', { company_id: a.companyId, email: 'r@alpha.test', password_hash: 'x', role: 'superuser', name: 'x' }),
+        insertRow('users', { company_id: a.companyId, email: 'r@alpha.test', password_hash: 'x', role: 'superuser', first_name: 'x' }),
       ),
     ).toBe(CHECK_VIOLATION);
   });
@@ -225,7 +225,7 @@ describe('constraints', () => {
 
 describe('delete rules', () => {
   it('blocks deleting a customer that has jobs', async () => {
-    const customerId = await insertRow('customers', { company_id: a.companyId, name: 'Has jobs' });
+    const customerId = await insertRow('customers', { company_id: a.companyId, business_name: 'Has jobs' });
     await insertRow('jobs', { company_id: a.companyId, customer_id: customerId, title: 'Keeps customer' });
     expect(await pgErrorCode(pool.query('DELETE FROM customers WHERE id = $1', [customerId]))).toBe(FK_VIOLATION);
   });
@@ -236,10 +236,10 @@ describe('delete rules', () => {
       email: 'temp.employee@alpha.test',
       password_hash: 'x',
       role: 'employee',
-      name: 'Temp',
+      first_name: 'Temp',
     });
-    const employeeId = await insertRow('employees', { company_id: a.companyId, user_id: userId, name: 'Temp' });
-    const contractorId = await insertRow('contractors', { company_id: a.companyId, name: 'Temp', email: 'temp@alpha.test' });
+    const employeeId = await insertRow('employees', { company_id: a.companyId, user_id: userId, first_name: 'Temp' });
+    const contractorId = await insertRow('contractors', { company_id: a.companyId, business_name: 'Temp', email: 'temp@alpha.test' });
     const jobId = await insertRow('jobs', {
       company_id: a.companyId,
       customer_id: a.customerId,

@@ -2,6 +2,7 @@ import { pool, withTransaction } from '../../db/pool.ts';
 import type { AuthContext } from '../../auth/roles.ts';
 import type { Scope } from '../../auth/permissions.ts';
 import { conflict, notFound } from '../../lib/errors.ts';
+import { assertStillNamed, changesName } from '../../lib/names.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { hashPassword } from '../../lib/passwords.ts';
 import { removePhotoFiles } from '../../lib/photo-storage.ts';
@@ -11,7 +12,7 @@ import { customerAccessOf } from '../customer-access/customer-access.service.ts'
 import { customerHasInvoices } from '../invoices/invoices.repo.ts';
 import { idsIn as photoIdsIn } from '../photos/photos.repo.ts';
 import { customerHasQuotes } from '../quotes/quotes.repo.ts';
-import { deleteUser, isForeignKeyViolation, isUniqueViolation, renameUser } from '../users/users.repo.ts';
+import { deleteUser, isForeignKeyViolation, isUniqueViolation, lockPerson, renameUser } from '../users/users.repo.ts';
 import * as repo from './customers.repo.ts';
 import type { CreateCustomerInput, ListCustomersInput, UpdateCustomerInput } from './customers.schemas.ts';
 
@@ -55,6 +56,11 @@ export async function get(auth: AuthContext, scope: Scope, id: string) {
 /** Creates a customer, optionally with a customer login, in one transaction. */
 export async function create(auth: AuthContext, input: CreateCustomerInput) {
   const { account, ...fields } = input;
+  const name = {
+    firstName: fields.firstName ?? null,
+    lastName: fields.lastName ?? null,
+    businessName: fields.businessName ?? null,
+  };
   const passwordHash = account ? await hashPassword(account.password) : null;
   try {
     return await withTransaction(async (client) => {
@@ -64,13 +70,13 @@ export async function create(auth: AuthContext, input: CreateCustomerInput) {
           email: account.email,
           passwordHash,
           role: 'customer',
-          name: fields.name,
+          ...name,
         });
         userId = user.id;
       }
       return repo.insert(client, auth.companyId, {
         userId,
-        name: fields.name,
+        ...name,
         email: fields.email ?? account?.email ?? null,
         phone: fields.phone ?? null,
         addressLine1: fields.addressLine1 ?? null,
@@ -89,9 +95,12 @@ export async function create(auth: AuthContext, input: CreateCustomerInput) {
 
 export async function update(auth: AuthContext, id: string, input: UpdateCustomerInput) {
   return withTransaction(async (client) => {
+    const renaming = changesName(input);
+    const current = renaming && (await lockPerson(client, auth.companyId, 'customers', id));
+    if (current) assertStillNamed(current, input);
     const customer = await repo.update(client, auth.companyId, id, input);
     if (!customer) throw notFound('Customer');
-    if (input.name && customer.userId) await renameUser(client, auth.companyId, customer.userId, input.name);
+    if (renaming && customer.userId) await renameUser(client, auth.companyId, customer.userId, customer);
     return customer;
   });
 }

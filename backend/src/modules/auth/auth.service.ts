@@ -48,7 +48,13 @@ async function createSession(
 }
 
 /** Creates a company and its owner in one transaction and starts a session. */
-export async function register(input: { companyName: string; name: string; email: string; password: string }) {
+export async function register(input: {
+  companyName: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+}) {
   const passwordHash = await hashPassword(input.password);
   try {
     return await withTransaction(async (client) => {
@@ -57,7 +63,8 @@ export async function register(input: { companyName: string; name: string; email
         email: input.email,
         passwordHash,
         role: 'owner',
-        name: input.name,
+        firstName: input.firstName,
+        lastName: input.lastName,
       });
       const { refreshTokenId: _, ...session } = await createSession(client, user, null);
       return { ...session, company };
@@ -243,7 +250,7 @@ export async function me(auth: AuthContext) {
 }
 
 /** Changes the caller's own name. Notes they already wrote keep the old one. */
-export async function renameSelf(auth: AuthContext, name: string) {
+export async function renameSelf(auth: AuthContext, name: { firstName: string; lastName: string }) {
   await renameUser(pool, auth.companyId, auth.userId, name);
   const user = await repo.findUserById(pool, auth.companyId, auth.userId);
   if (!user) throw unauthorized('User no longer exists');
