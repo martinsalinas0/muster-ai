@@ -10,8 +10,8 @@ addresses do not count as one site, so logging in fails on those.
 
 | What | Address |
 |---|---|
-| App | `https://app.prossfora.com` |
-| API | `https://api.prossfora.com` |
+| App | `https://app.jdsalco.com` |
+| API | `https://api.jdsalco.com` |
 
 ## What it costs
 
@@ -57,12 +57,12 @@ verified, create a new API key for the live app that can only send email.
 | Variable | Value |
 |---|---|
 | `DATABASE_URL` | The direct connection string of the live database |
-| `APP_URL` | `https://app.prossfora.com` |
-| `CORS_ORIGINS` | `https://app.prossfora.com` |
+| `APP_URL` | `https://app.jdsalco.com` |
+| `CORS_ORIGINS` | `https://app.jdsalco.com` |
 | `RESEND_API_KEY` | The new Resend key |
-| `EMAIL_FROM` | `Muster <no-reply@prossfora.com>`, on the verified domain |
+| `EMAIL_FROM` | `Muster <no-reply@jdsalco.com>`, on the verified domain |
 | `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | A bucket for live photos only, with public access off, and its own token with Object Read & Write on that bucket |
-| `NEXT_PUBLIC_API_URL` | `https://api.prossfora.com` |
+| `NEXT_PUBLIC_API_URL` | `https://api.jdsalco.com` |
 
 Render makes `JWT_ACCESS_SECRET` itself. Type these only into Render: never
 into a file in this repository, a chat, or an email.
@@ -74,9 +74,12 @@ your domain is managed, add a `CNAME` record for `app` and one for `api`, each
 pointing to the `onrender.com` address Render shows, and press Verify. Render
 sets up HTTPS by itself.
 
+`jdsalco.com` already has a website and Google email. Only add records, here and for
+Resend: leave the ones that are there alone, above all `MX` and the `TXT` starting `v=spf1`.
+
 ## 5. Check it
 
-- [ ] `https://api.prossfora.com/health` answers `"database":"ok"`
+- [ ] `https://api.jdsalco.com/health` answers `"database":"ok"`
 - [ ] Set up the first company (below), reload, and stay logged in
 - [ ] Add a customer with a login and a job; log in as them on a phone
 - [ ] Use "Forgot password": the email arrives and its link opens the live app
@@ -88,7 +91,7 @@ shell's history:
 
 ```sh
 read -rs DATABASE_URL && export DATABASE_URL   # paste it, then press Enter
-APP_URL=https://app.prossfora.com npm run operator -- you@example.com
+APP_URL=https://app.jdsalco.com npm run operator -- you@example.com
 ```
 
 Open the link it prints and set up your company. Then run the second line again, which adds Company
@@ -100,7 +103,7 @@ dodge it. Render does not document the number; 3 is what others have measured.
 Run this twice, with a different made-up address each time:
 
 ```sh
-curl -s -o /dev/null -D - -X POST https://api.prossfora.com/auth/logout \
+curl -s -o /dev/null -D - -X POST https://api.jdsalco.com/auth/logout \
   -H 'X-Forwarded-For: 203.0.113.1' | grep -i '^ratelimit:'
 ```
 
