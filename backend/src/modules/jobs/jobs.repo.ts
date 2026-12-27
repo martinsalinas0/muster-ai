@@ -1,5 +1,6 @@
 import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
+import { nameSearch } from '../../lib/names.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
 import { copySteps } from '../checklists/checklists.repo.ts';
@@ -166,7 +167,12 @@ export async function list(
   if (q.equipmentId) {
     add(q.equipmentId, (p) => `id IN (SELECT job_id FROM job_equipment WHERE company_id = $1 AND equipment_id = ${p})`);
   }
-  if (q.search) add(likePattern(q.search), (p) => `(title ILIKE ${p} OR service_address ILIKE ${p})`);
+  if (q.search) {
+    // A contractor knows only the name shown of a customer, so theirs must not search the contact person.
+    const byCustomer = (p: string) =>
+      own ? '' : ` OR customer_id IN (SELECT id FROM customers WHERE company_id = $1 AND ${nameSearch()} ILIKE ${p})`;
+    add(likePattern(q.search), (p) => `(title ILIKE ${p} OR service_address ILIKE ${p}${byCustomer(p)})`);
+  }
   // A job with only one of its two times counts as being at that time.
   if (q.scheduledFrom) add(q.scheduledFrom, (p) => `COALESCE(scheduled_end, scheduled_start) >= ${p}`);
   if (q.scheduledTo) add(q.scheduledTo, (p) => `COALESCE(scheduled_start, scheduled_end) < ${p}`);

@@ -7,7 +7,8 @@ import { jobChecklistRouter } from '../checklists/checklists.routes.ts';
 import { jobEquipmentRouter } from '../equipment/equipment.routes.ts';
 import { jobNotesRouter } from '../job-notes/job-notes.routes.ts';
 import { attachedPhotosRouter, jobPhotosRouter } from '../photos/photos.routes.ts';
-import { createJobSchema, emailCustomerSchema, listJobsSchema, updateJobSchema, updateJobStatusSchema } from './jobs.schemas.ts';
+import * as history from './jobs.history.ts';
+import { createJobSchema, emailCustomerSchema, listHistorySchema, listJobsSchema, updateJobSchema, updateJobStatusSchema } from './jobs.schemas.ts';
 import * as service from './jobs.service.ts';
 
 export const jobsRouter = Router();
@@ -28,6 +29,12 @@ jobsRouter.get('/:id', async (req, res) => {
   const scope = requireScope(req, 'jobs:read');
   const { id } = parse(idParams, req.params);
   ok(res, await service.get(getAuth(req), scope, id));
+});
+
+jobsRouter.get('/:id/history', async (req, res) => {
+  const scope = requireScope(req, 'jobs:read');
+  const { id } = parse(idParams, req.params);
+  ok(res, await history.list(getAuth(req), scope, id, parse(listHistorySchema, req.query)));
 });
 
 jobsRouter.post('/', requirePermission('jobs:create'), async (req, res) => {

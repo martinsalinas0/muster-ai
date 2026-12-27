@@ -10,10 +10,12 @@ import { paginated } from '../../lib/pagination.ts';
 import { generateOpaqueToken } from '../../lib/tokens.ts';
 import { findDetails } from '../company/company.repo.ts';
 import { checkDeposit, checkedTotals, priced } from '../invoices/invoices.totals.ts';
+import { record as recordJobChange } from '../jobs/jobs.history.ts';
 import { insert as insertJob } from '../jobs/jobs.repo.ts';
 import { isForeignKeyViolation, noticeRecipients } from '../users/users.repo.ts';
 import { claim, finish } from '../work-requests/work-requests.service.ts';
 import { quoteAnsweredEmail, quoteEmail } from './quotes.emails.ts';
+import { nameOf } from '../users/caller.ts';
 import * as repo from './quotes.repo.ts';
 import type { CreateQuoteInput, ListQuotesInput, UpdateQuoteInput } from './quotes.schemas.ts';
 
@@ -163,7 +165,7 @@ const MAX_JOB_ADDRESS = 500;
  * Creates the job of an accepted quote. Contractors can read a job's
  * description, so it lists the work without the prices or the message.
  */
-async function createJob(db: Queryable, companyId: string, quote: repo.Quote): Promise<string> {
+async function createJob(db: Queryable, companyId: string, quote: repo.Quote, byName: string | null): Promise<string> {
   const items = await repo.listItems(db, companyId, quote.id);
   const job = await insertJob(db, companyId, {
     customerId: quote.customerId,
@@ -182,6 +184,11 @@ async function createJob(db: Queryable, companyId: string, quote: repo.Quote): P
     completedAt: null,
     repeat: null,
   });
+  await recordJobChange(db, companyId, job.id, {
+    byName,
+    action: 'created',
+    changes: [{ field: 'quote', from: null, to: quote.number }],
+  });
   return job.id;
 }
 
@@ -190,14 +197,21 @@ async function settle(
   db: Queryable,
   companyId: string,
   id: string,
-  { answer, revision, by, vis }: { answer: QuoteAnswer; revision: number; by: 'customer' | 'company'; vis?: repo.Visibility },
+  { answer, revision, by, byName, vis }: {
+    answer: QuoteAnswer;
+    revision: number;
+    by: 'customer' | 'company';
+    /** Null for the holder of a private link. */
+    byName: string | null;
+    vis?: repo.Visibility;
+  },
 ) {
   const quote = await lock(db, companyId, id, vis);
   if (quote.status === 'draft') throw conflict('Send the quote before recording an answer');
   if (quote.status !== 'sent') throw conflict(`This quote was already ${quote.status}`);
   if (quote.revision !== revision) throw conflict('This quote has changed. Reload the page to see the new version');
   if (answer === 'accept' && by === 'customer' && isOver(quote.expiresOn)) throw conflict('This quote has expired');
-  const jobId = answer === 'accept' ? await createJob(db, companyId, quote) : null;
+  const jobId = answer === 'accept' ? await createJob(db, companyId, quote, byName) : null;
   await repo.setAnswer(db, companyId, id, { status: answer === 'accept' ? 'accepted' : 'declined', by, jobId });
   return quote;
 }
@@ -218,7 +232,13 @@ function tellCompany(companyId: string, quote: repo.Quote, answer: QuoteAnswer) 
 export async function answer(auth: AuthContext, scope: Scope, id: string, choice: QuoteAnswer, revision: number) {
   const by = scope === 'own' ? 'customer' : 'company';
   const { before, after } = await withTransaction(async (client) => ({
-    before: await settle(client, auth.companyId, id, { answer: choice, revision, by, vis: visibility(auth, scope) }),
+    before: await settle(client, auth.companyId, id, {
+      answer: choice,
+      revision,
+      by,
+      byName: await nameOf(client, auth),
+      vis: visibility(auth, scope),
+    }),
     after: await load(client, auth.companyId, id),
   }));
   if (by === 'customer') tellCompany(auth.companyId, before, choice);
@@ -228,7 +248,7 @@ export async function answer(auth: AuthContext, scope: Scope, id: string, choice
 /** An answer from the holder of a private link. */
 export async function answerForLink(companyId: string, id: string, choice: QuoteAnswer, revision: number) {
   const quote = await withTransaction((client) =>
-    settle(client, companyId, id, { answer: choice, revision, by: 'customer' }),
+    settle(client, companyId, id, { answer: choice, revision, by: 'customer', byName: null }),
   );
   tellCompany(companyId, quote, choice);
   return getForLink(companyId, id);

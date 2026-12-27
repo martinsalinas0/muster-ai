@@ -13,6 +13,7 @@ import { JobChecklist } from './job-checklist';
 import { JobEquipment } from './job-equipment';
 import { JobClashes } from '../clash-notice';
 import { JobActions } from './job-actions';
+import { JobHistory } from './job-history';
 import { JobInvoices } from './job-invoices';
 import { JobPhotos } from './job-photos';
 import { JobNotes } from './job-notes';
@@ -87,6 +88,8 @@ function Details({ loaded }: { loaded: Job }) {
       <UserOnly>{({ user }) => isManager(user) && <JobInvoices jobId={job.id} />}</UserOnly>
       <JobPhotos jobId={job.id} customerId={job.customerId} />
       <JobNotes job={job} />
+      {/* Any change to the job adds to it. */}
+      <JobHistory key={job.updatedAt} jobId={job.id} />
     </>
   );
 }

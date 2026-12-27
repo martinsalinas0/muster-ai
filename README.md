@@ -92,6 +92,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | PATCH | /users/:id/email | Correct a person's login email (`email`) |
 | PUT | /users/:id/password | Set a new password for a person (`password`) |
 | GET | /dashboard | The company at a glance: job counts, today's jobs, jobs needing attention, completed jobs per month, people, and for owners and admins `money` (`timeZone`, such as `America/Chicago`, default `UTC`) |
+| GET | /search | The first 5 matches and the `total` in each list the caller may see (`search`, at least 2 characters) |
 | GET | /customers | List customers (`page`, `pageSize` up to 100, `search`) |
 | POST | /customers | Create a customer (`firstName` and `lastName`, or `businessName`, or all three); optional `account: { email, password }` creates a customer login |
 | GET | /customers/:id | Get a customer |
@@ -125,6 +126,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /jobs | Create a job (`customerId`, `title` required); `workRequestId` answers a work request with it, and `checklistId` copies a saved checklist onto it |
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
+| GET | /jobs/:id/history | Who changed what on the job, newest first (`page`, `pageSize`): `byName`, `action` (`created`, `repeated`, `changed`, `emailed`), and `changes` with `field`, `from`, `to` |
 | POST | /jobs/:id/email | Email the customer (`kind`: `visit` or `on_the_way`, and `timeZone`); contractors may send only `on_the_way`, on jobs assigned to them |
 | DELETE | /jobs/:id | Delete a job with its notes, photos, and checklist |
 | GET | /checklists | List the saved checklists by name (`page`, `pageSize`) |
@@ -242,6 +244,8 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Export files for the accountant | yes | yes | no | no | no |
 | Jobs: read | all | all | all | assigned jobs | own jobs |
 | Jobs: create, update | yes | yes | yes | no | no |
+| Jobs: history | all | all | all | no | no |
+| Search everything | yes | yes | except quotes and invoices | no | no |
 | Jobs: change status | yes | yes | yes | assigned jobs | no |
 | Jobs: email the customer the visit time | yes | yes | yes | no | no |
 | Jobs: email the customer "on the way" | yes | yes | yes | assigned jobs | no |
@@ -338,6 +342,13 @@ contractor, for as long as the job is theirs. Its `notes` are left out for contr
 customers, and customers are not told who changed it. `warrantyUntil` is the last day of the
 warranty. A job that moves to another customer loses its equipment, but keeps its steps. A
 customer can have up to 200 pieces, and deleting the customer deletes them.
+
+A job's history is written in the same transaction as the change, with names as they were
+then, and goes away with the job. It says that the description changed, but not what it
+was. Jobs from before the history existed start with an empty one.
+
+`GET /search` asks each list's own service, so nobody finds there what the list would hide.
+Searching jobs also looks at the customer's name, except for contractors and customers.
 
 A contractor's licenses and insurance have an `expiresOn`, the last day they count, and a
 copy in the private bucket. Employees get only `expiries` (`kind`, `expiresOn`) with a

@@ -29,7 +29,7 @@ The value is fixed when the app is built.
 | `/calendar` | owner, admin, employee | Scheduled jobs by day, week, month, or as a list, for everyone or one person. Choosing an empty time starts a new job. Cancelled jobs are left out |
 | `/jobs` | logged in | Jobs (customers and contractors: their own), with search, a status filter, and pages, all kept in the address |
 | `/jobs/new` | owner, admin, employee | Create a job, and its customer if needed; `?start=` and `?end=` fill in a time picked on the calendar, and `?request=` fills it in from a work request. Warns when someone is already booked then, and can email the customer the visit time |
-| `/jobs/[id]` | logged in | One job, its checklist, equipment, photos, and notes; change its status (with a warning when steps are left), assign it and schedule it without opening the edit page, write notes and choose who sees them. Only owners and admins delete. Buttons email the customer the visit time or "on my way". Customers and contractors get a simpler page with the notes shared with them; contractors can change the status and say they are on the way |
+| `/jobs/[id]` | logged in | One job, its checklist, equipment, photos, and notes; change its status (with a warning when steps are left), assign it and schedule it without opening the edit page, write notes and choose who sees them, and look up who changed what. Only owners and admins delete. Buttons email the customer the visit time or "on my way". Customers and contractors get a simpler page with the notes shared with them; contractors can change the status and say they are on the way |
 | `/jobs/[id]/edit` | owner, admin, employee | Edit a job; only the changed fields are sent |
 | `/checklists` | owner, admin | Saved lists of steps to put on a job |
 | `/equipment` | customer | Their own equipment, to look at |
@@ -76,6 +76,9 @@ The value is fixed when the app is built.
 - `src/lib/clashes.ts`: finds jobs that book the same person at the same time
 - `src/lib/checklists.ts`: the checklist form, and what is left to tick
 - `src/lib/equipment.ts`: the equipment form, and the wording of a warranty
+- `src/lib/search.ts` and `src/components/search-box.tsx`: the search in the top bar, for owners,
+  admins, and employees
+- `src/lib/job-history.ts`: the wording of a job's history
 - `src/lib/papers.ts`: contractors' papers, and the wording of what runs out
 - `src/lib/exports.ts`: the files for the accountant and their dates
 - `src/lib/save-file.ts`: hands a file to the browser as a download

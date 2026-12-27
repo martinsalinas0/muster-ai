@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -130,6 +130,9 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   which stops a spreadsheet from running what people typed.
 - What the dashboard counts is defined once, in `modules/jobs/jobs.views.ts`, so every card opens
   a list with the same number.
+- Every change to a job goes into its history (`jobs.history.ts`), in the same transaction. Only
+  staff read it. A new way to create or change a job must record it too.
+- `modules/search` only calls the lists' own services, for lists the caller may see in full.
 - Quotes follow the same access rules as invoices, and customers may also accept or
   decline their own. Accepting creates the job in the same transaction and must name
   the `revision` that was seen. Never copy a price or the message into the job's

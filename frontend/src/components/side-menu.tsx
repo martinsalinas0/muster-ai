@@ -25,6 +25,7 @@ import {
   QuotesIcon,
   RequestsIcon,
 } from './icons';
+import { SearchBox } from './search-box';
 
 const icons = {
   home: HomeIcon,
@@ -240,6 +241,7 @@ export function StaffFrame({
             Muster
           </Link>
           <span className="min-w-0 flex-1 truncate text-right text-stone-300">{companyName}</span>
+          <SearchBox />
         </div>
       </header>
 
