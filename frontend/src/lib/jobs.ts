@@ -9,6 +9,17 @@ export const statusNames: Record<JobStatus, string> = {
   cancelled: 'Cancelled',
 };
 
+/** How often a job comes back, in the time zone it was planned in. */
+export interface Repeat {
+  every: number;
+  unit: 'week' | 'month' | 'year';
+  timeZone: string;
+}
+
+/** Such as "Every week" or "Every 3 months". */
+export const repeatText = ({ every, unit }: Pick<Repeat, 'every' | 'unit'>) =>
+  every === 1 ? `Every ${unit}` : `Every ${every} ${unit}s`;
+
 /** A job as owners and employees see it. Dates are ISO strings. */
 export interface Job {
   id: string;
@@ -26,6 +37,9 @@ export interface Job {
   serviceAddress: string | null;
   amountCents: number | null;
   completedAt: string | null;
+  repeat: Repeat | null;
+  /** The visit after this one, once this one is over. */
+  nextJobId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -42,7 +56,7 @@ export type SharedJob = Omit<Job, StaffField> &
     customerEmail?: string | null;
     customerAddress?: string | null;
   };
-type StaffField = 'amountCents' | 'customerName' | 'contractorName' | 'assignedEmployeeName';
+type StaffField = 'amountCents' | 'customerName' | 'contractorName' | 'assignedEmployeeName' | 'repeat' | 'nextJobId';
 
 /** Who does the job, or an empty string. */
 export const workersOf = (job: Pick<SharedJob, 'assignedEmployeeName' | 'contractorName'>) =>

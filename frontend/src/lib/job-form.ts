@@ -1,4 +1,4 @@
-import type { Job } from './jobs';
+import { repeatText, type Job, type Repeat } from './jobs';
 
 /** What the job form holds: the API's field names, with every value as text. */
 const FIELDS = [
@@ -12,11 +12,31 @@ const FIELDS = [
   'amountCents',
   'description',
   'status',
+  'repeat',
 ] as const;
 type FieldName = (typeof FIELDS)[number];
 export type JobValues = Record<FieldName, string>;
 
-export type JobBody = Partial<Record<FieldName, string | number | null>>;
+export type JobBody = Partial<Record<FieldName, string | number | null | Repeat>>;
+
+/** A rhythm as the form holds it, such as "3 month". Empty for a job that does not repeat. */
+const repeatValue = (repeat: Repeat | null | undefined) => (repeat ? `${repeat.every} ${repeat.unit}` : '');
+
+const RHYTHMS = ['1 week', '2 week', '1 month', '3 month', '6 month', '1 year'];
+
+/** The choices of the form, with the job's own if it is a different one. */
+export function repeatChoices(job?: Job): { value: string; label: string }[] {
+  const own = repeatValue(job?.repeat);
+  const values = own && !RHYTHMS.includes(own) ? [...RHYTHMS, own] : RHYTHMS;
+  return values.map((value) => ({ value, label: repeatText(readRepeat(value)!) }));
+}
+
+function readRepeat(value: string): Repeat | null {
+  const match = /^(\d{1,2}) (week|month|year)$/.exec(value);
+  if (!match) return null;
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  return { every: Number(match[1]), unit: match[2] as Repeat['unit'], timeZone };
+}
 
 // The API stores cents in a 32-bit integer.
 const MAX_CENTS = 2_147_483_647;
@@ -61,6 +81,7 @@ export function jobValues(job?: Job): JobValues {
     amountCents: priceText(job?.amountCents ?? null),
     description: job?.description ?? '',
     status: job?.status ?? 'new',
+    repeat: repeatValue(job?.repeat),
   };
 }
 
@@ -93,10 +114,12 @@ export function readJobForm(
   const start = time('scheduledStart');
   const end = time('scheduledEnd');
   if (start && end && new Date(end) < new Date(start)) errors.scheduledEnd = 'The end is before the start';
+  const repeat = readRepeat(values.repeat);
+  if (repeat && !start) errors.scheduledStart = 'A job that repeats needs a start';
 
   if (Object.keys(errors).length > 0) return { errors };
 
-  const all: Record<FieldName, string | number | null> = {
+  const all: Record<FieldName, string | number | null | Repeat> = {
     title: values.title,
     customerId: values.customerId,
     assignedEmployeeId: values.assignedEmployeeId || null,
@@ -107,6 +130,7 @@ export function readJobForm(
     amountCents: 'cents' in price ? price.cents : null,
     description: values.description || null,
     status: values.status,
+    repeat,
   };
   if (!job) return { body: all };
 

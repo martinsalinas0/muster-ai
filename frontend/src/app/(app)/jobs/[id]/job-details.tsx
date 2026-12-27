@@ -6,7 +6,7 @@ import { Detail, None } from '@/components/detail';
 import { UserOnly, isManager } from '@/components/gate';
 import { StatusBadge } from '@/components/status-badge';
 import { linkClass } from '@/components/ui';
-import { formatDay, formatMoney, formatSchedule, type Job } from '@/lib/jobs';
+import { formatDay, formatMoney, formatSchedule, repeatText, type Job } from '@/lib/jobs';
 import type { Kind } from '@/lib/people';
 import { WithJob } from '../with-job';
 import { JobActions } from './job-actions';
@@ -56,6 +56,19 @@ function Details({ loaded }: { loaded: Job }) {
         <Detail label="Contractor">
           <PersonLink kind="contractors" id={job.contractorId} name={job.contractorName} />
         </Detail>
+        {(job.repeat || job.nextJobId) && (
+          <Detail label="Repeats">
+            {job.repeat ? repeatText(job.repeat) : 'Yes'}
+            {job.nextJobId && (
+              <>
+                {', '}
+                <Link href={`/jobs/${job.nextJobId}`} className={linkClass}>
+                  next job
+                </Link>
+              </>
+            )}
+          </Detail>
+        )}
         <Detail label="Created">{formatDay(job.createdAt)}</Detail>
         {job.completedAt && <Detail label="Completed">{formatDay(job.completedAt)}</Detail>}
       </dl>

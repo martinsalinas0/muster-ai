@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromLocalInput, jobValues, parsePrice, priceText, readJobForm, toLocalInput } from '../src/lib/job-form';
+import { fromLocalInput, jobValues, parsePrice, priceText, readJobForm, repeatChoices, toLocalInput } from '../src/lib/job-form';
 import type { Job } from '../src/lib/jobs';
 
 const job: Job = {
@@ -18,6 +18,8 @@ const job: Job = {
   serviceAddress: '1 Main St',
   amountCents: 2000,
   completedAt: null,
+  repeat: null,
+  nextJobId: null,
   createdAt: '2027-01-01T00:00:00.000Z',
   updatedAt: '2027-01-01T00:00:00.000Z',
 };
@@ -76,6 +78,7 @@ describe('a new job', () => {
         amountCents: null,
         description: null,
         status: 'new',
+        repeat: null,
       },
     });
   });
@@ -105,5 +108,36 @@ describe('editing a job', () => {
   it('refuses an end before the start, counting hidden seconds', () => {
     expect(edit({ scheduledEnd: toLocalInput('2027-01-05T15:00:00.000Z') })).toHaveProperty('errors.scheduledEnd');
     expect(edit({ scheduledEnd: toLocalInput('2027-01-05T15:01:00.000Z') })).toHaveProperty('body.scheduledEnd');
+  });
+});
+
+describe('a job that repeats', () => {
+  const quarterly: Job = { ...job, repeat: { every: 3, unit: 'month', timeZone: 'America/Chicago' } };
+
+  it('is read with the time zone of the device', () => {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(edit({ repeat: '2 week' })).toEqual({ body: { repeat: { every: 2, unit: 'week', timeZone } } });
+  });
+
+  it('is left alone when unchanged, and stopped with null', () => {
+    expect(readJobForm(jobValues(quarterly), quarterly)).toEqual({ body: {} });
+    expect(readJobForm({ ...jobValues(quarterly), repeat: '' }, quarterly)).toEqual({ body: { repeat: null } });
+  });
+
+  it('needs a start', () => {
+    expect(edit({ repeat: '1 week', scheduledStart: '', scheduledEnd: '' })).toHaveProperty('errors.scheduledStart');
+  });
+
+  it('offers the usual rhythms, and its own', () => {
+    expect(repeatChoices().map((c) => c.label)).toEqual([
+      'Every week',
+      'Every 2 weeks',
+      'Every month',
+      'Every 3 months',
+      'Every 6 months',
+      'Every year',
+    ]);
+    const own = repeatChoices({ ...job, repeat: { every: 5, unit: 'week', timeZone: 'UTC' } });
+    expect(own.at(-1)).toEqual({ value: '5 week', label: 'Every 5 weeks' });
   });
 });

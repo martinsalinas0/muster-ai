@@ -12,9 +12,11 @@ import * as photos from '../photos/photos.repo.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
 import * as repo from './jobs.repo.ts';
 import {
+  REPEAT_ERROR,
   SCHEDULE_ERROR,
   isValidSchedule,
   type CreateJobInput,
+  type JobStatus,
   type ListJobsInput,
   type UpdateJobInput,
 } from './jobs.schemas.ts';
@@ -25,6 +27,13 @@ export function jobVisibility(auth: AuthContext, scope: Scope): repo.Visibility 
   if (auth.role !== 'customer' && auth.role !== 'contractor') throw forbidden();
   return { own: { as: auth.role, userId: auth.userId } };
 }
+
+/** How a job repeats is for staff. */
+function withoutRepeat({ repeat: _, nextJobId: _next, ...job }: repo.Job) {
+  return job;
+}
+
+const isOver = (status: JobStatus) => status === 'completed' || status === 'cancelled';
 
 /**
  * What the caller may see of these jobs. Owners and employees see everything.
@@ -40,7 +49,7 @@ async function present(db: Queryable, auth: AuthContext, jobs: repo.Job[]) {
     const customer = find(job.customerId);
     const customerName = customer?.name ?? null;
     if (access) {
-      const { amountCents: _, ...visible } = job;
+      const { amountCents: _, ...visible } = withoutRepeat(job);
       return {
         ...visible,
         customerName,
@@ -53,7 +62,7 @@ async function present(db: Queryable, auth: AuthContext, jobs: repo.Job[]) {
       contractorName: find(job.contractorId)?.name ?? null,
       assignedEmployeeName: find(job.assignedEmployeeId)?.name ?? null,
     };
-    return auth.role === 'customer' ? { ...job, ...workers } : { ...job, customerName, ...workers };
+    return auth.role === 'customer' ? { ...withoutRepeat(job), ...workers } : { ...job, customerName, ...workers };
   });
 }
 
@@ -128,9 +137,11 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
         serviceAddress: input.serviceAddress ?? null,
         amountCents: input.amountCents ?? null,
         completedAt: status === 'completed' ? new Date() : null,
+        repeat: input.repeat ?? null,
       });
       if (!(await photos.attach(client, auth.companyId, job, profilePhotoIds))) throw invalidReference('profilePhotoIds');
-      return presentOne(client, auth, job);
+      const next = isOver(status) ? await repo.createNext(client, auth.companyId, job.id) : undefined;
+      return presentOne(client, auth, next ?? job);
     });
   } catch (err) {
     throw mapReferenceError(err);
@@ -154,12 +165,22 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
       const end = input.scheduledEnd === undefined ? job.scheduledEnd : input.scheduledEnd;
       if (!isValidSchedule(start, end)) throw validationError([{ path: 'scheduledEnd', message: SCHEDULE_ERROR }]);
 
+      if ((input.repeat === undefined ? job.repeat : input.repeat) && !start) {
+        throw validationError([{ path: 'scheduledStart', message: REPEAT_ERROR }]);
+      }
+      if (input.repeat !== undefined && job.nextJobId) {
+        throw conflict('The next job was already created. Change how that one repeats');
+      }
+
       await checkReferences(client, auth.companyId, input);
       await checkAssignees(client, auth.companyId, input, job);
       const updated = await repo.update(client, auth.companyId, id, { ...input, ...completionChange(job, input) });
       if (!updated) throw notFound('Job');
       if (updated.customerId !== job.customerId) await photos.hideFromNewCustomer(client, auth.companyId, id);
-      return presentOne(client, auth, updated);
+      // Only when the visit ends, so that deleting the next one really stops the repeating.
+      const ends = isOver(updated.status) && (!isOver(job.status) || Boolean(input.repeat));
+      const next = ends ? await repo.createNext(client, auth.companyId, id) : undefined;
+      return presentOne(client, auth, next ?? updated);
     });
   } catch (err) {
     throw mapReferenceError(err);

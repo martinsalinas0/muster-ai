@@ -8,7 +8,7 @@ import { ProfilePhotoChoice } from '@/components/photo-choice';
 import { Button, Field, FormError, Select, TextArea, buttonClass, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { calendarHref, type Slot } from '@/lib/calendar';
-import { jobValues, readJobForm } from '@/lib/job-form';
+import { jobValues, readJobForm, repeatChoices } from '@/lib/job-form';
 import { JOB_STATUSES, statusNames, type Job } from '@/lib/jobs';
 import { addressOf, canAdd, type Person } from '@/lib/people';
 import { isManager } from '@/lib/roles';
@@ -156,6 +156,24 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
             ))}
           </Select>
         </div>
+        {job?.nextJobId ? (
+          <input type="hidden" name="repeat" value={initial.repeat} />
+        ) : (
+          <Select
+            label="Repeats"
+            name="repeat"
+            defaultValue={initial.repeat}
+            hint="When this job is completed or cancelled, the next one is created with the same details."
+            error={form.fields.repeat}
+          >
+            <option value="">Does not repeat</option>
+            {repeatChoices(job).map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        )}
         <TextArea
           label="Description"
           name="description"

@@ -2,7 +2,7 @@ import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
-import type { JobStatus, ListJobsInput, UpdateJobInput } from './jobs.schemas.ts';
+import type { JobStatus, ListJobsInput, Repeat, UpdateJobInput } from './jobs.schemas.ts';
 
 interface JobRow {
   id: string;
@@ -17,6 +17,10 @@ interface JobRow {
   service_address: string | null;
   amount_cents: number | null;
   completed_at: Date | null;
+  repeat_every: number | null;
+  repeat_unit: Repeat['unit'] | null;
+  repeat_time_zone: string | null;
+  next_job_id: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -34,12 +38,16 @@ export interface Job {
   serviceAddress: string | null;
   amountCents: number | null;
   completedAt: Date | null;
+  repeat: Repeat | null;
+  /** The visit after this one, once this one is over. */
+  nextJobId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
 const COLUMNS = `id, customer_id, contractor_id, assigned_employee_id, title, description, status,
-  scheduled_start, scheduled_end, service_address, amount_cents, completed_at, created_at, updated_at`;
+  scheduled_start, scheduled_end, service_address, amount_cents, completed_at,
+  repeat_every, repeat_unit, repeat_time_zone, next_job_id, created_at, updated_at`;
 
 const UPDATABLE: Record<string, string> = {
   customerId: 'customer_id',
@@ -53,7 +61,16 @@ const UPDATABLE: Record<string, string> = {
   serviceAddress: 'service_address',
   amountCents: 'amount_cents',
   completedAt: 'completed_at',
+  repeatEvery: 'repeat_every',
+  repeatUnit: 'repeat_unit',
+  repeatTimeZone: 'repeat_time_zone',
 };
+
+const repeatColumns = (repeat: Repeat | null) => ({
+  repeatEvery: repeat?.every ?? null,
+  repeatUnit: repeat?.unit ?? null,
+  repeatTimeZone: repeat?.timeZone ?? null,
+});
 
 /** Foreign keys on jobs, by the request field they guard. */
 export const REFERENCE_CONSTRAINTS = {
@@ -75,6 +92,11 @@ const toJob = (r: JobRow): Job => ({
   serviceAddress: r.service_address,
   amountCents: r.amount_cents,
   completedAt: r.completed_at,
+  repeat:
+    r.repeat_every && r.repeat_unit && r.repeat_time_zone
+      ? { every: r.repeat_every, unit: r.repeat_unit, timeZone: r.repeat_time_zone }
+      : null,
+  nextJobId: r.next_job_id,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -153,15 +175,16 @@ export async function findById(
 export async function insert(
   db: Queryable,
   companyId: string,
-  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt'>,
+  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'nextJobId'>,
 ): Promise<Job> {
   const { rows } = await tenantQuery<JobRow>(
     db,
     companyId,
     `INSERT INTO jobs
        (company_id, customer_id, contractor_id, assigned_employee_id, title, description, status,
-        scheduled_start, scheduled_end, service_address, amount_cents, completed_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        scheduled_start, scheduled_end, service_address, amount_cents, completed_at,
+        repeat_every, repeat_unit, repeat_time_zone)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      RETURNING ${COLUMNS}`,
     [
       j.customerId,
@@ -175,6 +198,7 @@ export async function insert(
       j.serviceAddress,
       j.amountCents,
       j.completedAt,
+      ...Object.values(repeatColumns(j.repeat)),
     ],
   );
   return toJob(rows[0]!);
@@ -186,7 +210,9 @@ export async function update(
   id: string,
   input: UpdateJobInput & { completedAt?: Date | null },
 ): Promise<Job | undefined> {
-  const { clause, values } = buildSet(UPDATABLE, input, 3);
+  const { repeat, ...fields } = input;
+  const changes = { ...fields, ...(repeat !== undefined && repeatColumns(repeat)) };
+  const { clause, values } = buildSet(UPDATABLE, changes, 3);
   const { rows } = await tenantQuery<JobRow>(
     db,
     companyId,
@@ -194,6 +220,61 @@ export async function update(
     [id, ...values],
   );
   return rows[0] ? toJob(rows[0]) : undefined;
+}
+
+// Enough to find a coming date for a weekly job that was left open for years.
+const MAX_STEPS = 1000;
+
+/**
+ * Creates the visit after a repeating job: the same work for the same people,
+ * at the first coming date in its rhythm, counted from the job's own start. A
+ * visit on the 31st therefore moves to the last day of a shorter month and stays
+ * on that day. Anyone deactivated is left out. Returns the job as it is then, or undefined if there was nothing to do.
+ */
+export async function createNext(db: Queryable, companyId: string, id: string): Promise<Job | undefined> {
+  const next = await tenantQuery<{ id: string }>(
+    db,
+    companyId,
+    `INSERT INTO jobs
+       (company_id, customer_id, contractor_id, assigned_employee_id, title, description, status,
+        scheduled_start, scheduled_end, service_address, amount_cents, repeat_every, repeat_unit, repeat_time_zone)
+     SELECT j.company_id, j.customer_id,
+        (SELECT k.id FROM contractors k WHERE k.company_id = $1 AND k.id = j.contractor_id AND k.is_active),
+        (SELECT e.id FROM employees e WHERE e.company_id = $1 AND e.id = j.assigned_employee_id AND e.is_active),
+        j.title, j.description, 'scheduled',
+        n.start, n.start + (j.scheduled_end - j.scheduled_start), j.service_address, j.amount_cents,
+        j.repeat_every, j.repeat_unit, j.repeat_time_zone
+     FROM jobs j
+     CROSS JOIN LATERAL (
+       SELECT s.start
+       FROM generate_series(1, ${MAX_STEPS}) AS step
+       CROSS JOIN LATERAL (
+         SELECT ((j.scheduled_start AT TIME ZONE j.repeat_time_zone)
+           + step * j.repeat_every * ('1 ' || j.repeat_unit)::interval) AT TIME ZONE j.repeat_time_zone AS start
+       ) s
+       WHERE s.start > now()
+       ORDER BY step LIMIT 1
+     ) n
+     WHERE j.company_id = $1 AND j.id = $2 AND j.repeat_every IS NOT NULL AND j.next_job_id IS NULL
+     RETURNING id`,
+    [id],
+  );
+  const nextId = next.rows[0]?.id;
+  if (!nextId) return undefined;
+  await tenantQuery(
+    db,
+    companyId,
+    `INSERT INTO job_profile_photos (company_id, job_id, photo_id)
+     SELECT company_id, $3::uuid, photo_id FROM job_profile_photos WHERE company_id = $1 AND job_id = $2`,
+    [id, nextId],
+  );
+  const { rows } = await tenantQuery<JobRow>(
+    db,
+    companyId,
+    `UPDATE jobs SET next_job_id = $3 WHERE company_id = $1 AND id = $2 RETURNING ${COLUMNS}`,
+    [id, nextId],
+  );
+  return toJob(rows[0]!);
 }
 
 export interface PersonOnJob {

@@ -131,6 +131,8 @@ describe('jobs CRUD (owner)', () => {
       serviceAddress: null,
       amountCents: null,
       completedAt: null,
+      repeat: null,
+      nextJobId: null,
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });

@@ -245,6 +245,14 @@ cleared when it is reopened. Dates are ISO 8601 with a timezone. A job that
 refers to a customer, contractor, or employee that does not exist in the
 company is refused with 422 `INVALID_REFERENCE`.
 
+A job can repeat: `repeat` is `{ every, unit, timeZone }`, with `unit` `week`, `month`, or
+`year`, and needs a `scheduledStart`. Completing or cancelling the job creates the next
+one, with the same details, attached profile photos, and time of day, at the first coming
+date in that rhythm; `nextJobId` then points to it. Nothing runs in the background, so only
+one coming visit exists at a time. A visit on the 31st
+moves to an earlier day in a shorter month, and stays there. To stop, set `repeat` to `null` or delete the coming job.
+Customers and contractors are not told that a job repeats.
+
 Customers and contractors see only their own jobs. `amountCents` is omitted for
 contractors. The people on a job come with it, depending on who asks: owners and
 employees get `customerName`, `contractorName`, and `assignedEmployeeName`; a
