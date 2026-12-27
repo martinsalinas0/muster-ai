@@ -58,6 +58,9 @@ const PERMISSIONS = {
   // Choosing which profile photos the people on a job see.
   'job_photos:attach': { owner: 'all', admin: 'all' },
 
+  // Services and parts with their usual prices, for invoices and quotes.
+  'price_list:manage': { owner: 'all', admin: 'all' },
+
   // "own" here means the customer's invoices, once sent. Employees have no access.
   'invoices:read': { owner: 'all', admin: 'all', customer: 'own' },
   'invoices:create': { owner: 'all', admin: 'all' },

@@ -2,6 +2,7 @@ import type { User } from './api';
 import { INVOICE_STATUSES, invoiceStatusNames, invoicesHref } from './invoices';
 import { JOB_STATUSES, jobQuery, statusNames } from './jobs';
 import { KINDS } from './people';
+import { PRICE_LISTS } from './price-list';
 import { QUOTE_STATUSES, quoteStatusNames, quotesHref } from './quotes';
 import { seesInvoices } from './roles';
 
@@ -11,7 +12,7 @@ export interface MenuLink {
 }
 
 export interface Category extends MenuLink {
-  id: 'home' | 'calendar' | 'jobs' | 'quotes' | 'invoices' | 'people';
+  id: 'home' | 'calendar' | 'jobs' | 'quotes' | 'invoices' | 'prices' | 'people';
   /** Empty when the category is a plain link. */
   links: MenuLink[];
   /** The links show one list by status, instead of each being its own section. */
@@ -53,6 +54,12 @@ export function staffMenu(user: User): Category[] {
         { href: '/invoices', label: 'All' },
         ...INVOICE_STATUSES.map((status) => ({ href: invoicesHref({ status }), label: invoiceStatusNames[status] })),
       ],
+    },
+    {
+      id: 'prices',
+      label: 'Price list',
+      href: '/price-list/services',
+      links: Object.entries(PRICE_LISTS).map(([list, { title }]) => ({ href: `/price-list/${list}`, label: title })),
     },
   ];
   return [
