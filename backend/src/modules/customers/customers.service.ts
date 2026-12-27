@@ -5,6 +5,8 @@ import { conflict, notFound } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { hashPassword } from '../../lib/passwords.ts';
 import { insertUser } from '../auth/auth.repo.ts';
+import type { CustomerAccess } from '../customer-access/customer-access.repo.ts';
+import { customerAccessOf } from '../customer-access/customer-access.service.ts';
 import { customerHasInvoices } from '../invoices/invoices.repo.ts';
 import { customerHasQuotes } from '../quotes/quotes.repo.ts';
 import { deleteUser, isForeignKeyViolation, isUniqueViolation, renameUser } from '../users/users.repo.ts';
@@ -14,17 +16,29 @@ import type { CreateCustomerInput, ListCustomersInput, UpdateCustomerInput } fro
 const visibility = (auth: AuthContext, scope: Scope): repo.Visibility =>
   scope === 'own' ? { onlyUserId: auth.userId } : {};
 
-/** Notes are internal to the company: a customer never sees their own. */
-function present(customer: repo.Customer, scope: Scope): Omit<repo.Customer, 'notes'> {
-  if (scope === 'all') return customer;
-  const { notes: _, ...visible } = customer;
-  return visible;
+// Notes are internal to the company: a customer never sees their own.
+const OWN_RECORD: CustomerAccess = { phone: true, email: true, address: true, notes: false };
+
+const accessFor = async (auth: AuthContext, scope: Scope) =>
+  scope === 'own' ? OWN_RECORD : customerAccessOf(pool, auth);
+
+/** Leaves out what the caller may not see, so that it differs from a field that is empty. */
+function present(customer: repo.Customer, access: CustomerAccess) {
+  const { phone, email, addressLine1, addressLine2, city, state, postalCode, notes, ...always } = customer;
+  return {
+    ...always,
+    ...(access.phone && { phone }),
+    ...(access.email && { email }),
+    ...(access.address && { addressLine1, addressLine2, city, state, postalCode }),
+    ...(access.notes && { notes }),
+  };
 }
 
 export async function list(auth: AuthContext, scope: Scope, q: ListCustomersInput) {
-  const { items, total } = await repo.list(pool, auth.companyId, q, visibility(auth, scope));
+  const access = await accessFor(auth, scope);
+  const { items, total } = await repo.list(pool, auth.companyId, q, visibility(auth, scope), access);
   return paginated(
-    items.map((c) => present(c, scope)),
+    items.map((c) => present(c, access)),
     q,
     total,
   );
@@ -33,7 +47,7 @@ export async function list(auth: AuthContext, scope: Scope, q: ListCustomersInpu
 export async function get(auth: AuthContext, scope: Scope, id: string) {
   const customer = await repo.findById(pool, auth.companyId, id, visibility(auth, scope));
   if (!customer) throw notFound('Customer');
-  return present(customer, scope);
+  return present(customer, await accessFor(auth, scope));
 }
 
 /** Creates a customer, optionally with a customer login, in one transaction. */

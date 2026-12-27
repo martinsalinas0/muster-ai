@@ -201,6 +201,8 @@ export interface PersonOnJob {
   name: string;
   /** Only read for customers. */
   phone: string | null;
+  email: string | null;
+  address: string | null;
 }
 
 /** The customers, contractors, and employees on the given jobs, by id. */
@@ -214,11 +216,13 @@ export async function findPeople(
   const { rows } = await tenantQuery<PersonOnJob>(
     db,
     companyId,
-    `SELECT id, name, phone FROM customers WHERE company_id = $1 AND id = ANY($2::uuid[])
+    `SELECT id, name, phone, email,
+            NULLIF(concat_ws(', ', address_line1, address_line2, city, NULLIF(concat_ws(' ', state, postal_code), '')), '') AS address
+     FROM customers WHERE company_id = $1 AND id = ANY($2::uuid[])
      UNION ALL
-     SELECT id, name, NULL FROM contractors WHERE company_id = $1 AND id = ANY($3::uuid[])
+     SELECT id, name, NULL, NULL, NULL FROM contractors WHERE company_id = $1 AND id = ANY($3::uuid[])
      UNION ALL
-     SELECT id, name, NULL FROM employees WHERE company_id = $1 AND id = ANY($4::uuid[])`,
+     SELECT id, name, NULL, NULL, NULL FROM employees WHERE company_id = $1 AND id = ANY($4::uuid[])`,
     [ids((j) => j.customerId), ids((j) => j.contractorId), ids((j) => j.assignedEmployeeId)],
   );
   return new Map(rows.map((r) => [r.id, r]));

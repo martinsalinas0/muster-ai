@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { User } from '@/lib/api';
 import { currentCategory, currentLink, readMenuState, staffMenu, type Category, type MenuState } from '@/lib/menu';
+import { isManager } from '@/lib/roles';
 import {
   AccountIcon,
   CalendarIcon,
@@ -17,6 +18,7 @@ import {
   LogOutIcon,
   MenuIcon,
   PeopleIcon,
+  PermissionsIcon,
   QuotesIcon,
 } from './icons';
 
@@ -33,6 +35,9 @@ const icons = {
 const outline = 'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-brand';
 const row = `flex min-h-11 w-full cursor-pointer items-center gap-3 border-l-4 px-4 text-left font-semibold hover:bg-white/10 ${outline}`;
 const marker = (here: boolean) => (here ? 'border-brand bg-white/10' : 'border-transparent');
+
+const ACCOUNT = { href: '/account', label: 'Account', Icon: AccountIcon };
+const PERMISSIONS = { href: '/permissions', label: 'Permissions', Icon: PermissionsIcon };
 
 const STORAGE_KEY = 'muster-menu';
 
@@ -63,6 +68,8 @@ interface Leaving {
 
 interface MenuProps extends Leaving {
   menu: Category[];
+  /** The links at the bottom. */
+  settings: (typeof ACCOUNT)[];
   open: string[];
   onToggle: (id: string) => void;
   /** Icons only. */
@@ -71,12 +78,11 @@ interface MenuProps extends Leaving {
   onChoose?: () => void;
 }
 
-function MenuBody({ menu, open, onToggle, collapsed = false, onChoose, onLeave, leaving }: MenuProps) {
+function MenuBody({ menu, settings, open, onToggle, collapsed = false, onChoose, onLeave, leaving }: MenuProps) {
   const pathname = usePathname();
   const status = useSearchParams().get('status');
   const listId = useId();
   const here = currentCategory(menu, pathname);
-  const onAccount = pathname === '/account';
 
   return (
     <>
@@ -140,16 +146,19 @@ function MenuBody({ menu, open, onToggle, collapsed = false, onChoose, onLeave, 
         </ul>
       </nav>
       <div className="border-t border-stone-600 py-2">
-        <Link
-          href="/account"
-          onClick={onChoose}
-          title={collapsed ? 'Account' : undefined}
-          aria-current={onAccount ? 'page' : undefined}
-          className={`${row} ${marker(onAccount)}`}
-        >
-          <AccountIcon />
-          <span className={collapsed ? 'sr-only' : ''}>Account</span>
-        </Link>
+        {settings.map(({ href, label, Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            onClick={onChoose}
+            title={collapsed ? label : undefined}
+            aria-current={pathname === href ? 'page' : undefined}
+            className={`${row} ${marker(pathname === href)}`}
+          >
+            <Icon />
+            <span className={collapsed ? 'sr-only' : ''}>{label}</span>
+          </Link>
+        ))}
         <button
           type="button"
           onClick={() => {
@@ -196,6 +205,7 @@ export function StaffFrame({
 
   const shared = {
     menu,
+    settings: isManager(user) ? [PERMISSIONS, ACCOUNT] : [ACCOUNT],
     open,
     onToggle: (id: string) =>
       change((now) => ({

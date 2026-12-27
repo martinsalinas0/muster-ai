@@ -39,6 +39,7 @@ export const AccountIcon = icon(
     <path d="M6 18.5c1-2.5 3-3.5 6-3.5s5 1 6 3.5" />
   </>,
 );
+export const PermissionsIcon = icon(<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5" />);
 export const LogOutIcon = icon(<path d="M10 3H4v18h6M9 12h12M17 8l4 4-4 4" />);
 export const ChevronIcon = icon(<path d="M9 5l7 7-7 7" />);
 export const MenuIcon = icon(<path d="M3 6h18M3 12h18M3 18h18" />);

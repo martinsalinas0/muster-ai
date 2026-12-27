@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, quotes, invoices, people, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, quotes, invoices, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -92,10 +92,15 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   notes and contractors only `visible_to_contractor` ones, on their own jobs.
   Filter in SQL so totals do not reveal hidden notes.
 - Never return a job's `amountCents` to a contractor. About the people on their
-  own jobs, a contractor gets only the customer's name and phone, and a customer
-  only the names of the assigned employee and contractor.
-- An admin is an employee with the role `admin`: everything an owner can do except
-  employees, other people's logins, the company's settings, and choosing admins.
+  own jobs, a contractor gets only the customer's name and what is switched on for
+  contractors, and a customer only the names of the assigned employee and contractor.
+- Owners and admins choose which parts of a customer (phone, email, address, notes)
+  employees and contractors see, in `modules/customer-access`. Any answer with a
+  customer's details goes through `customerAccessOf`: leave out hidden parts, never search
+  them. Contractors never get notes.
+- An admin is an employee with the role `admin`: everything an owner can do except change
+  or delete employees, other people's logins, the company's settings, and choosing admins.
+- Only owners and admins add customers, contractors, and employees.
 - Invoices are for owners and admins. Customers see only their own, never a draft; employees
   and contractors none. Only drafts can be deleted; a sent invoice is voided. The
   server works out all totals and numbers; never accept them from a request.

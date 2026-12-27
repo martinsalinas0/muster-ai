@@ -41,9 +41,25 @@ function Details({ loaded, role }: { loaded: SharedJob; role: User['role'] }) {
         {role === 'contractor' ? (
           <>
             <Detail label="Customer">{job.customerName ?? <None>Unknown</None>}</Detail>
-            <Detail label="Customer phone">
-              {job.customerPhone ? <PhoneLink phone={job.customerPhone} /> : <None>None</None>}
-            </Detail>
+            {job.customerPhone !== undefined && (
+              <Detail label="Customer phone">
+                {job.customerPhone ? <PhoneLink phone={job.customerPhone} /> : <None>None</None>}
+              </Detail>
+            )}
+            {job.customerEmail !== undefined && (
+              <Detail label="Customer email">
+                {job.customerEmail ? (
+                  <a href={`mailto:${encodeURIComponent(job.customerEmail)}`} className={linkClass}>
+                    {job.customerEmail}
+                  </a>
+                ) : (
+                  <None>None</None>
+                )}
+              </Detail>
+            )}
+            {job.customerAddress !== undefined && (
+              <Detail label="Customer address">{job.customerAddress ?? <None>None</None>}</Detail>
+            )}
           </>
         ) : (
           <>

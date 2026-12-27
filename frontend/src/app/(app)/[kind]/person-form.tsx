@@ -7,7 +7,7 @@ import { Redirect, UserOnly } from '@/components/gate';
 import { Button, Checkbox, Field, FormError, TextArea, buttonClass } from '@/components/ui';
 import { WithRecord } from '@/components/with-record';
 import { api } from '@/lib/api';
-import { KINDS, canManage, readPersonForm, type Kind, type Person } from '@/lib/people';
+import { KINDS, canAdd, canManage, readPersonForm, type Kind, type Person } from '@/lib/people';
 import { useForm } from '@/lib/use-form';
 import { LoginFields } from './login-fields';
 
@@ -17,7 +17,7 @@ export function PersonFormPage({ kind, id }: { kind: Kind; id?: string }) {
   return (
     <UserOnly>
       {({ user }) => {
-        if (!canManage(user, kind)) return <Redirect to={id ? `/${kind}/${id}` : `/${kind}`} />;
+        if (!(id ? canManage(user, kind) : canAdd(user))) return <Redirect to={id ? `/${kind}/${id}` : `/${kind}`} />;
         if (!id) return <PersonForm kind={kind} />;
         return (
           <WithRecord<Person>

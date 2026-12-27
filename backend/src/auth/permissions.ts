@@ -15,12 +15,15 @@ const PERMISSIONS = {
   'dashboard:read_money': { owner: 'all', admin: 'all' },
 
   'customers:read': { owner: 'all', admin: 'all', employee: 'all', customer: 'own' },
-  'customers:create': { owner: 'all', admin: 'all', employee: 'all' },
-  'customers:update': { owner: 'all', admin: 'all', employee: 'all' },
+  'customers:create': { owner: 'all', admin: 'all' },
+  'customers:update': { owner: 'all', admin: 'all' },
   'customers:delete': { owner: 'all', admin: 'all' },
 
+  // Which parts of a customer employees and contractors see, besides the name.
+  'customer_access:manage': { owner: 'all', admin: 'all' },
+
   'employees:read': { owner: 'all', admin: 'all', employee: 'all' },
-  'employees:create': { owner: 'all' },
+  'employees:create': { owner: 'all', admin: 'all' },
   'employees:update': { owner: 'all' },
   'employees:delete': { owner: 'all' },
   // Makes an employee an admin, or an employee again.

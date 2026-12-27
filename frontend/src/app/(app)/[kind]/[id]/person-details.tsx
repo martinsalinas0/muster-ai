@@ -49,29 +49,27 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
             <Actions kind={kind} person={person} canDelete={isManager(user)} onChanged={setPerson} />
           )}
           <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2">
-            <Detail label="Phone">
-              {person.phone ? (
-                <PhoneLink phone={person.phone} />
-              ) : (
-                <None>None</None>
-              )}
-            </Detail>
-            <Detail label="Email">
-              {person.email ? (
-                <a href={`mailto:${encodeURIComponent(person.email)}`} className={linkClass}>
-                  {person.email}
-                </a>
-              ) : (
-                <None>None</None>
-              )}
-            </Detail>
-            {kind === 'customers' && <Detail label="Address">{address || <None>None</None>}</Detail>}
+            {person.phone !== undefined && (
+              <Detail label="Phone">{person.phone ? <PhoneLink phone={person.phone} /> : <None>None</None>}</Detail>
+            )}
+            {person.email !== undefined && (
+              <Detail label="Email">
+                {person.email ? (
+                  <a href={`mailto:${encodeURIComponent(person.email)}`} className={linkClass}>
+                    {person.email}
+                  </a>
+                ) : (
+                  <None>None</None>
+                )}
+              </Detail>
+            )}
+            {person.addressLine1 !== undefined && <Detail label="Address">{address || <None>None</None>}</Detail>}
             {kind === 'employees' && <Detail label="Job title">{person.jobTitle ?? <None>None</None>}</Detail>}
             {kind === 'employees' && <Detail label="Access">{person.role === 'admin' ? 'Admin' : 'Employee'}</Detail>}
             {kind === 'contractors' && <Detail label="Trade">{person.trade ?? <None>None</None>}</Detail>}
             {person.createdAt && <Detail label="Added">{formatDay(person.createdAt)}</Detail>}
           </dl>
-          {kind !== 'employees' && (
+          {person.notes !== undefined && (
             <>
               <h2 className="mt-8 text-2xl">Notes</h2>
               <p className="text-stone-600">Only your company sees these.</p>

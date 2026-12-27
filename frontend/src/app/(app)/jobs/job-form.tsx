@@ -9,7 +9,8 @@ import { ApiError, api } from '@/lib/api';
 import { calendarHref, type Slot } from '@/lib/calendar';
 import { jobValues, readJobForm } from '@/lib/job-form';
 import { JOB_STATUSES, statusNames, type Job } from '@/lib/jobs';
-import { addressOf, type Person } from '@/lib/people';
+import { addressOf, canAdd, type Person } from '@/lib/people';
+import { useSession } from '@/lib/session';
 import { useForm } from '@/lib/use-form';
 import { AddCustomer } from './add-customer';
 
@@ -20,6 +21,7 @@ const person = (id?: string | null, name?: string | null): Person | null => (id 
 /** Creates a job, perhaps at a time picked on the calendar, or edits the given one. */
 export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
   const router = useRouter();
+  const { state } = useSession();
   const element = useRef<HTMLFormElement>(null);
   const [initial] = useState(() => ({ ...jobValues(job), ...(slot && { ...slot, status: 'scheduled' }) }));
   const [customer, setCustomer] = useState(() => person(job?.customerId, job?.customerName));
@@ -71,9 +73,11 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
             required
             error={form.fields.customerId}
           />
-          <button type="button" onClick={() => setAdding(true)} className={`mt-2 cursor-pointer ${linkClass}`}>
-            Add a new customer
-          </button>
+          {state.status === 'user' && canAdd(state.user) && (
+            <button type="button" onClick={() => setAdding(true)} className={`mt-2 cursor-pointer ${linkClass}`}>
+              Add a new customer
+            </button>
+          )}
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <PersonPicker

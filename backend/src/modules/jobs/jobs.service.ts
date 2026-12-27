@@ -5,6 +5,7 @@ import type { Scope } from '../../auth/permissions.ts';
 import { conflict, forbidden, invalidReference, notFound, validationError } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { findById as findContractor } from '../contractors/contractors.repo.ts';
+import { customerAccessOf } from '../customer-access/customer-access.service.ts';
 import { findById as findEmployee } from '../employees/employees.repo.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
 import * as repo from './jobs.repo.ts';
@@ -26,18 +27,25 @@ export function jobVisibility(auth: AuthContext, scope: Scope): repo.Visibility 
 /**
  * What the caller may see of these jobs. Owners and employees see everything.
  * A contractor never sees the amount, which is what the customer pays, but
- * gets the customer's name and phone. A customer gets the names, and nothing
- * else, of who is coming.
+ * gets the customer's name and what the company has switched on for contractors.
+ * A customer gets the names, and nothing else, of who is coming.
  */
 async function present(db: Queryable, auth: AuthContext, jobs: repo.Job[]) {
   const people = await repo.findPeople(db, auth.companyId, jobs);
+  const access = auth.role === 'contractor' ? await customerAccessOf(db, auth) : null;
   const find = (id: string | null) => (id ? people.get(id) : undefined);
   return jobs.map((job) => {
     const customer = find(job.customerId);
     const customerName = customer?.name ?? null;
-    if (auth.role === 'contractor') {
+    if (access) {
       const { amountCents: _, ...visible } = job;
-      return { ...visible, customerName, customerPhone: customer?.phone ?? null };
+      return {
+        ...visible,
+        customerName,
+        ...(access.phone && { customerPhone: customer?.phone ?? null }),
+        ...(access.email && { customerEmail: customer?.email ?? null }),
+        ...(access.address && { customerAddress: customer?.address ?? null }),
+      };
     }
     const workers = {
       contractorName: find(job.contractorId)?.name ?? null,

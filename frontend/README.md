@@ -40,8 +40,9 @@ The value is fixed when the app is built.
 | `/quotes/[id]` | owner, admin, customer | One quote, ready to print. Customers accept or decline it; owners and admins email it, record an answer, make an invoice from it, or delete a draft |
 | `/quotes/[id]/edit` | owner, admin | Edit a quote that is not accepted |
 | `/customers`, `/employees`, `/contractors` | owner, admin, employee | Lists with search and pages |
-| `/customers/[id]` and so on | owner, admin, employee | One person. Owners also manage their login, deactivate, delete, and choose admins |
-| `/customers/new`, `/customers/[id]/edit` and so on | owner; admin except for employees; employee for customers | Add or edit a person |
+| `/customers/[id]` and so on | owner, admin, employee | One person. Employees see only what is switched on for them about customers. Owners also manage their login, deactivate, delete, and choose admins |
+| `/customers/new`, `/customers/[id]/edit` and so on | owner, admin (only owners edit employees) | Add or edit a person |
+| `/permissions` | owner, admin | Choose what employees and contractors see of customers besides the name |
 | `/account` | logged in | Change your own login email and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers |
 | `/signup` | logged out | Create a company and its owner |
 | `/login` | logged out | Log in |

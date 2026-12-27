@@ -1,9 +1,13 @@
 import type { User } from './api';
+import { isManager } from './roles';
 
 /** The three kinds of people, by the address of their pages and their API. */
 export type Kind = 'customers' | 'employees' | 'contractors';
 
-/** A customer, employee, or contractor. Which fields exist depends on the kind. */
+/**
+ * A customer, employee, or contractor. Which fields exist depends on the kind and,
+ * for customers, on what the reader may see: a hidden field is missing, an empty one null.
+ */
 export interface Person {
   id: string;
   name: string;
@@ -89,11 +93,12 @@ export const KINDS: Record<Kind, KindInfo> = {
 
 export const isKind = (text: string): text is Kind => Object.hasOwn(KINDS, text);
 
-/** Who sees the add and edit pages. The API enforces the same rule. */
+/** Who may add people of any kind. The API enforces the same rules. */
+export const canAdd = isManager;
+
+/** Who may edit and delete people of a kind. */
 export const canManage = (user: User, kind: Kind) =>
-  user.role === 'owner' ||
-  (user.role === 'admin' && kind !== 'employees') ||
-  (user.role === 'employee' && kind === 'customers');
+  user.role === 'owner' || (user.role === 'admin' && kind !== 'employees');
 
 /** Tells apart people with the same name. */
 export const personDetail = (p: Person) => p.jobTitle || p.trade || p.phone || p.email || null;

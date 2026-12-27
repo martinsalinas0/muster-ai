@@ -54,7 +54,19 @@ describe('an admin', () => {
     }
   });
 
-  it('cannot touch employees, logins, or the company', async () => {
+  it('adds employees, but not as admins', async () => {
+    const add = (body: Record<string, unknown>) =>
+      request(app)
+        .post('/employees')
+        .set(bearer(admin))
+        .send({ name: 'New', email: 'added.by.admin@example.test', password: 'long-enough-1', ...body });
+    expect((await add({ role: 'admin' })).status).toBe(400);
+    const made = await add({});
+    expect(made.status).toBe(201);
+    expect(made.body.data.role).toBe('employee');
+  });
+
+  it('cannot change employees, logins, or the company', async () => {
     const person = await createUserAndLogin(owner.companyId, 'employee');
     const as = (r: request.Test) => r.set(bearer(admin));
     expect((await as(request(app).get('/employees'))).status).toBe(200);
