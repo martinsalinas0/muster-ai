@@ -17,10 +17,14 @@ import { priceListRouter } from './modules/price-list/price-list.routes.ts';
 import { publicRouter } from './modules/public/public.routes.ts';
 import { quotesRouter } from './modules/quotes/quotes.routes.ts';
 import { usersRouter } from './modules/users/users.routes.ts';
+import { workRequestsRouter } from './modules/work-requests/work-requests.routes.ts';
+
+const WORK_REQUESTS_PER_HOUR = 5;
 
 export interface AppOptions {
   /** Overrides for tests. */
   authRateLimit?: { limit?: number; refreshLimit?: number; windowMs?: number };
+  workRequestLimit?: number;
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -65,11 +69,13 @@ export function createApp(options: AppOptions = {}) {
   app.use('/quotes', quotesRouter);
   app.use('/price-list', priceListRouter);
   app.use('/users', usersRouter);
+  app.use('/work-requests', workRequestsRouter);
   app.use(
     '/public',
     publicRouter({
       limit: options.authRateLimit?.refreshLimit ?? env.refreshRateLimitMax,
       windowMs: options.authRateLimit?.windowMs ?? env.authRateLimitWindowMs,
+      requestLimit: options.workRequestLimit ?? WORK_REQUESTS_PER_HOUR,
     }),
   );
 

@@ -1,13 +1,16 @@
 import type { Metadata } from 'next';
-import { ManagerOnly } from '@/components/gate';
-import { QuoteForm } from '../quote-form';
+import { Suspense } from 'react';
+import { ManagerOnly, Waiting } from '@/components/gate';
+import { NewQuote } from './new-quote';
 
 export const metadata: Metadata = { title: 'New quote' };
 
 export default function Page() {
   return (
-    <ManagerOnly>
-      <QuoteForm />
-    </ManagerOnly>
+    <Suspense fallback={<Waiting />}>
+      <ManagerOnly>
+        <NewQuote />
+      </ManagerOnly>
+    </Suspense>
   );
 }

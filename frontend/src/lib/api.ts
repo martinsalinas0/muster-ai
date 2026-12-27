@@ -27,7 +27,7 @@ export interface CompanyDetails {
 /** What an owner can change about the company. */
 export interface CompanySettings extends CompanyDetails {
   id: string;
-  /** Owners are always emailed when a customer answers a quote. */
+  /** Owners are always emailed about quote answers and new work requests. */
   emailAdminsOnQuoteAnswer: boolean;
 }
 
@@ -228,6 +228,9 @@ export function createApi(options: ApiOptions) {
     /** Answers a quote through its private link. The revision is the version the person has seen. */
     answerLink: <T>(answer: 'accept' | 'decline', token: string, revision: number) =>
       send<T>('POST', `/public/quote/${answer}`, { token, revision }),
+    /** Whose public request link this is. Needs no login, like sending the form. */
+    requestForm: <T>(code: string) => send<T>('POST', '/public/request/form', { code }),
+    sendRequest: (code: string, body: Record<string, string>) => send('POST', '/public/request', { code, ...body }),
     forgotPassword: (email: string) => send('POST', '/auth/forgot-password', { email }),
     resetPassword: (input: { token: string; password: string }) => send('POST', '/auth/reset-password', input),
   };

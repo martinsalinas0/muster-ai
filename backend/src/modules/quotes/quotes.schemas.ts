@@ -17,6 +17,8 @@ export const createQuoteSchema = z.strictObject({
   expiresOn: date,
   items,
   ...chargeFields,
+  /** The request this quote answers. */
+  workRequestId: reference.optional(),
 });
 
 // Dates are compared in the service, against the stored ones.

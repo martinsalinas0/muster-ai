@@ -290,6 +290,14 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
        VALUES ($1, $2, 1, 'Labor', 2, 12000, 24000)`,
       [companyId, quoteId],
     );
+    // One request from someone who is not a customer yet.
+    await db.query(
+      `INSERT INTO work_requests
+         (company_id, first_name, last_name, email, phone, address_line1, city, state, postal_code, description, preferred_time)
+       VALUES ($1, 'Morgan', 'Ellery', 'morgan.ellery@example.test', '503-555-0288', '418 SE Harrison St', 'Portland', 'OR', '97214',
+               'I just bought this house and would like someone to look everything over.', 'Weekday mornings')`,
+      [companyId],
+    );
     await db.query('INSERT INTO quote_counters (company_id, last_number) VALUES ($1, 1001)', [companyId]);
     summary.companies.push({ id: companyId, name: c.name, ownerEmail: c.owner.email });
   }
@@ -298,6 +306,7 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
 }
 
 export const TENANT_TABLES = [
+  'work_requests',
   'quote_items',
   'quotes',
   'quote_counters',

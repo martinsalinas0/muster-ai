@@ -4,7 +4,8 @@ import { JOB_STATUSES, jobQuery, statusNames } from './jobs';
 import { KINDS } from './people';
 import { PRICE_LISTS } from './price-list';
 import { QUOTE_STATUSES, quoteStatusNames, quotesHref } from './quotes';
-import { seesInvoices } from './roles';
+import { isManager, seesInvoices } from './roles';
+import { REQUEST_STATUSES, requestStatusNames, requestsHref } from './work-requests';
 
 export interface MenuLink {
   href: string;
@@ -12,7 +13,7 @@ export interface MenuLink {
 }
 
 export interface Category extends MenuLink {
-  id: 'home' | 'calendar' | 'jobs' | 'quotes' | 'invoices' | 'prices' | 'people';
+  id: 'home' | 'calendar' | 'requests' | 'jobs' | 'quotes' | 'invoices' | 'prices' | 'people';
   /** Empty when the category is a plain link. */
   links: MenuLink[];
   /** The links show one list by status, instead of each being its own section. */
@@ -32,6 +33,16 @@ export function staffMenu(user: User): Category[] {
         href: `/jobs${jobQuery({ search: '', status, page: 1 })}`,
         label: statusNames[status],
       })),
+    ],
+  };
+  const requests: Category = {
+    id: 'requests',
+    label: 'Requests',
+    href: '/requests',
+    byStatus: true,
+    links: [
+      { href: '/requests', label: 'All' },
+      ...REQUEST_STATUSES.map((status) => ({ href: requestsHref({ status }), label: requestStatusNames[status] })),
     ],
   };
   const money: Category[] = [
@@ -65,6 +76,7 @@ export function staffMenu(user: User): Category[] {
   return [
     { id: 'home', label: 'Home', href: '/', links: [] },
     { id: 'calendar', label: 'Calendar', href: '/calendar', links: [] },
+    ...(isManager(user) ? [requests] : []),
     jobs,
     ...(seesInvoices(user) ? money : []),
     {

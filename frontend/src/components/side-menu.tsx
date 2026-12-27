@@ -21,11 +21,13 @@ import {
   PermissionsIcon,
   PricesIcon,
   QuotesIcon,
+  RequestsIcon,
 } from './icons';
 
 const icons = {
   home: HomeIcon,
   calendar: CalendarIcon,
+  requests: RequestsIcon,
   jobs: JobsIcon,
   quotes: QuotesIcon,
   invoices: InvoicesIcon,

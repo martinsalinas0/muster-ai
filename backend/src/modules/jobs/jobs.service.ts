@@ -14,6 +14,7 @@ import { findById as findCustomer } from '../customers/customers.repo.ts';
 import { findById as findEmployee } from '../employees/employees.repo.ts';
 import * as photos from '../photos/photos.repo.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
+import { claim, finish } from '../work-requests/work-requests.service.ts';
 import { onTheWayEmail, visitEmail, visitTime, type VisitNews } from './jobs.emails.ts';
 import * as repo from './jobs.repo.ts';
 import {
@@ -129,8 +130,11 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
   const status = input.status ?? 'new';
   const profilePhotoIds = input.profilePhotoIds ?? [];
   if (profilePhotoIds.length > 0 && !scopeFor(auth.role, 'job_photos:attach')) throw forbidden();
+  const { workRequestId } = input;
+  if (workRequestId && !scopeFor(auth.role, 'work_requests:manage')) throw forbidden();
   try {
     return await withTransaction(async (client) => {
+      if (workRequestId) await claim(client, auth.companyId, workRequestId);
       await checkReferences(client, auth.companyId, input);
       await checkAssignees(client, auth.companyId, input);
       const job = await repo.insert(client, auth.companyId, {
@@ -148,6 +152,9 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
         repeat: input.repeat ?? null,
       });
       if (!(await photos.attach(client, auth.companyId, job, profilePhotoIds))) throw invalidReference('profilePhotoIds');
+      if (workRequestId) {
+        await finish(client, auth.companyId, workRequestId, { customerId: input.customerId, jobId: job.id });
+      }
       const next = isOver(status) ? await repo.createNext(client, auth.companyId, job.id) : undefined;
       return presentOne(client, auth, next ?? job);
     });

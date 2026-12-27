@@ -69,7 +69,7 @@ export function CompanySettings({ onNamed }: { onNamed: (name: string) => void }
       </Section>
       <LogoSettings loaded={data} />
       <Section
-        title="Quote answers"
+        title="Emails to you"
         submit="Save"
         saved="Saved"
         onSubmit={async ({ emailAdmins }) => {
@@ -79,7 +79,8 @@ export function CompanySettings({ onNamed }: { onNamed: (name: string) => void }
       >
         {() => (
           <>
-            <p>You get an email at your login address when a customer accepts or declines a quote.</p>
+            <p>You get an email at your login address when a customer accepts or declines a quote, and when
+              someone sends a work request.</p>
             <Checkbox label="Email admins too" name="emailAdmins" defaultChecked={data.emailAdminsOnQuoteAnswer} />
           </>
         )}

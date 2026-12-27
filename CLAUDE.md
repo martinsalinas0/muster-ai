@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -40,7 +40,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
    pre-authentication lookups in `modules/auth/auth.repo.ts` (user by
    globally unique email, refresh token and password reset token by globally
    unique hash), the private link lookups in `modules/public/public.repo.ts`
-   (by globally unique hash), and reading, creating, or changing the
+   (by globally unique hash, or a request link's unique code), and reading, creating, or changing the
    `companies` row itself.
 5. The database backs this up: tenant tables have `UNIQUE (company_id, id)`
    and cross-table references use composite foreign keys that include
@@ -122,6 +122,10 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   decline their own. Accepting creates the job in the same transaction and must name
   the `revision` that was seen. Never copy a price or the message into the job's
   description: contractors read it.
+- Work requests are for owners and admins; customers see and send their own. The public link's
+  code (`companies.request_code`) is public on purpose, so it is not hashed. Whoever sends a
+  request is never emailed, and the email to the company holds nothing they typed. Keep the
+  limits in `modules/work-requests` and the hidden `website` field.
 - A private link shows one invoice or quote without a login. Store only the hash, take the
   token from the request body, and return no ids or internal fields.
 - Permissions live in `src/auth/permissions.ts` and are mirrored in

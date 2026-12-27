@@ -78,6 +78,14 @@ const PERMISSIONS = {
   // Accept or decline. Owners and admins do it for a customer who answered in person.
   'quotes:answer': { owner: 'all', admin: 'all', customer: 'own' },
 
+  // "own" here means what the customer asked for. Employees have no access.
+  'work_requests:read': { owner: 'all', admin: 'all', customer: 'own' },
+  'work_requests:create': { customer: 'own' },
+  // Answering and deleting them.
+  'work_requests:manage': { owner: 'all', admin: 'all' },
+  // Turning the public link on or off, or replacing it.
+  'work_requests:manage_link': { owner: 'all' },
+
   // Other people's logins in the company, never an owner's.
   'users:manage_login': { owner: 'all' },
   // Everyone else's name is kept on their employee, contractor, or customer record.

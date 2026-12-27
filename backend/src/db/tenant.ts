@@ -48,6 +48,7 @@ const OWNED_TABLES = {
   customers: 'customers',
   contractors: 'contractors',
   employees: 'employees',
+  work_requests: 'work_requests',
 } as const;
 
 export type OwnedTable = keyof typeof OWNED_TABLES;

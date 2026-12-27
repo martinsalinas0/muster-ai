@@ -16,6 +16,7 @@ import { isManager } from '@/lib/roles';
 import { useSession } from '@/lib/session';
 import { useForm } from '@/lib/use-form';
 import { emailCustomer, emailProblem } from '@/lib/visits';
+import { customerOf, jobFrom, type WorkRequest } from '@/lib/work-requests';
 import { AddCustomer } from './add-customer';
 import { ClashNotice } from './clash-notice';
 
@@ -26,13 +27,20 @@ const person = (id?: string | null, name?: string | null): Person | null => (id 
 const affectsPeople = (body: JobBody) =>
   ['scheduledStart', 'scheduledEnd', 'assignedEmployeeId', 'contractorId', 'status'].some((name) => name in body);
 
-/** Creates a job, perhaps at a time picked on the calendar, or edits the given one. */
-export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
+/** Creates a job, perhaps at a time picked on the calendar or from a work request, or edits the given one. */
+export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null; request?: WorkRequest }) {
   const router = useRouter();
   const { state } = useSession();
   const element = useRef<HTMLFormElement>(null);
-  const [initial] = useState(() => ({ ...jobValues(job), ...(slot && { ...slot, status: 'scheduled' }) }));
-  const [customer, setCustomer] = useState(() => person(job?.customerId, job?.customerName));
+  const [initial] = useState(() => {
+    const asked = request && jobFrom(request);
+    return {
+      ...jobValues(job),
+      ...(slot && { ...slot, status: 'scheduled' }),
+      ...(asked && { title: asked.title, description: asked.description ?? '', serviceAddress: asked.serviceAddress ?? '' }),
+    };
+  });
+  const [customer, setCustomer] = useState(() => (request ? customerOf(request) : person(job?.customerId, job?.customerName)));
   const [employee, setEmployee] = useState(() => person(job?.assignedEmployeeId, job?.assignedEmployeeName));
   const [contractor, setContractor] = useState(() => person(job?.contractorId, job?.contractorName));
   const [address, setAddress] = useState(initial.serviceAddress);
@@ -66,8 +74,14 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
       if (found.length > 0) return;
     }
     let id = job?.id;
-    if (!job) id = (await api.request<Job>('POST', '/jobs', { ...read.body, ...(photoIds.length > 0 && { profilePhotoIds: photoIds }) })).id;
-    else if (Object.keys(read.body).length > 0) await api.request('PATCH', `/jobs/${job.id}`, read.body);
+    if (!job) {
+      const created = await api.request<Job>('POST', '/jobs', {
+        ...read.body,
+        ...(photoIds.length > 0 && { profilePhotoIds: photoIds }),
+        ...(request && { workRequestId: request.id }),
+      });
+      id = created.id;
+    } else if (Object.keys(read.body).length > 0) await api.request('PATCH', `/jobs/${job.id}`, read.body);
     setSaved(true);
     if (id && values.emailCustomer !== undefined && !isOver(status)) {
       try {
@@ -256,7 +270,7 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
           <Button pending={form.pending || saved}>
             {clashes.length > 0 ? 'Save anyway' : job ? 'Save changes' : 'Create job'}
           </Button>
-          <Link href={job ? `/jobs/${job.id}` : slot ? calendarHref({ date: slot.scheduledStart.slice(0, 10) }) : '/jobs'} className={buttonClass('secondary')}>
+          <Link href={job ? `/jobs/${job.id}` : request ? `/requests/${request.id}` : slot ? calendarHref({ date: slot.scheduledStart.slice(0, 10) }) : '/jobs'} className={buttonClass('secondary')}>
             Cancel
           </Link>
         </div>

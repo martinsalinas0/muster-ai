@@ -11,7 +11,8 @@ import { generateOpaqueToken } from '../../lib/tokens.ts';
 import { findDetails } from '../company/company.repo.ts';
 import { checkDeposit, checkedTotals, priced } from '../invoices/invoices.totals.ts';
 import { insert as insertJob } from '../jobs/jobs.repo.ts';
-import { isForeignKeyViolation, quoteAnswerRecipients } from '../users/users.repo.ts';
+import { isForeignKeyViolation, noticeRecipients } from '../users/users.repo.ts';
+import { claim, finish } from '../work-requests/work-requests.service.ts';
 import { quoteAnsweredEmail, quoteEmail } from './quotes.emails.ts';
 import * as repo from './quotes.repo.ts';
 import type { CreateQuoteInput, ListQuotesInput, UpdateQuoteInput } from './quotes.schemas.ts';
@@ -69,7 +70,7 @@ function mapReferenceError(err: unknown): unknown {
   return isForeignKeyViolation(err) && isCustomer ? invalidReference('customerId') : err;
 }
 
-/** Creates a draft. */
+/** Creates a draft, perhaps from a work request, which it then answers. */
 export async function create({ companyId }: AuthContext, input: CreateQuoteInput) {
   checkDates(input.issuedOn, input.expiresOn);
   const items = priced(input.items);
@@ -78,6 +79,7 @@ export async function create({ companyId }: AuthContext, input: CreateQuoteInput
   checkDeposit(input.depositCents ?? null, totals.totalCents);
   try {
     return await withTransaction(async (client) => {
+      if (input.workRequestId) await claim(client, companyId, input.workRequestId);
       if (!(await belongsToCompany(client, companyId, 'customers', input.customerId))) {
         throw invalidReference('customerId');
       }
@@ -92,6 +94,9 @@ export async function create({ companyId }: AuthContext, input: CreateQuoteInput
         ...totals,
       });
       await repo.replaceItems(client, companyId, id, items);
+      if (input.workRequestId) {
+        await finish(client, companyId, input.workRequestId, { customerId: input.customerId, quoteId: id });
+      }
       return load(client, companyId, id);
     });
   } catch (err) {
@@ -200,7 +205,7 @@ async function settle(
 /** Emails the owners, and admins if turned on. Call it only once the answer is saved. */
 function tellCompany(companyId: string, quote: repo.Quote, answer: QuoteAnswer) {
   runInBackground('quote answered notice', async () => {
-    for (const to of await quoteAnswerRecipients(pool, companyId)) {
+    for (const to of await noticeRecipients(pool, companyId)) {
       // On its own, so that one bad address does not stop the others.
       runInBackground('quote answered notice', () =>
         mailer.send(quoteAnsweredEmail(to, quote, answer === 'accept' ? 'accepted' : 'declined')),

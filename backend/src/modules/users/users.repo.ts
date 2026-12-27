@@ -8,10 +8,11 @@ export async function deleteUser(db: Queryable, companyId: string, userId: strin
 }
 
 /**
- * The login emails of the people to tell when a customer answers a quote: the
- * owners, and the active admins if the company turned that on.
+ * The login emails of the people to tell when a customer answers a quote or
+ * someone asks for work: the owners, and the active admins if the company
+ * turned that on.
  */
-export async function quoteAnswerRecipients(db: Queryable, companyId: string): Promise<string[]> {
+export async function noticeRecipients(db: Queryable, companyId: string): Promise<string[]> {
   const { rows } = await tenantQuery<{ email: string }>(
     db,
     companyId,

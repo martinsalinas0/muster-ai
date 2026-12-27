@@ -16,6 +16,7 @@ import {
 import { invoicesHref } from '@/lib/invoices';
 import { formatSchedule, jobQuery, workersOf, type JobStatus } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
+import { requestsHref } from '@/lib/work-requests';
 import { useLoad } from '@/lib/use-load';
 
 export function DashboardPage() {
@@ -36,13 +37,16 @@ export function DashboardPage() {
 const countInvoices = (n: number) => `${n} ${n === 1 ? 'invoice' : 'invoices'}`;
 const jobsWith = (status: JobStatus) => `/jobs${jobQuery({ search: '', status, page: 1 })}`;
 
-function Content({ data: { counts, today, needsAttention, people, completed, money } }: { data: Dashboard }) {
+function Content({ data: { counts, today, needsAttention, people, completed, money, newRequests } }: { data: Dashboard }) {
   const [lastMonth, thisMonth] = completed.slice(-2);
   const [lastMoney, thisMoney] = money?.completed.slice(-2) ?? [];
   return (
     <div className="mt-6 space-y-10">
       <Section title="Jobs">
         <Tiles>
+          {newRequests !== undefined && (
+            <Tile label="New requests" value={newRequests} href={requestsHref({ status: 'new' })} alert={newRequests > 0} />
+          )}
           <Tile label="Today" value={counts.today} />
           <Tile label="New" value={counts.new} href={jobsWith('new')} />
           <Tile label="Scheduled" value={counts.scheduled} href={jobsWith('scheduled')} />

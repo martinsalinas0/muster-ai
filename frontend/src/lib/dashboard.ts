@@ -21,7 +21,8 @@ export interface Dashboard {
   people: { customers: number; newCustomers: number; employees: number; contractors: number };
   /** Oldest first, ending with the current month. */
   completed: { month: string; jobs: number }[];
-  /** Only for owners. */
+  /** Work requests to answer. Only for owners and admins, like the money. */
+  newRequests?: number;
   money?: {
     invoices: {
       unpaidCount: number;

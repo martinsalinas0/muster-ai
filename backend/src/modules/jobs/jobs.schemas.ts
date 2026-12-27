@@ -47,6 +47,8 @@ export const createJobSchema = z
     ...optionalFields,
     /** Photos of the customer's profile to show the people on the job. Owners and admins only. */
     profilePhotoIds: photoIdsSchema.optional(),
+    /** The work request this job answers. Owners and admins only. */
+    workRequestId: reference.optional(),
   })
   .refine((j) => isValidSchedule(j.scheduledStart, j.scheduledEnd), { error: SCHEDULE_ERROR, path: ['scheduledEnd'] })
   .refine((j) => !j.repeat || j.scheduledStart, { error: REPEAT_ERROR, path: ['scheduledStart'] });

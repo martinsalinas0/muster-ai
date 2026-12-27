@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ok } from '../../lib/http.ts';
+import { created, ok } from '../../lib/http.ts';
 import { parse } from '../../lib/validation.ts';
 import { authRateLimiter } from '../../middleware/rate-limit.ts';
 import { revisionShape } from '../quotes/quotes.schemas.ts';
 import { QUOTE_ANSWERS } from '../quotes/quotes.service.ts';
+import { publicWorkRequestSchema, requestCodeSchema } from '../work-requests/work-requests.schemas.ts';
 import * as service from './public.service.ts';
 
 // The token comes in the body, so it never ends up in a server log.
@@ -12,8 +13,15 @@ const tokenShape = { token: z.string().min(1).max(200) };
 const tokenSchema = z.strictObject(tokenShape);
 const answerSchema = z.strictObject({ ...tokenShape, ...revisionShape });
 
-/** What a customer can do with a private link from an email, without a login. */
-export function publicRouter(options: { limit: number; windowMs: number }) {
+export interface PublicLimits {
+  limit: number;
+  windowMs: number;
+  /** Work requests sent from one address in an hour. */
+  requestLimit: number;
+}
+
+/** What works without a login: private links from emails, and asking a company for work. */
+export function publicRouter(options: PublicLimits) {
   const router = Router();
   router.use(authRateLimiter(options));
 
@@ -31,6 +39,19 @@ export function publicRouter(options: { limit: number; windowMs: number }) {
       ok(res, await service.answerQuote(token, answer, revision));
     });
   }
+
+  router.post('/request/form', async (req, res) => {
+    ok(res, await service.getRequestForm(parse(requestCodeSchema, req.body).code));
+  });
+
+  router.post(
+    '/request',
+    // A form that is refused, for example for a missing name, does not count.
+    authRateLimiter({ limit: options.requestLimit, windowMs: 60 * 60 * 1000, skipFailedRequests: true }),
+    async (req, res) => {
+      created(res, await service.requestWork(parse(publicWorkRequestSchema, req.body)));
+    },
+  );
 
   return router;
 }
