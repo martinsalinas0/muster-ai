@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { buttonClass } from '@/components/classes';
+import { MakerLink } from './maker-link';
 import { SiteTabs } from './site-tabs';
 
 const outline = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand';
@@ -11,10 +12,14 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <header className="border-b-4 border-brand bg-charcoal text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-1 px-5 py-3">
-          <Link href="/muster" className={`rounded-sm ${outline}`}>
-            <span className="font-display text-3xl font-bold">Muster</span>{' '}
-            <span className="text-stone-300">by Prossfora</span>
-          </Link>
+          <div className="flex items-baseline gap-2">
+            <Link href="/muster" className={`rounded-sm font-display text-3xl font-bold ${outline}`}>
+              Muster
+            </Link>
+            <span className="text-stone-300">
+              by <MakerLink className={`rounded-sm py-2 underline hover:text-white ${outline}`} />
+            </span>
+          </div>
           <SiteTabs />
           <Link href="/login" className={`ml-auto py-2 font-semibold hover:underline ${outline}`}>
             Log in
@@ -39,7 +44,9 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
         </div>
       </section>
       <footer className="bg-charcoal text-stone-300">
-        <p className="mx-auto max-w-6xl px-5 py-6">Muster is made by Prossfora.</p>
+        <p className="mx-auto max-w-6xl px-5 py-6">
+          Muster is made by <MakerLink className={`rounded-sm py-2 underline hover:text-white ${outline}`} />.
+        </p>
       </footer>
     </div>
   );

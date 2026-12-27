@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Features | Muster by Prossfora' },
+  title: { absolute: 'Features | Muster by JD SalCo' },
   description: 'What Muster does for home service companies: jobs, schedule, customers, quotes, invoices, crews, and reports.',
 };
 
