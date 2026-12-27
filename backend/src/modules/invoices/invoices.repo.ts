@@ -48,6 +48,7 @@ export interface Invoice extends Totals {
   voidedAt: Date | null;
   emailedAt: Date | null;
   emailedTo: string | null;
+  remindedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -60,7 +61,7 @@ const COLUMNS = `i.id, i.number, i.status, i.customer_id AS "customerId", cu.nam
   j.id AS "jobId", j.title AS "jobTitle", i.issued_on::text AS "issuedOn", i.due_on::text AS "dueOn",
   i.message, i.tax_millipercent AS "taxMillipercent", i.subtotal_cents AS "subtotalCents",
   i.tax_cents AS "taxCents", i.total_cents AS "totalCents", i.paid_cents AS "paidCents", i.deposit_cents AS "depositCents", i.sent_at AS "sentAt", i.paid_at AS "paidAt",
-  i.voided_at AS "voidedAt", i.emailed_at AS "emailedAt", i.emailed_to AS "emailedTo", i.created_at AS "createdAt", i.updated_at AS "updatedAt"`;
+  i.voided_at AS "voidedAt", i.emailed_at AS "emailedAt", i.emailed_to AS "emailedTo", i.reminded_at AS "remindedAt", i.created_at AS "createdAt", i.updated_at AS "updatedAt"`;
 
 // If a job was moved to another customer, its title must not show on this one's invoice.
 const FROM = `FROM invoices i
@@ -303,12 +304,13 @@ export async function restoreLink(db: Queryable, companyId: string, id: string, 
   );
 }
 
-export async function markEmailed(db: Queryable, companyId: string, id: string, to: string) {
+export async function markEmailed(db: Queryable, companyId: string, id: string, to: string, isReminder: boolean) {
   await tenantQuery(
     db,
     companyId,
-    'UPDATE invoices SET emailed_at = now(), emailed_to = $3 WHERE company_id = $1 AND id = $2',
-    [id, to],
+    `UPDATE invoices SET emailed_at = now(), emailed_to = $3, reminded_at = CASE WHEN $4 THEN now() ELSE reminded_at END
+     WHERE company_id = $1 AND id = $2`,
+    [id, to, isReminder],
   );
 }
 
@@ -351,4 +353,15 @@ export async function summarize(db: Queryable, companyId: string, timeZone: stri
     [timeZone],
   );
   return rows[0]!;
+}
+
+/** Whether money is still owed after the due date, by the date in that time zone. */
+export async function isPastDue(db: Queryable, companyId: string, id: string, timeZone: string): Promise<boolean> {
+  const { rowCount } = await tenantQuery(
+    db,
+    companyId,
+    `SELECT 1 FROM invoices WHERE company_id = $1 AND id = $2 AND status = 'sent' AND due_on < (now() AT TIME ZONE $3::text)::date`,
+    [id, timeZone],
+  );
+  return rowCount === 1;
 }

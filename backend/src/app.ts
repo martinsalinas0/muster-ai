@@ -12,6 +12,7 @@ import { customerAccessRouter } from './modules/customer-access/customer-access.
 import { employeesRouter } from './modules/employees/employees.routes.ts';
 import { contractorsRouter } from './modules/contractors/contractors.routes.ts';
 import { jobsRouter } from './modules/jobs/jobs.routes.ts';
+import { daysOffRouter } from './modules/days-off/days-off.routes.ts';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.ts';
 import { equipmentRouter } from './modules/equipment/equipment.routes.ts';
 import { exportsRouter } from './modules/exports/exports.routes.ts';
@@ -20,6 +21,7 @@ import { myPapersRouter } from './modules/papers/papers.routes.ts';
 import { priceListRouter } from './modules/price-list/price-list.routes.ts';
 import { publicRouter } from './modules/public/public.routes.ts';
 import { quotesRouter } from './modules/quotes/quotes.routes.ts';
+import { reportsRouter } from './modules/reports/reports.routes.ts';
 import { searchRouter } from './modules/search/search.routes.ts';
 import { usersRouter } from './modules/users/users.routes.ts';
 import { workRequestsRouter } from './modules/work-requests/work-requests.routes.ts';
@@ -77,6 +79,8 @@ export function createApp(options: AppOptions = {}) {
   app.use('/equipment', equipmentRouter);
   app.use('/my/papers', myPapersRouter);
   app.use('/exports', exportsRouter);
+  app.use('/days-off', daysOffRouter);
+  app.use('/reports', reportsRouter);
   app.use('/search', searchRouter);
   app.use('/users', usersRouter);
   app.use('/work-requests', workRequestsRouter);

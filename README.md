@@ -131,6 +131,10 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /jobs/:jobId/costs | Add a cost: `kind` (`part`, `contractor`, `other`), `amountCents`, and optional `description`; 409 above 100 |
 | PATCH | /jobs/:jobId/costs/:costId | Change one |
 | DELETE | /jobs/:jobId/costs/:costId | Delete one |
+| GET | /reports/profit | What completed jobs made between `from` and `to` (both included, at most two years, in `timeZone`): `totals`, `months`, and the five best and worst `jobs` and `customers` |
+| GET | /days-off | When employees and contractors are away (`page`, `pageSize`, `from`, `to`, `employeeId`, `contractorId`) |
+| POST | /days-off | Add days off: `employeeId` or `contractorId`, `startsOn`, and `endsOn` (both included, at most a year) |
+| DELETE | /days-off/:id | Delete them |
 | POST | /jobs/:id/email | Email the customer (`kind`: `visit` or `on_the_way`, and `timeZone`); contractors may send only `on_the_way`, on jobs assigned to them |
 | DELETE | /jobs/:id | Delete a job with its notes, photos, and checklist |
 | GET | /checklists | List the saved checklists by name (`page`, `pageSize`) |
@@ -156,6 +160,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /invoices/:id | Get an invoice with its items |
 | PATCH | /invoices/:id | Edit a draft or an unpaid invoice; `items` replaces all lines |
 | POST | /invoices/:id/email | Email the customer a private link (`email`); marks a draft as sent and replaces any earlier link |
+| POST | /invoices/:id/remind | Email a reminder to pay with a new private link (`email`, `timeZone`); 409 unless it is unpaid and past due |
 | POST | /public/invoice | See an invoice with the `token` from a private link; no login |
 | POST | /invoices/:id/send | Mark a draft as sent, which shows it to the customer; no email is sent |
 | POST | /invoices/:id/payments | Record a payment, in full or in part (`amountCents`, `receivedOn`, `method`, optional `reference`) |
@@ -282,6 +287,8 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Work requests: switch or replace the link | yes | no | no | no | no |
 | Own login: change password, email | yes | yes | yes | yes | yes |
 | Own name (others are renamed on their record) | yes | no | no | no | no |
+| Days off: view | yes | yes | yes | no | no |
+| Days off: add, delete | yes | yes | no | no | no |
 | Company name, details, and logo | yes | no | no | no | no |
 | Other people's logins: view, give, send link, set email or password | yes, except owners | no | no | no | no |
 
@@ -355,6 +362,17 @@ was. Jobs from before the history existed start with an empty one.
 A job's profit is its price minus its costs, whether or not it was invoiced. It is `null`
 without a price. Employees' pay is not in it. Costs are left out of the history, which
 employees read, and are not copied to the next visit of a repeating job.
+
+The profit report counts jobs by the day they were completed. Jobs without a price are left
+out of its sums and counted in `withoutPrice`; `withoutCosts` counts those with a price but
+no costs, whose whole price is profit. The best lists hold only a profit, the worst only a loss.
+
+Days off never say why someone is away. Owners and admins change them, and employees see them.
+The web app warns when someone gets a job on such a day, and the API allows it. The list leaves
+out deactivated people, unless one person is asked for.
+
+A reminder to pay is sent only when someone asks for it, counts towards the same limits as other
+invoice emails, and sets `remindedAt`, which customers do not get.
 
 `GET /search` asks each list's own service, so nobody finds there what the list would hide.
 Searching jobs also looks at the customer's name, except for contractors and customers.

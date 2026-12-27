@@ -38,6 +38,10 @@ const PERMISSIONS = {
   'contractor_papers:read': { owner: 'all', admin: 'all', contractor: 'own' },
   'contractor_papers:manage': { owner: 'all', admin: 'all' },
 
+  // When employees and contractors are away. Never why.
+  'days_off:read': { owner: 'all', admin: 'all', employee: 'all' },
+  'days_off:manage': { owner: 'all', admin: 'all' },
+
   // Files for the accountant: invoices, payments, and customers.
   'exports:read': { owner: 'all', admin: 'all' },
 

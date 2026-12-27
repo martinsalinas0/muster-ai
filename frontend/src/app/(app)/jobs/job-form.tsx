@@ -27,8 +27,16 @@ const person = (id?: string | null, name?: string | null): Person | null => (id 
 const affectsPeople = (body: JobBody) =>
   ['scheduledStart', 'scheduledEnd', 'assignedEmployeeId', 'contractorId', 'status'].some((name) => name in body);
 
+interface Props {
+  job?: Job;
+  slot?: Slot | null;
+  request?: WorkRequest;
+  /** Who a new job is for, when it was started from their page. */
+  startCustomer?: Person;
+}
+
 /** Creates a job, perhaps at a time picked on the calendar or from a work request, or edits the given one. */
-export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null; request?: WorkRequest }) {
+export function JobForm({ job, slot, request, startCustomer }: Props) {
   const router = useRouter();
   const { state } = useSession();
   const element = useRef<HTMLFormElement>(null);
@@ -40,7 +48,7 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
       ...(asked && { title: asked.title, description: asked.description ?? '', serviceAddress: asked.serviceAddress ?? '' }),
     };
   });
-  const [customer, setCustomer] = useState(() => (request ? customerOf(request) : person(job?.customerId, job?.customerName)));
+  const [customer, setCustomer] = useState(() => (request ? customerOf(request) : (startCustomer ?? person(job?.customerId, job?.customerName))));
   const [employee, setEmployee] = useState(() => person(job?.assignedEmployeeId, job?.assignedEmployeeName));
   const [contractor, setContractor] = useState(() => person(job?.contractorId, job?.contractorName));
   const [address, setAddress] = useState(initial.serviceAddress);
@@ -273,7 +281,7 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
           <Button pending={form.pending || saved}>
             {hasWarnings(warnings) || unticked ? 'Save anyway' : job ? 'Save changes' : 'Create job'}
           </Button>
-          <Link href={job ? `/jobs/${job.id}` : request ? `/requests/${request.id}` : slot ? calendarHref({ date: slot.scheduledStart.slice(0, 10) }) : '/jobs'} className={buttonClass('secondary')}>
+          <Link href={job ? `/jobs/${job.id}` : request ? `/requests/${request.id}` : startCustomer ? `/customers/${startCustomer.id}` : slot ? calendarHref({ date: slot.scheduledStart.slice(0, 10) }) : '/jobs'} className={buttonClass('secondary')}>
             Cancel
           </Link>
         </div>

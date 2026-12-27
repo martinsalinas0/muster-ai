@@ -10,14 +10,16 @@ interface Props<T> {
   path: string;
   defaultEmail: string | null;
   submit: string;
+  /** Sent along with the address. */
+  extra?: Record<string, string>;
   hint: string;
   onSent: (record: T, email: string) => void;
   onCancel: () => void;
 }
 
 /** Asks for an address and sends a customer their private link. */
-export function EmailForm<T>({ path, defaultEmail, submit, hint, onSent, onCancel }: Props<T>) {
-  const form = useForm(async ({ email = '' }) => onSent(await api.request<T>('POST', path, { email }), email.trim()), {
+export function EmailForm<T>({ path, defaultEmail, submit, extra, hint, onSent, onCancel }: Props<T>) {
+  const form = useForm(async ({ email = '' }) => onSent(await api.request<T>('POST', path, { email, ...extra }), email.trim()), {
     message: (err) =>
       err instanceof ApiError && err.code === 'RATE_LIMITED'
         ? 'This was emailed too many times today, or your company reached its daily limit. Try again tomorrow.'

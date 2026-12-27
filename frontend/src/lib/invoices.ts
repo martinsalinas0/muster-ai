@@ -56,6 +56,8 @@ export interface Invoice {
   customerEmail?: string | null;
   emailedAt?: string | null;
   emailedTo?: string | null;
+  /** When they were last reminded to pay. */
+  remindedAt?: string | null;
   jobId: string | null;
   jobTitle: string | null;
   issuedOn: string;
