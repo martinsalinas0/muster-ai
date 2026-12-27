@@ -7,6 +7,7 @@ import type { User } from '@/lib/api';
 import { currentCategory, currentLink, readMenuState, staffMenu, type Category, type MenuState } from '@/lib/menu';
 import {
   AccountIcon,
+  CalendarIcon,
   ChevronIcon,
   CloseIcon,
   CollapseIcon,
@@ -19,7 +20,14 @@ import {
   QuotesIcon,
 } from './icons';
 
-const icons = { home: HomeIcon, jobs: JobsIcon, quotes: QuotesIcon, invoices: InvoicesIcon, people: PeopleIcon };
+const icons = {
+  home: HomeIcon,
+  calendar: CalendarIcon,
+  jobs: JobsIcon,
+  quotes: QuotesIcon,
+  invoices: InvoicesIcon,
+  people: PeopleIcon,
+};
 
 // The outline sits inside, where the scrolling menu cannot cut it off.
 const outline = 'focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-brand';

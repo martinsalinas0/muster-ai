@@ -106,7 +106,11 @@ export async function list(
   if (q.contractorId) add(q.contractorId, (p) => `contractor_id = ${p}`);
   if (q.assignedEmployeeId) add(q.assignedEmployeeId, (p) => `assigned_employee_id = ${p}`);
   if (q.search) add(likePattern(q.search), (p) => `(title ILIKE ${p} OR service_address ILIKE ${p})`);
+  // A job with only one of its two times counts as being at that time.
+  if (q.scheduledFrom) add(q.scheduledFrom, (p) => `COALESCE(scheduled_end, scheduled_start) >= ${p}`);
+  if (q.scheduledTo) add(q.scheduledTo, (p) => `COALESCE(scheduled_start, scheduled_end) < ${p}`);
   const whereSql = where.join(' AND ');
+  const byTime = q.scheduledFrom || q.scheduledTo;
 
   const total = (
     await tenantQuery<{ n: number }>(db, companyId, `SELECT count(*)::int AS n FROM jobs WHERE ${whereSql}`, params)
@@ -117,7 +121,8 @@ export async function list(
     db,
     companyId,
     `SELECT ${COLUMNS} FROM jobs WHERE ${whereSql}
-     ORDER BY created_at DESC, id DESC LIMIT $${limitIdx} OFFSET $${limitIdx + 1}`,
+     ORDER BY ${byTime ? 'COALESCE(scheduled_start, scheduled_end), id' : 'created_at DESC, id DESC'}
+     LIMIT $${limitIdx} OFFSET $${limitIdx + 1}`,
     [...params, q.pageSize, offsetOf(q)],
   );
   return { items: rows.map(toJob), total };

@@ -43,6 +43,9 @@ export const updateJobStatusSchema = z.strictObject({ status: statusSchema });
 
 export const listJobsSchema = z.strictObject({
   ...paginationShape,
+  /** Jobs scheduled at any time from the first moment until just before the second. */
+  scheduledFrom: timestamp.optional(),
+  scheduledTo: timestamp.optional(),
   search: z.string().trim().min(1).max(200).optional(),
   status: statusSchema.optional(),
   customerId: reference.optional(),

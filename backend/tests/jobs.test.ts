@@ -266,6 +266,49 @@ describe('job listing', () => {
   });
 });
 
+describe('jobs in a range of dates', () => {
+  const at = (day: number, hour = 9) => new Date(Date.UTC(2027, 2, day, hour)).toISOString();
+  const range = `scheduledFrom=${at(10, 0)}&scheduledTo=${at(12, 0)}`;
+  const titles = async (s: Session, qs: string) => {
+    const res = await request(app).get(`/jobs?${qs}`).set(bearer(s));
+    expect(res.status).toBe(200);
+    return res.body.data.items.map((j: { title: string }) => j.title);
+  };
+
+  it('finds jobs that touch the range, earliest first', async () => {
+    const t = await makeTenant('job-range');
+    await createJob(t, { title: 'Second day', scheduledStart: at(11), scheduledEnd: at(11, 10) });
+    await createJob(t, { title: 'Only an end', scheduledEnd: at(10, 12) });
+    await createJob(t, { title: 'Only a start', scheduledStart: at(10) });
+    await createJob(t, { title: 'All week', scheduledStart: at(8), scheduledEnd: at(14) });
+    await createJob(t, { title: 'Day before', scheduledStart: at(9), scheduledEnd: at(9, 23) });
+    await createJob(t, { title: 'Starts as it closes', scheduledStart: at(12, 0) });
+    await createJob(t, { title: 'Not scheduled' });
+
+    expect(await titles(t.owner, range)).toEqual(['All week', 'Only a start', 'Only an end', 'Second day']);
+    expect(await titles(t.owner, `scheduledFrom=${at(12, 0)}`)).toEqual(['All week', 'Starts as it closes']);
+    expect(await titles(t.owner, `${range}&pageSize=2&page=2`)).toEqual(['Only an end', 'Second day']);
+  });
+
+  it('does not widen what a role or another company may see', async () => {
+    const t = await makeTenant('job-range-own');
+    await createJob(t, { title: 'Theirs', scheduledStart: at(10), contractorId: t.contractor.profileId });
+    const someoneElse = await insertRow('customers', { company_id: t.owner.companyId, name: 'Someone else' });
+    await createJob(t, { title: 'Not theirs', scheduledStart: at(10), customerId: someoneElse });
+
+    expect(await titles(t.employee, range)).toHaveLength(2);
+    expect(await titles(t.contractor, range)).toEqual(['Theirs']);
+    expect(await titles(t.customer, range)).toEqual(['Theirs']);
+    expect(await titles(b.owner, range)).toEqual([]);
+  });
+
+  it('refuses a date without a time zone', async () => {
+    for (const qs of ['scheduledFrom=2027-03-10', 'scheduledTo=2027-03-10T00:00:00', 'scheduledFrom=soon']) {
+      expect((await request(app).get(`/jobs?${qs}`).set(bearer(a.owner))).status, qs).toBe(400);
+    }
+  });
+});
+
 describe('job permissions', () => {
   it('employees can do everything except delete', async () => {
     const job = await createJob(a, { amountCents: 500 });

@@ -1,0 +1,50 @@
+/* The package's own styles go under Tailwind's, so classes on a job win.
+   The build warns about an @charset line in them, which browsers ignore. */
+@import 'react-big-calendar/lib/css/react-big-calendar.css' layer(components);
+
+.job-calendar .rbc-calendar {
+  font-variant-numeric: tabular-nums;
+}
+.job-calendar :is(.rbc-time-view, .rbc-month-view) {
+  border-color: var(--color-stone-300);
+}
+.job-calendar .rbc-header {
+  padding: 0.5rem 0.25rem;
+  font-weight: 600;
+}
+.job-calendar .rbc-time-header-cell {
+  min-height: 2.5rem;
+}
+.job-calendar .rbc-today {
+  background-color: var(--color-orange-50);
+}
+.job-calendar .rbc-off-range-bg {
+  background-color: var(--color-stone-100);
+}
+.job-calendar .rbc-off-range {
+  color: var(--color-stone-600);
+}
+.job-calendar .rbc-current-time-indicator {
+  height: 2px;
+  background-color: var(--color-brand);
+}
+.job-calendar .rbc-timeslot-group {
+  min-height: 3.5rem;
+}
+.job-calendar .rbc-label {
+  color: var(--color-stone-600);
+  font-size: 0.875rem;
+}
+.job-calendar .rbc-event:focus,
+.job-calendar .rbc-event a:focus-visible,
+.job-calendar button:focus-visible {
+  outline: 3px solid var(--color-orange-700);
+  outline-offset: 1px;
+}
+.job-calendar .rbc-event-label {
+  font-size: 0.75rem;
+}
+.job-calendar .rbc-show-more {
+  color: var(--color-orange-800);
+  font-weight: 600;
+}

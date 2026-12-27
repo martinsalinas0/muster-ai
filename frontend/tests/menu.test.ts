@@ -17,12 +17,12 @@ function at(address: string) {
 
 describe('what each role gets', () => {
   it.each(['owner', 'admin'] as const)('shows an %s everything', (role) => {
-    expect(staffMenu(as(role)).map(({ label }) => label)).toEqual(['Home', 'Jobs', 'Quotes', 'Invoices', 'People']);
+    expect(staffMenu(as(role)).map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Jobs', 'Quotes', 'Invoices', 'People']);
   });
 
   it('shows an employee no quotes or invoices', () => {
     const employee = staffMenu(as('employee'));
-    expect(employee.map(({ label }) => label)).toEqual(['Home', 'Jobs', 'People']);
+    expect(employee.map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Jobs', 'People']);
     expect(JSON.stringify(employee)).not.toMatch(/quotes|invoices/);
   });
 
@@ -48,6 +48,7 @@ describe('links', () => {
 describe('what is highlighted', () => {
   it.each([
     ['/', 'Home', undefined],
+    ['/calendar?view=day', 'Calendar', undefined],
     ['/jobs', 'Jobs', 'All'],
     ['/jobs?search=roof&page=2', 'Jobs', 'All'],
     ['/jobs?status=in_progress&page=2', 'Jobs', 'In progress'],

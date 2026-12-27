@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, jobs, job notes, quotes, invoices, people, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, quotes, invoices, people, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -16,7 +16,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   (no enums, namespaces, or constructor parameter properties).
 - PostgreSQL on Neon, raw SQL with `pg`. No ORM.
 - Zod, bcryptjs, jsonwebtoken. Vitest and Supertest for tests.
-- Frontend: Next.js (App Router), React, Tailwind CSS, Vitest. Read
+- Frontend: Next.js (App Router), React, Tailwind CSS, Vitest, react-big-calendar. Read
   `node_modules/next/dist/docs` for the installed version before using an API
   you are unsure of.
 - Ask before adding any dependency that is not already in that part's

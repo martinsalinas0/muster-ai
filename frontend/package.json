@@ -14,14 +14,17 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "dayjs": "^1.11.23",
     "next": "^16.5.3",
     "react": "^19.3.1",
+    "react-big-calendar": "^1.20.0",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
+    "@types/react-big-calendar": "^1.16.3",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",

@@ -109,7 +109,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /contractors/:id/login | Give a login to a contractor who has none (`email`, `password`) |
 | PATCH | /contractors/:id | Update a contractor, including `isActive` |
 | DELETE | /contractors/:id | Delete a contractor and their login; their jobs keep no contractor |
-| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`) |
+| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `scheduledFrom`, `scheduledTo`); with either date, only scheduled jobs, earliest first |
 | POST | /jobs | Create a job (`customerId`, `title` required) |
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
