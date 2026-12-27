@@ -11,7 +11,7 @@ import { audienceOf, readNoteForm, type JobNote } from '@/lib/notes';
 import { useSession } from '@/lib/session';
 import { useForm } from '@/lib/use-form';
 import { useLoad } from '@/lib/use-load';
-import { NotePager } from './note-pager';
+import { NotePager } from '@/components/note-pager';
 
 const textButton = `cursor-pointer ${linkClass}`;
 

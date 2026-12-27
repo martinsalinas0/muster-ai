@@ -328,6 +328,7 @@ export async function seedDatabase(db: pg.ClientBase, passwordHash: string): Pro
 export const TENANT_TABLES = [
   'contractor_papers',
   'job_changes',
+  'job_costs',
   'job_equipment',
   'equipment',
   'job_checklist_items',

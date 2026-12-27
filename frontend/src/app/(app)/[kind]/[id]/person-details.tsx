@@ -18,6 +18,7 @@ import { InactiveBadge } from '../inactive-badge';
 import { AdminSwitch } from './admin-switch';
 import { ContractorPapers } from './contractor-papers';
 import { CustomerEquipment } from './customer-equipment';
+import { CustomerWork } from './customer-work';
 import { ProfilePhotos } from './profile-photos';
 import { PersonLogin } from './person-login';
 
@@ -86,6 +87,7 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
             </>
           )}
           {kind === 'contractors' && isManager(user) && <ContractorPapers contractor={person} />}
+          {kind === 'customers' && <CustomerWork customerId={person.id} seesMoney={isManager(user)} />}
           {kind === 'customers' && <CustomerEquipment customerId={person.id} />}
           {kind === 'customers' && <ProfilePhotos customerId={person.id} canAdd={isManager(user)} />}
           {user.role === 'owner' && kind === 'employees' && <AdminSwitch person={person} onChanged={setPerson} />}

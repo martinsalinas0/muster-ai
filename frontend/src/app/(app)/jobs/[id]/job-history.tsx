@@ -6,7 +6,7 @@ import { historyLines, type HistoryEntry } from '@/lib/job-history';
 import { formatTime, type Page } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { useLoad } from '@/lib/use-load';
-import { NotePager } from './note-pager';
+import { NotePager } from '@/components/note-pager';
 
 /** Who changed what on the job, newest first. Only for staff. */
 export function JobHistory({ jobId }: { jobId: string }) {

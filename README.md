@@ -127,6 +127,10 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
 | GET | /jobs/:id/history | Who changed what on the job, newest first (`page`, `pageSize`): `byName`, `action` (`created`, `repeated`, `changed`, `emailed`), and `changes` with `field`, `from`, `to` |
+| GET | /jobs/:jobId/costs | What the job cost (`page`, `pageSize`), with `totals`: `priceCents`, `costCents`, and `profitCents` over all pages |
+| POST | /jobs/:jobId/costs | Add a cost: `kind` (`part`, `contractor`, `other`), `amountCents`, and optional `description`; 409 above 100 |
+| PATCH | /jobs/:jobId/costs/:costId | Change one |
+| DELETE | /jobs/:jobId/costs/:costId | Delete one |
 | POST | /jobs/:id/email | Email the customer (`kind`: `visit` or `on_the_way`, and `timeZone`); contractors may send only `on_the_way`, on jobs assigned to them |
 | DELETE | /jobs/:id | Delete a job with its notes, photos, and checklist |
 | GET | /checklists | List the saved checklists by name (`page`, `pageSize`) |
@@ -245,6 +249,7 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Jobs: read | all | all | all | assigned jobs | own jobs |
 | Jobs: create, update | yes | yes | yes | no | no |
 | Jobs: history | all | all | all | no | no |
+| Jobs: costs and profit | yes | yes | no | no | no |
 | Search everything | yes | yes | except quotes and invoices | no | no |
 | Jobs: change status | yes | yes | yes | assigned jobs | no |
 | Jobs: email the customer the visit time | yes | yes | yes | no | no |
@@ -346,6 +351,10 @@ customer can have up to 200 pieces, and deleting the customer deletes them.
 A job's history is written in the same transaction as the change, with names as they were
 then, and goes away with the job. It says that the description changed, but not what it
 was. Jobs from before the history existed start with an empty one.
+
+A job's profit is its price minus its costs, whether or not it was invoiced. It is `null`
+without a price. Employees' pay is not in it. Costs are left out of the history, which
+employees read, and are not copied to the next visit of a repeating job.
 
 `GET /search` asks each list's own service, so nobody finds there what the list would hide.
 Searching jobs also looks at the customer's name, except for contractors and customers.

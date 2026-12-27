@@ -135,7 +135,7 @@ function Results({ data, filters, manages }: { data: Page<Quote>; filters: Quote
   );
 }
 
-function QuoteRows({ quotes, showCustomer }: { quotes: Quote[]; showCustomer: boolean }) {
+export function QuoteRows({ quotes, showCustomer }: { quotes: Quote[]; showCustomer: boolean }) {
   return (
     <ul className="mt-3 border-t-2 border-charcoal">
       {quotes.map((quote) => (

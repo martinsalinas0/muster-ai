@@ -5,6 +5,7 @@ import { idParams, parse } from '../../lib/validation.ts';
 import { authenticate, getAuth, requirePermission, requireScope } from '../../middleware/authenticate.ts';
 import { jobChecklistRouter } from '../checklists/checklists.routes.ts';
 import { jobEquipmentRouter } from '../equipment/equipment.routes.ts';
+import { jobCostsRouter } from '../job-costs/job-costs.routes.ts';
 import { jobNotesRouter } from '../job-notes/job-notes.routes.ts';
 import { attachedPhotosRouter, jobPhotosRouter } from '../photos/photos.routes.ts';
 import * as history from './jobs.history.ts';
@@ -17,6 +18,7 @@ jobsRouter.use(authenticate);
 jobsRouter.use('/:jobId/notes', jobNotesRouter);
 jobsRouter.use('/:jobId/checklist', jobChecklistRouter);
 jobsRouter.use('/:jobId/equipment', jobEquipmentRouter);
+jobsRouter.use('/:jobId/costs', jobCostsRouter);
 jobsRouter.use('/:jobId/photos', jobPhotosRouter);
 jobsRouter.use('/:jobId/profile-photos', attachedPhotosRouter);
 
