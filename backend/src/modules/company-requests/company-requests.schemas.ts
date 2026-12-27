@@ -11,6 +11,10 @@ export type CompanyRequestStatus = (typeof COMPANY_REQUEST_STATUSES)[number];
 export const TEAM_SIZES = ['1', '2-5', '6-20', '21-50', '51+'] as const;
 export type TeamSize = (typeof TEAM_SIZES)[number];
 
+/** The plans on the pricing page. Only a wish: nothing is charged or limited by it. */
+export const PLANS = ['personal', 'pro', 'enterprise'] as const;
+export type Plan = (typeof PLANS)[number];
+
 /** The public form. */
 export const accessRequestSchema = z.strictObject({
   ...personName,
@@ -19,6 +23,7 @@ export const accessRequestSchema = z.strictObject({
   phone: optionalText(50),
   trade: optionalText(100),
   teamSize: z.enum(TEAM_SIZES).nullable().optional(),
+  plan: z.enum(PLANS).nullable().optional(),
   message: optionalText(2000),
   /** Hidden on the page, so only a program fills it in. */
   website: z.string().max(1000).optional(),

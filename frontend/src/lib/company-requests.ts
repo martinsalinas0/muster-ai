@@ -1,3 +1,5 @@
+import type { PlanId } from './plans';
+
 export const COMPANY_STATUSES = ['new', 'invited', 'joined', 'declined'] as const;
 export type CompanyStatus = (typeof COMPANY_STATUSES)[number];
 
@@ -29,6 +31,8 @@ export interface CompanyRequest {
   phone: string | null;
   trade: string | null;
   teamSize: keyof typeof teamSizeNames | null;
+  /** The one they are interested in. */
+  plan: PlanId | null;
   message: string | null;
   status: CompanyStatus;
   invitedAt: string | null;
@@ -80,5 +84,5 @@ export function readAccessRequest(
   if (!text('email')) errors.email = 'Enter your email';
   if (Object.keys(errors).length > 0) return { errors };
   const names = ['firstName', 'lastName', 'companyName', 'email', 'phone', 'trade', 'message', 'website'];
-  return { body: { ...Object.fromEntries(names.map((name) => [name, text(name)])), teamSize: text('teamSize') || null } };
+  return { body: { ...Object.fromEntries(names.map((name) => [name, text(name)])), teamSize: text('teamSize') || null, plan: text('plan') || null } };
 }

@@ -7,10 +7,11 @@ import { Button, Field, FormError, Select, TextArea, linkClass } from '@/compone
 import { ApiError, api } from '@/lib/api';
 import { readAccessRequest, teamSizeNames } from '@/lib/company-requests';
 import { messageFor } from '@/lib/messages';
+import { PLANS, type PlanId } from '@/lib/plans';
 import { useForm } from '@/lib/use-form';
 
 /** A company asks to use Muster. Whoever runs it answers with an invitation. */
-export function AccessForm() {
+export function AccessForm({ plan }: { plan: PlanId | '' }) {
   const element = useRef<HTMLFormElement>(null);
   const done = useRef<HTMLHeadingElement>(null);
   const [sent, setSent] = useState(false);
@@ -110,6 +111,14 @@ export function AccessForm() {
                 ))}
               </Select>
             </div>
+            <Select label="Plan" name="plan" defaultValue={plan} error={fields.plan}>
+              <option value="">Not sure yet</option>
+              {PLANS.map(({ id, name, price }) => (
+                <option key={id} value={id}>
+                  {name}, ${price} a month
+                </option>
+              ))}
+            </Select>
             <TextArea
               label="Anything else?"
               name="message"
@@ -131,6 +140,11 @@ export function AccessForm() {
         </>
       )}
       <p className="mt-6">
+        <Link href="/muster" className={linkClass}>
+          Read about Muster
+        </Link>
+      </p>
+      <p className="mt-3">
         Already have a login?{' '}
         <Link href="/login" className={linkClass}>
           Log in

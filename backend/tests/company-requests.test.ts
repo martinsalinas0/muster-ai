@@ -54,7 +54,7 @@ afterEach(() => {
 
 describe('asking for access', () => {
   it('saves the form and tells the operator, without anything that was typed', async () => {
-    const body = form({ phone: ' 503-555-0100 ', trade: 'Roofing', teamSize: '2-5', message: 'Hello there' });
+    const body = form({ phone: ' 503-555-0100 ', trade: 'Roofing', teamSize: '2-5', plan: 'pro', message: 'Hello there' });
     const res = await ask(body);
     expect(res.status).toBe(201);
     expect(res.body.data).toEqual({ sent: true });
@@ -72,11 +72,11 @@ describe('asking for access', () => {
 
   it('needs only a name, a company name, and an email', async () => {
     expect((await ask(form())).status).toBe(201);
-    expect((await ask(form({ phone: '', trade: '', teamSize: null, message: '' }))).status).toBe(201);
+    expect((await ask(form({ phone: '', trade: '', teamSize: null, plan: null, message: '' }))).status).toBe(201);
     for (const missing of ['firstName', 'lastName', 'companyName', 'email']) {
       expect((await ask(form({ [missing]: ' ' }))).status).toBe(400);
     }
-    for (const extra of [{ teamSize: '7' }, { status: 'invited' }, { message: 'x'.repeat(2001) }, { companyId: owner.companyId }]) {
+    for (const extra of [{ teamSize: '7' }, { plan: 'free' }, { status: 'invited' }, { message: 'x'.repeat(2001) }, { companyId: owner.companyId }]) {
       expect((await ask(form(extra))).status).toBe(400);
     }
   });

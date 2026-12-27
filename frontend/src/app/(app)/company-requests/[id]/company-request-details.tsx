@@ -13,6 +13,7 @@ import { api } from '@/lib/api';
 import { isExpired, teamSizeNames, type CompanyRequest } from '@/lib/company-requests';
 import { formatTime } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
+import { planOf } from '@/lib/plans';
 
 export function CompanyRequestDetails({ id }: { id: string }) {
   return (
@@ -80,6 +81,7 @@ function Details({ loaded }: { loaded: CompanyRequest }) {
             <Detail label="Company size">
               {request.teamSize ? teamSizeNames[request.teamSize] : <None>Not given</None>}
             </Detail>
+            <Detail label="Plan">{request.plan ? planOf(request.plan).name : <None>Not sure yet</None>}</Detail>
             <div className="sm:col-span-2">
               <Detail label="Message">{request.message ?? <None>None</None>}</Detail>
             </div>

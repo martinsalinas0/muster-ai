@@ -35,6 +35,10 @@ export function LoginForm({ justReset }: { justReset: boolean }) {
         New to Muster?{' '}
         <Link href="/request-access" className={linkClass}>
           Request access
+        </Link>{' '}
+        or{' '}
+        <Link href="/muster" className={linkClass}>
+          read about it
         </Link>
       </p>
     </GuestOnly>

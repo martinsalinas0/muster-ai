@@ -58,7 +58,8 @@ The value is fixed when the app is built.
 | `/customers/new`, `/customers/[id]/edit` and so on | owner, admin (only owners edit employees) | Add or edit a person |
 | `/permissions` | owner, admin | Choose what employees and contractors see of customers besides the name |
 | `/account` | logged in | Change your own login email and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers and work requests |
-| `/request-access` | logged out | Ask to use Muster |
+| `/muster`, `/muster/features`, `/muster/pricing`, `/muster/questions` | anyone | About Muster, for people who do not use it yet |
+| `/request-access` | logged out | Ask to use Muster (`?plan=` picks a plan) |
 | `/signup#token=...` | logged out | Set up a company from an invitation. Without a link, it points to `/request-access` |
 | `/company-requests`, `/company-requests/[id]` | operators | Companies that asked for access: invite, decline, or delete them, or invite one that did not ask |
 | `/login` | logged out | Log in |
@@ -89,6 +90,8 @@ The value is fixed when the app is built.
 - `src/lib/days-off.ts`: when people are away, for the warning and the calendar
 - `src/lib/job-history.ts`: the wording of a job's history
 - `src/lib/company-requests.ts`: companies asking to join, for operators, and the form they fill in
+- `src/lib/plans.ts`: the plans and prices on the pricing page. Placeholders: nothing is charged or limited
+- `src/app/(site)/muster/pictures`: pictures of the app, taken in the demo company and never in a real one
 - `src/lib/places.ts`: a customer's places, which one a form starts with, and their form
 - `src/lib/directions.ts`: opens an address in the device's maps app
 - `src/lib/statements.ts`: what one customer owes

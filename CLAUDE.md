@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, profit report, days off, payment reminders, job crews, customers' places, customer statements, company invitations, directions, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, profit report, days off, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), directions, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -173,6 +173,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Pages may hide what a role cannot do, but the API enforces it.
 - Reuse the components in `src/components`. Look: charcoal header and side menu, white
   pages, orange buttons with dark text. Every page must work at phone width.
+- The public pages (`/muster`) say only what the app really does, and show pictures of demo companies only.
+  Plans and prices (`src/lib/plans.ts`) are placeholders: nothing is charged or limited by them.
 - Staff get the side menu (`src/lib/menu.ts`); customers and contractors a top menu.
 
 ## Database

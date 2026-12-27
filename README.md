@@ -197,7 +197,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | PATCH | /work-requests/link | Switch it with `isOn`, or stop the old one with `replace: true`; owners only |
 | POST | /public/request/form | The name, phone, and logo behind a link (`code`); no login |
 | POST | /public/request | Ask for work through a link (`code`, a name, `phone` or `email`, `addressLine1`, `description`); no login |
-| POST | /public/access-request | A company asks to use Muster (`firstName`, `lastName`, `companyName`, `email`; optional `phone`, `trade`, `teamSize`, `message`); no login |
+| POST | /public/access-request | A company asks to use Muster (`firstName`, `lastName`, `companyName`, `email`; optional `phone`, `trade`, `teamSize`, `plan`, `message`); no login |
 | POST | /public/invitation | The `email` and names behind an invitation's `token`; no login |
 | GET | /company-requests | List the companies that asked or were invited (`page`, `pageSize`, `status`); operators only, like the next five |
 | POST | /company-requests | Invite an `email`, whether or not it asked |

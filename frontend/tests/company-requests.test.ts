@@ -6,7 +6,7 @@ const filled = { firstName: ' Zed ', lastName: 'Quill', companyName: 'Quill Roof
 describe('the form', () => {
   it('trims what was typed, and leaves out a size that was not chosen', () => {
     expect(readAccessRequest({ ...filled, message: 'One\r\nTwo ', teamSize: '' })).toEqual({
-      body: { ...filled, firstName: 'Zed', phone: '', trade: '', message: 'One\nTwo', website: '', teamSize: null },
+      body: { ...filled, firstName: 'Zed', phone: '', trade: '', message: 'One\nTwo', website: '', teamSize: null, plan: null },
     });
     expect(readAccessRequest({ ...filled, teamSize: '2-5' })).toMatchObject({ body: { teamSize: '2-5' } });
   });

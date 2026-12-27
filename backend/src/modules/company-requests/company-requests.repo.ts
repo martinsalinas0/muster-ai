@@ -4,6 +4,7 @@ import type {
   AccessRequestInput,
   CompanyRequestStatus,
   ListCompanyRequestsInput,
+  Plan,
   TeamSize,
 } from './company-requests.schemas.ts';
 
@@ -21,6 +22,7 @@ export interface CompanyRequest {
   phone: string | null;
   trade: string | null;
   teamSize: TeamSize | null;
+  plan: Plan | null;
   message: string | null;
   status: CompanyRequestStatus;
   invitedAt: Date | null;
@@ -33,7 +35,7 @@ export interface CompanyRequest {
 // The token's hash is left out on purpose.
 const SELECT = `
   SELECT r.id, r.email, r.from_form AS "fromForm", r.first_name AS "firstName", r.last_name AS "lastName",
-         r.company_name AS "companyName", r.phone, r.trade, r.team_size AS "teamSize", r.message, r.status,
+         r.company_name AS "companyName", r.phone, r.trade, r.team_size AS "teamSize", r.plan, r.message, r.status,
          r.invited_at AS "invitedAt", r.invite_expires_at AS "inviteExpiresAt",
          EXISTS (SELECT 1 FROM users u WHERE lower(u.email) = lower(r.email)) AS "hasLogin",
          r.created_at AS "createdAt"
@@ -69,12 +71,12 @@ export async function findById(db: Queryable, id: string, { forUpdate = false } 
 /** Undefined if there already is a request with this email, which stays as it is. */
 export async function insertFromForm(db: Queryable, r: AccessRequestInput): Promise<string | undefined> {
   const { rows } = await db.query<{ id: string }>(
-    `INSERT INTO company_requests (from_form, email, first_name, last_name, company_name, phone, trade, team_size, message)
-     VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8)
+    `INSERT INTO company_requests (from_form, email, first_name, last_name, company_name, phone, trade, team_size, plan, message)
+     VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT ((lower(email))) DO NOTHING RETURNING id`,
     [
       r.email, r.firstName, r.lastName, r.companyName,
-      r.phone ?? null, r.trade ?? null, r.teamSize ?? null, r.message ?? null,
+      r.phone ?? null, r.trade ?? null, r.teamSize ?? null, r.plan ?? null, r.message ?? null,
     ],
   );
   return rows[0]?.id;
