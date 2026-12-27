@@ -4,8 +4,8 @@ import {
   addressOf,
   canAdd,
   canManage,
-  contactOf,
   isKind,
+  otherName,
   personQuery,
   readPersonFilters,
   readPersonForm,
@@ -14,7 +14,7 @@ import {
 
 const contractor: Person = {
   id: 'p',
-  name: 'Hill Country',
+  name: 'Lee Hill',
   firstName: 'Lee',
   lastName: 'Hill',
   businessName: 'Hill Country',
@@ -102,10 +102,12 @@ it('knows the kinds and nothing else', () => {
   for (const text of ['jobs', 'constructor', '']) expect(isKind(text)).toBe(false);
 });
 
-it('names the person to contact only at a business', () => {
-  expect(contactOf(contractor)).toBe('Lee Hill');
-  expect(contactOf({ ...contractor, businessName: null })).toBe('');
-  expect(contactOf({ ...contractor, firstName: null, lastName: null })).toBe('');
+it('gives the name that is not shown', () => {
+  const customer = { ...contractor, name: 'Hill Country' };
+  expect(otherName(contractor)).toEqual({ label: 'Business', name: 'Hill Country' });
+  expect(otherName(customer)).toEqual({ label: 'Contact', name: 'Lee Hill' });
+  expect(otherName({ ...contractor, businessName: null })).toBeNull();
+  expect(otherName({ ...customer, firstName: null, lastName: null })).toBeNull();
 });
 
 it('writes an address on one line', () => {

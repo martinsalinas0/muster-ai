@@ -10,7 +10,7 @@ export type Kind = 'customers' | 'employees' | 'contractors';
  */
 export interface Person {
   id: string;
-  /** What is shown: the business name if there is one, or the first and last name. */
+  /** What is shown: the first and last name, or for a customer the business name if there is one. */
   name: string;
   firstName?: string | null;
   lastName?: string | null;
@@ -101,9 +101,9 @@ export const KINDS: Record<Kind, KindInfo> = {
     title: 'Contractors',
     one: 'contractor',
     fields: [
-      firstName,
-      lastName,
-      businessName,
+      { ...firstName, required: true },
+      { ...lastName, required: true },
+      { ...businessName, hint: 'Optional.' },
       phone,
       { ...email, required: true },
       { name: 'trade', label: 'Trade', maxLength: 100 },
@@ -124,12 +124,20 @@ export const canAdd = isManager;
 export const canManage = (user: User, kind: Kind) =>
   user.role === 'owner' || (user.role === 'admin' && kind !== 'employees');
 
-/** The person to contact at a business, or an empty string. */
-export const contactOf = (p: Person) =>
-  p.businessName ? [p.firstName, p.lastName].filter(Boolean).join(' ') : '';
+/**
+ * The name that is not the one shown, or null: a customer's contact person, or a
+ * contractor's business.
+ */
+export function otherName(p: Person): { label: 'Contact' | 'Business'; name: string } | null {
+  if (!p.businessName) return null;
+  if (p.name !== p.businessName) return { label: 'Business', name: p.businessName };
+  const person = [p.firstName, p.lastName].filter(Boolean).join(' ');
+  return person ? { label: 'Contact', name: person } : null;
+}
 
 /** Tells apart people with the same name. */
-export const personDetail = (p: Person) => p.jobTitle || p.trade || p.phone || p.email || null;
+export const personDetail = (p: Person) =>
+  otherName(p)?.name || p.jobTitle || p.trade || p.phone || p.email || null;
 
 /** A customer's address on one line, or an empty string. */
 export function addressOf(p: Person): string {

@@ -46,8 +46,8 @@ export async function get(auth: AuthContext, scope: Scope, id: string) {
 export async function create(auth: AuthContext, input: CreateContractorInput) {
   const { account, ...fields } = input;
   const name = {
-    firstName: fields.firstName ?? null,
-    lastName: fields.lastName ?? null,
+    firstName: fields.firstName,
+    lastName: fields.lastName,
     businessName: fields.businessName ?? null,
   };
   const passwordHash = account ? await hashPassword(account.password) : null;
@@ -83,7 +83,7 @@ export async function update(auth: AuthContext, id: string, input: UpdateContrac
     return await withTransaction(async (client) => {
       const renaming = changesName(input);
       const current = renaming && (await lockPerson(client, auth.companyId, 'contractors', id));
-      if (current) assertStillNamed(current, input);
+      if (current) assertStillNamed(current, input, true);
       const contractor = await repo.update(client, auth.companyId, id, input);
       if (!contractor) throw notFound('Contractor');
       if (renaming && contractor.userId) {

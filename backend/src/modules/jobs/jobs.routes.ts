@@ -5,7 +5,7 @@ import { idParams, parse } from '../../lib/validation.ts';
 import { authenticate, getAuth, requirePermission, requireScope } from '../../middleware/authenticate.ts';
 import { jobNotesRouter } from '../job-notes/job-notes.routes.ts';
 import { attachedPhotosRouter, jobPhotosRouter } from '../photos/photos.routes.ts';
-import { createJobSchema, listJobsSchema, updateJobSchema, updateJobStatusSchema } from './jobs.schemas.ts';
+import { createJobSchema, emailCustomerSchema, listJobsSchema, updateJobSchema, updateJobStatusSchema } from './jobs.schemas.ts';
 import * as service from './jobs.service.ts';
 
 export const jobsRouter = Router();
@@ -38,6 +38,16 @@ jobsRouter.patch('/:id', async (req, res) => {
   const { id } = parse(idParams, req.params);
   const input = fullScope ? parse(updateJobSchema, req.body) : parse(updateJobStatusSchema, req.body);
   ok(res, await service.update(auth, scope, id, input));
+});
+
+jobsRouter.post('/:id/email', async (req, res) => {
+  const auth = getAuth(req);
+  // Whoever may send neither kind is refused before the body is read.
+  const onTheWayScope = requireScope(req, 'jobs:email_on_the_way');
+  const { id } = parse(idParams, req.params);
+  const input = parse(emailCustomerSchema, req.body);
+  const scope = input.kind === 'visit' ? requireScope(req, 'jobs:email_visit') : onTheWayScope;
+  ok(res, await service.emailCustomer(auth, scope, id, input));
 });
 
 jobsRouter.delete('/:id', requirePermission('jobs:delete'), async (req, res) => {

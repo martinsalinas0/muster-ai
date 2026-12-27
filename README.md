@@ -107,7 +107,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | PUT | /employees/:id/role | Make an employee an admin, or an employee again (`role`: `admin` or `employee`); ends their sessions |
 | DELETE | /employees/:id | Delete an employee and their login; their jobs become unassigned |
 | GET | /contractors | List contractors (`page`, `pageSize`, `search`, `isActive=true\|false`) |
-| POST | /contractors | Create a contractor (`email` required, and `firstName` and `lastName`, or `businessName`, or all three); optional `account: { email, password }` creates a contractor login |
+| POST | /contractors | Create a contractor (`firstName`, `lastName`, `email` required; optional `businessName`); optional `account: { email, password }` creates a contractor login |
 | GET | /contractors/:id | Get a contractor |
 | POST | /contractors/:id/login | Give a login to a contractor who has none (`email`, `password`) |
 | PATCH | /contractors/:id | Update a contractor, including `isActive` |
@@ -116,6 +116,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /jobs | Create a job (`customerId`, `title` required) |
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
+| POST | /jobs/:id/email | Email the customer (`kind`: `visit` or `on_the_way`, and `timeZone`); contractors may send only `on_the_way`, on jobs assigned to them |
 | DELETE | /jobs/:id | Delete a job and its notes |
 | GET | /price-list | List services and parts by name (`page`, `pageSize`, `search`, `kind=service\|part`, `isActive=true\|false`) |
 | POST | /price-list | Add one (`kind`, `name`, `unitPriceCents`; optional `taxable`, true unless given); 409 if the name is already there |
@@ -182,7 +183,7 @@ JSON fields are camelCase. Unknown fields are rejected.
 | 500 | `INTERNAL_ERROR` | Unexpected error; details are only logged on the server |
 | 502 | `PHOTO_STORAGE_FAILED` | Cloudflare R2 did not answer or refused |
 | 503 | `PHOTOS_NOT_SET_UP` | The `R2_` settings are missing |
-| 502 | `EMAIL_FAILED` | A reset link, invoice, or quote could not be emailed |
+| 502 | `EMAIL_FAILED` | A reset link, invoice, quote, or visit could not be emailed |
 | 503 | `SERVICE_UNAVAILABLE` | `/health` cannot reach the database |
 
 List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, newest first.
@@ -205,6 +206,8 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Jobs: read | all | all | all | assigned jobs | own jobs |
 | Jobs: create, update | yes | yes | yes | no | no |
 | Jobs: change status | yes | yes | yes | assigned jobs | no |
+| Jobs: email the customer the visit time | yes | yes | yes | no | no |
+| Jobs: email the customer "on the way" | yes | yes | yes | assigned jobs | no |
 | Jobs: delete | yes | yes | no | no | no |
 | Job notes: read | all | all | all | shared, on assigned jobs | shared, on own jobs |
 | Job notes: create, update | yes | yes | yes | no | no |
@@ -252,6 +255,15 @@ date in that rhythm; `nextJobId` then points to it. Nothing runs in the backgrou
 one coming visit exists at a time. A visit on the 31st
 moves to an earlier day in a shorter month, and stays there. To stop, set `repeat` to `null` or delete the coming job.
 Customers and contractors are not told that a job repeats.
+
+Nothing is emailed about a visit until someone asks for it with `POST /jobs/:id/email`. A
+`visit` email says that the visit is booked, has moved since the last email, or is
+cancelled, in the given `timeZone`. It is refused with 409 when the job has no start, is
+completed or in the past, or its customer has no contact email. Emails hold only the time
+and a cleaned company name. A company can send 100 of them a day, apart from invoices and
+quotes, and 5 for one job. Staff get `visitEmailedAt`, `visitEmailedStart`,
+`visitEmailedEnd`, and `onTheWayEmailedAt`; contractors only the last; customers none.
+Giving the job another customer clears them.
 
 Customers and contractors see only their own jobs. `amountCents` is omitted for
 contractors. The people on a job come with it, depending on who asks: owners and
@@ -307,8 +319,8 @@ side; the frontend shrinks larger pictures first.
 An emailed invoice has a private link to `APP_URL/invoice#token=...` that works
 without a login. Only its hash is stored. A new email replaces the link, and
 voiding the invoice turns it off. The email holds the number, the amounts, and a
-cleaned company name, never other typed text. A company can send 50 emails to
-customers a day, and 5 for one invoice.
+cleaned company name, never other typed text. A company can send 50 of these emails a
+day, and 5 for one invoice.
 
 A quote is `draft`, `sent`, `accepted`, or `declined`. Its lines, tax, deposit,
 numbers, private link, and email limits work as for invoices. Accepting it creates
@@ -347,10 +359,12 @@ An admin is an employee whose login has the role `admin`. They keep their employ
 record, can be assigned to jobs, and can be deactivated. Like deactivation, a
 change of role reaches an access token already issued only when it expires.
 
-First and last names are stored separately. Customers and contractors may also have
-a `businessName`; without one they need both a first and a last name. Every answer
-also has `name`, the one to show: the business name if there is one, or else the first
-and last name together. The database works it out, so requests cannot set it.
+First and last names are stored separately. Owners, employees,
+and contractors always need both. Customers and contractors may also have a
+`businessName`, and a customer with one needs no first or last name. Every answer also
+has `name`, the one to show: the first and last name together, or for a customer the
+business name if there is one. A contractor stored with only a business name shows that
+until the person is filled in. The database works it out, so requests cannot set it.
 
 Renaming an employee, contractor, or customer also renames their login. Their
 contact email is separate from their login email, except for employees, who

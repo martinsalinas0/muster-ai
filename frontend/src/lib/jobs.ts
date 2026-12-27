@@ -9,6 +9,8 @@ export const statusNames: Record<JobStatus, string> = {
   cancelled: 'Cancelled',
 };
 
+export const isOver = (status: JobStatus) => status === 'completed' || status === 'cancelled';
+
 /** How often a job comes back, in the time zone it was planned in. */
 export interface Repeat {
   every: number;
@@ -40,6 +42,12 @@ export interface Job {
   repeat: Repeat | null;
   /** The visit after this one, once this one is over. */
   nextJobId: string | null;
+  /** When the customer was last emailed about the visit, and the times that email gave. */
+  visitEmailedAt: string | null;
+  visitEmailedStart: string | null;
+  visitEmailedEnd: string | null;
+  /** Contractors get this one too. */
+  onTheWayEmailedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -56,7 +64,17 @@ export type SharedJob = Omit<Job, StaffField> &
     customerEmail?: string | null;
     customerAddress?: string | null;
   };
-type StaffField = 'amountCents' | 'customerName' | 'contractorName' | 'assignedEmployeeName' | 'repeat' | 'nextJobId';
+type StaffField =
+  | 'amountCents'
+  | 'customerName'
+  | 'contractorName'
+  | 'assignedEmployeeName'
+  | 'repeat'
+  | 'nextJobId'
+  | 'visitEmailedAt'
+  | 'visitEmailedStart'
+  | 'visitEmailedEnd'
+  | 'onTheWayEmailedAt';
 
 /** Who does the job, or an empty string. */
 export const workersOf = (job: Pick<SharedJob, 'assignedEmployeeName' | 'contractorName'>) =>

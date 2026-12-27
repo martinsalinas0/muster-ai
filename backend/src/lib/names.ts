@@ -6,7 +6,7 @@ import { optionalText } from './validation.ts';
 export interface NameParts {
   firstName: string | null;
   lastName: string | null;
-  /** Customers and contractors only. When there is one, it is the name shown. */
+  /** Customers and contractors only. A customer's is the name shown; a contractor's comes second. */
   businessName: string | null;
 }
 
@@ -31,10 +31,10 @@ export const UPDATABLE_NAMES = { firstName: 'first_name', lastName: 'last_name',
 
 const requiredPart = z.string().trim().min(1, 'Required').max(100);
 
-/** Owners and employees: always a person. */
+/** Owners, employees, and contractors: always a person. */
 export const personName = { firstName: requiredPart, lastName: requiredPart };
 
-/** Customers and contractors: a person, a business, or both. */
+/** Customers: a person, a business, or both. */
 export const personOrBusiness = {
   firstName: optionalText(100),
   lastName: optionalText(100),
@@ -43,14 +43,14 @@ export const personOrBusiness = {
 
 type SomeParts = { [K in keyof NameParts]?: NameParts[K] | undefined };
 
-const missingParts = (n: SomeParts) =>
-  n.businessName
+const missingParts = (n: SomeParts, mustBePerson = false) =>
+  n.businessName && !mustBePerson
     ? []
     : (['firstName', 'lastName'] as const)
         .filter((part) => !n[part])
-        .map((part) => ({ path: part, message: 'Required without a business name' }));
+        .map((part) => ({ path: part, message: mustBePerson ? 'Required' : 'Required without a business name' }));
 
-/** For a schema that creates a customer or contractor. */
+/** For the schema that creates a customer. */
 export function checkNamed(value: SomeParts, ctx: z.RefinementCtx): void {
   for (const { path, message } of missingParts(value)) ctx.addIssue({ code: 'custom', path: [path], message });
 }
@@ -59,13 +59,16 @@ export const changesName = (input: SomeParts) =>
   input.firstName !== undefined || input.lastName !== undefined || input.businessName !== undefined;
 
 /** Before an update, which may clear a part: refuses one that would leave no proper name. */
-export function assertStillNamed(current: NameRow, input: SomeParts): void {
+export function assertStillNamed(current: NameRow, input: SomeParts, mustBePerson = false): void {
   const { firstName, lastName, businessName } = toName(current);
-  const missing = missingParts({
-    firstName: input.firstName === undefined ? firstName : input.firstName,
-    lastName: input.lastName === undefined ? lastName : input.lastName,
-    businessName: input.businessName === undefined ? businessName : input.businessName,
-  });
+  const missing = missingParts(
+    {
+      firstName: input.firstName === undefined ? firstName : input.firstName,
+      lastName: input.lastName === undefined ? lastName : input.lastName,
+      businessName: input.businessName === undefined ? businessName : input.businessName,
+    },
+    mustBePerson,
+  );
   if (missing.length > 0) throw validationError(missing);
 }
 

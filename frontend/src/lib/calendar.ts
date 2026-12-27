@@ -110,17 +110,22 @@ export interface CalendarJob {
   workers: string;
 }
 
-/** Where a job sits on the calendar. Without an end, or without a start, it takes an hour. */
+/** When a job starts and ends, in milliseconds. Without an end, or without a start, it takes an hour. */
+export function spanOf({ scheduledStart, scheduledEnd }: Pick<Job, 'scheduledStart' | 'scheduledEnd'>) {
+  const start = scheduledStart ? Date.parse(scheduledStart) : scheduledEnd ? Date.parse(scheduledEnd) - HOUR : null;
+  if (start === null) return null;
+  return { start, end: scheduledEnd ? Date.parse(scheduledEnd) : start + HOUR };
+}
+
+/** Where a job sits on the calendar. */
 export function toCalendarJob(job: Job): CalendarJob | null {
-  const { scheduledStart, scheduledEnd } = job;
-  const startsAt = scheduledStart ? Date.parse(scheduledStart) : scheduledEnd ? Date.parse(scheduledEnd) - HOUR : null;
-  if (startsAt === null) return null;
-  const endsAt = scheduledEnd ? Date.parse(scheduledEnd) : startsAt + HOUR;
+  const span = spanOf(job);
+  if (!span) return null;
   return {
     job,
-    start: new Date(startsAt),
+    start: new Date(span.start),
     // Anything shorter would be too thin to read.
-    end: new Date(Math.max(endsAt, startsAt + HOUR / 2)),
+    end: new Date(Math.max(span.end, span.start + HOUR / 2)),
     workers: workersOf(job),
   };
 }

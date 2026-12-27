@@ -28,7 +28,7 @@ const post = (s: Session, body: Record<string, unknown>) =>
   request(app).post('/contractors').set(bearer(s)).send(body);
 
 const createContractor = async (s: Session, body: Record<string, unknown> = {}) => {
-  const res = await post(s, { businessName: 'Hill Country HVAC', email: uniqueEmail('con'), ...body });
+  const res = await post(s, { firstName: 'Hill Country HVAC', lastName: 'Tester', email: uniqueEmail('con'), ...body });
   if (res.status !== 201) throw new Error(`create failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body.data;
 };
@@ -39,16 +39,16 @@ const patchContractor = (s: Session, id: string, body: Record<string, unknown>) 
 describe('contractors CRUD (owner)', () => {
   it('creates, reads, updates, and deletes a contractor without a login', async () => {
     const email = uniqueEmail('crud');
-    const create = await post(ownerA, { businessName: ' Lone Star ', email: email.toUpperCase(), trade: 'Drywall', notes: 'Net 30' });
+    const create = await post(ownerA, { firstName: ' Jo ', lastName: 'Star', businessName: ' Lone Star ', email: email.toUpperCase(), trade: 'Drywall', notes: 'Net 30' });
     expect(create.status).toBe(201);
     const c = create.body.data;
     expect(c).toEqual({
       id: expect.any(String),
       userId: null,
-      firstName: null,
-      lastName: null,
+      firstName: 'Jo',
+      lastName: 'Star',
       businessName: 'Lone Star',
-      name: 'Lone Star',
+      name: 'Jo Star',
       email,
       phone: null,
       trade: 'Drywall',
@@ -89,7 +89,7 @@ describe('contractors CRUD (owner)', () => {
 
   it('returns 404 for an unknown id, 400 for a malformed id, and 401 without a token', async () => {
     expect((await request(app).get(`/contractors/${MISSING}`).set(bearer(ownerA))).status).toBe(404);
-    expect((await patchContractor(ownerA, MISSING, { businessName: 'x' })).status).toBe(404);
+    expect((await patchContractor(ownerA, MISSING, { firstName: 'x', lastName: 'Tester' })).status).toBe(404);
     expect((await request(app).delete(`/contractors/${MISSING}`).set(bearer(ownerA))).status).toBe(404);
     expect((await request(app).get('/contractors/nope').set(bearer(ownerA))).status).toBe(400);
     expect((await request(app).get('/contractors')).status).toBe(401);
@@ -100,10 +100,10 @@ describe('contractor emails', () => {
   it('are unique within a company, ignoring case, but not across companies', async () => {
     const email = uniqueEmail('shared');
     await createContractor(ownerA, { email });
-    const dup = await post(ownerA, { businessName: 'Dup', email: email.toUpperCase() });
+    const dup = await post(ownerA, { firstName: 'Dup', lastName: 'Tester', email: email.toUpperCase() });
     expect(dup.status).toBe(409);
     expect(dup.body.error).toEqual(DUPLICATE);
-    expect((await post(ownerB, { businessName: 'Same email, other company', email })).status).toBe(201);
+    expect((await post(ownerB, { firstName: 'Same email, other company', lastName: 'Tester', email })).status).toBe(201);
   });
 
   it('cannot be changed to one already used in the company', async () => {
@@ -131,18 +131,18 @@ describe('contractor logins', () => {
 
   it('rolls back everything when the login or contractor email is taken', async () => {
     const takenLogin = await post(ownerA, {
-      businessName: 'Dup login',
+      firstName: 'Dup login', lastName: 'Tester',
       email: uniqueEmail('c'),
       account: { email: ownerB.email, password: PASSWORD },
     });
     expect(takenLogin.status).toBe(409);
     expect(takenLogin.body.error.message).toBe('Email is already registered');
-    expect((await pool.query("SELECT 1 FROM contractors WHERE name = 'Dup login'")).rowCount).toBe(0);
+    expect((await pool.query("SELECT 1 FROM contractors WHERE first_name = 'Dup login'")).rowCount).toBe(0);
 
     const existing = await createContractor(ownerA);
     const loginEmail = uniqueEmail('orphan');
     const takenContact = await post(ownerA, {
-      businessName: 'Dup contact',
+      firstName: 'Dup contact', lastName: 'Tester',
       email: existing.email,
       account: { email: loginEmail, password: PASSWORD },
     });
@@ -170,9 +170,10 @@ describe('contractor logins', () => {
 describe('contractor validation', () => {
   const valid = { businessName: 'A', email: 'valid@example.test' };
   it.each([
-    ['missing email', { businessName: 'A' }],
+    ['missing email', { firstName: 'A', lastName: 'Tester' }],
     ['invalid email', { ...valid, email: 'nope' }],
-    ['blank name', { ...valid, businessName: ' ' }],
+    ['blank first name', { ...valid, firstName: ' ' }],
+    ['only a business name', { businessName: 'A', email: 'valid@example.test' }],
     ['client-supplied companyId', { ...valid, companyId: MISSING }],
     ['client-supplied company_id', { ...valid, company_id: MISSING }],
     ['client-supplied userId', { ...valid, userId: MISSING }],
@@ -194,15 +195,15 @@ describe('contractor validation', () => {
 describe('contractor listing', () => {
   it('paginates, searches, and filters by isActive', async () => {
     const owner = await registerCompany('con-list');
-    await createContractor(owner, { businessName: 'Alpha', trade: 'Roofing' });
-    const bravo = await createContractor(owner, { businessName: 'Bravo', notes: 'secret-note' });
-    await createContractor(owner, { businessName: 'Charlie' });
+    await createContractor(owner, { firstName: 'Alpha', lastName: 'Tester', trade: 'Roofing' });
+    const bravo = await createContractor(owner, { firstName: 'Bravo', lastName: 'Tester', notes: 'secret-note' });
+    await createContractor(owner, { firstName: 'Charlie', lastName: 'Tester' });
     await patchContractor(owner, bravo.id, { isActive: false });
 
     const list = async (qs: string) => {
       const res = await request(app).get(`/contractors${qs}`).set(bearer(owner));
       expect(res.status).toBe(200);
-      return { names: res.body.data.items.map((c: { name: string }) => c.name), pagination: res.body.data.pagination };
+      return { names: res.body.data.items.map((c: { firstName: string }) => c.firstName), pagination: res.body.data.pagination };
     };
     expect(await list('?page=2&pageSize=2')).toEqual({
       names: ['Alpha'],
@@ -225,8 +226,8 @@ describe('contractor permissions', () => {
   });
 
   const expectNoWrites = async (s: Session, id: string) => {
-    expect((await post(s, { businessName: 'X', email: uniqueEmail('x') })).status).toBe(403);
-    expect((await patchContractor(s, id, { businessName: 'X' })).status).toBe(403);
+    expect((await post(s, { firstName: 'X', lastName: 'Tester', email: uniqueEmail('x') })).status).toBe(403);
+    expect((await patchContractor(s, id, { firstName: 'X', lastName: 'Tester' })).status).toBe(403);
     expect((await request(app).delete(`/contractors/${id}`).set(bearer(s))).status).toBe(403);
   };
 
@@ -263,7 +264,7 @@ describe('contractor permissions', () => {
 
 describe('contractor tenant isolation', () => {
   it("company B cannot read, list, update, deactivate, or delete company A's contractor", async () => {
-    const c = await createContractor(ownerA, { businessName: 'Belongs To A' });
+    const c = await createContractor(ownerA, { firstName: 'Belongs To A', lastName: 'Tester' });
     const url = `/contractors/${c.id}`;
 
     const get = await request(app).get(url).set(bearer(ownerB));
@@ -273,7 +274,7 @@ describe('contractor tenant isolation', () => {
     expect(list.body.data.items.map((x: { id: string }) => x.id)).not.toContain(c.id);
     const search = await request(app).get('/contractors?search=Belongs').set(bearer(ownerB));
     expect(search.body.data.items).toEqual([]);
-    expect((await patchContractor(ownerB, c.id, { businessName: 'Hijacked', isActive: false })).status).toBe(404);
+    expect((await patchContractor(ownerB, c.id, { firstName: 'Hijacked', lastName: 'Tester', isActive: false })).status).toBe(404);
     expect((await request(app).delete(url).set(bearer(ownerB))).status).toBe(404);
 
     expect((await request(app).get(url).set(bearer(ownerA))).body.data).toEqual(c);

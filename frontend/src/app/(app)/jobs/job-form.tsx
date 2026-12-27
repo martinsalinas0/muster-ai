@@ -5,20 +5,26 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { PersonPicker } from '@/components/person-picker';
 import { ProfilePhotoChoice } from '@/components/photo-choice';
-import { Button, Field, FormError, Select, TextArea, buttonClass, linkClass } from '@/components/ui';
+import { Button, Checkbox, Field, FormError, Select, TextArea, buttonClass, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { calendarHref, type Slot } from '@/lib/calendar';
-import { jobValues, readJobForm, repeatChoices } from '@/lib/job-form';
-import { JOB_STATUSES, statusNames, type Job } from '@/lib/jobs';
+import { findClashes, type Clash } from '@/lib/clashes';
+import { fromLocalInput, jobValues, readJobForm, repeatChoices, type JobBody } from '@/lib/job-form';
+import { JOB_STATUSES, isOver, statusNames, type Job, type JobStatus } from '@/lib/jobs';
 import { addressOf, canAdd, type Person } from '@/lib/people';
 import { isManager } from '@/lib/roles';
 import { useSession } from '@/lib/session';
 import { useForm } from '@/lib/use-form';
+import { emailCustomer, emailProblem } from '@/lib/visits';
 import { AddCustomer } from './add-customer';
+import { ClashNotice } from './clash-notice';
 
 const LATEST = '9999-12-31T23:59';
 
 const person = (id?: string | null, name?: string | null): Person | null => (id ? { id, name: name ?? 'Unknown' } : null);
+
+const affectsPeople = (body: JobBody) =>
+  ['scheduledStart', 'scheduledEnd', 'assignedEmployeeId', 'contractorId', 'status'].some((name) => name in body);
 
 /** Creates a job, perhaps at a time picked on the calendar, or edits the given one. */
 export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
@@ -34,15 +40,44 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
   const [adding, setAdding] = useState(false);
   // Stays true while the next page opens, so a job is not created twice.
   const [saved, setSaved] = useState(false);
+  const [times, setTimes] = useState({ start: initial.scheduledStart, end: initial.scheduledEnd });
+  const [clashes, setClashes] = useState<Clash[]>([]);
+  // The times and people the warning was about. Changing them checks again.
+  const [warnedFor, setWarnedFor] = useState('');
+  const [notEmailed, setNotEmailed] = useState<{ id: string; why: string } | null>(null);
 
   const form = useForm(async (values) => {
     if (saved) return;
     const read = readJobForm(values, job);
     if ('errors' in read) throw new ApiError(0, 'VALIDATION_ERROR', 'Invalid form', read.errors);
+    const status = (values.status ?? 'new') as JobStatus;
+    const booking = {
+      id: job?.id,
+      scheduledStart: fromLocalInput(values.scheduledStart ?? ''),
+      scheduledEnd: fromLocalInput(values.scheduledEnd ?? ''),
+      assignedEmployeeId: values.assignedEmployeeId || null,
+      contractorId: values.contractorId || null,
+    };
+    const asked = JSON.stringify(booking);
+    if (affectsPeople(read.body) && !isOver(status) && asked !== warnedFor) {
+      const found = await findClashes(booking);
+      setClashes(found);
+      setWarnedFor(asked);
+      if (found.length > 0) return;
+    }
     let id = job?.id;
     if (!job) id = (await api.request<Job>('POST', '/jobs', { ...read.body, ...(photoIds.length > 0 && { profilePhotoIds: photoIds }) })).id;
     else if (Object.keys(read.body).length > 0) await api.request('PATCH', `/jobs/${job.id}`, read.body);
     setSaved(true);
+    if (id && values.emailCustomer !== undefined && !isOver(status)) {
+      try {
+        await emailCustomer(id, 'visit');
+      } catch (err) {
+        // The job is saved, so the form must not be sent again.
+        setNotEmailed({ id, why: emailProblem(err) });
+        return;
+      }
+    }
     router.replace(`/jobs/${id}`);
   });
 
@@ -50,6 +85,8 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
     if (!form.pending) element.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [form.pending]);
 
+  const timeChanged = !job || times.start !== initial.scheduledStart || times.end !== initial.scheduledEnd;
+  const canEmail = timeChanged && times.start !== '' && new Date(times.end || times.start) > new Date();
   const customerAddress = customer ? addressOf(customer) : '';
 
   return (
@@ -108,6 +145,7 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
             type="datetime-local"
             max={LATEST}
             defaultValue={initial.scheduledStart}
+            onChange={(e) => setTimes({ ...times, start: e.target.value })}
             error={form.fields.scheduledStart}
           />
           <Field
@@ -116,9 +154,16 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
             type="datetime-local"
             max={LATEST}
             defaultValue={initial.scheduledEnd}
+            onChange={(e) => setTimes({ ...times, end: e.target.value })}
             error={form.fields.scheduledEnd}
           />
         </div>
+        {canEmail &&
+          (customer?.email === null ? (
+            <p className="text-stone-600">This customer has no email address, so they cannot be emailed the visit time.</p>
+          ) : (
+            <Checkbox label="Email the customer the visit time" name="emailCustomer" defaultChecked />
+          ))}
         <div>
           <TextArea
             label="Address"
@@ -193,8 +238,24 @@ export function JobForm({ job, slot }: { job?: Job; slot?: Slot | null }) {
           </p>
         )}
         <FormError>{form.message}</FormError>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Button pending={form.pending || saved}>{job ? 'Save changes' : 'Create job'}</Button>
+        {clashes.length > 0 && !saved && (
+          <ClashNotice clashes={clashes}>
+            <p className="mt-2">Change the time or the person, or save it as it is.</p>
+          </ClashNotice>
+        )}
+        {notEmailed && (
+          <div role="alert" className="space-y-3 rounded-sm border-2 border-orange-700 bg-orange-50 p-4">
+            <p className="text-lg font-semibold">The job is saved, but the customer was not emailed.</p>
+            <p>{notEmailed.why}</p>
+            <Link href={`/jobs/${notEmailed.id}`} className={linkClass}>
+              Go to the job
+            </Link>
+          </div>
+        )}
+        <div className={notEmailed ? 'hidden' : 'grid gap-3 sm:grid-cols-2'}>
+          <Button pending={form.pending || saved}>
+            {clashes.length > 0 ? 'Save anyway' : job ? 'Save changes' : 'Create job'}
+          </Button>
           <Link href={job ? `/jobs/${job.id}` : slot ? calendarHref({ date: slot.scheduledStart.slice(0, 10) }) : '/jobs'} className={buttonClass('secondary')}>
             Cancel
           </Link>

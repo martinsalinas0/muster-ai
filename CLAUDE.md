@@ -53,7 +53,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Lists: `data: { items, pagination: { page, pageSize, total, totalPages } }`.
 - JSON is camelCase; the database is snake_case. Repositories map between them.
 - A person's name is `firstName` and `lastName`, plus an optional `businessName` for customers
-  and contractors. `name` is a generated column for showing: never write it or split it. Use `src/lib/names.ts`.
+  and contractors. A contractor is always a person and is shown as one; a customer may be only
+  a business. `name` is a generated column for showing: never write or split it. Use `src/lib/names.ts`.
 - Validate all input with Zod. The central error handler never leaks
   internal errors; unknown errors become a generic 500.
 - 403 for an action a role can never perform; 404 for records outside the
@@ -95,6 +96,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   Filter in SQL so totals do not reveal hidden notes.
 - A job that repeats gets its next one from `createNext` when it is completed or cancelled, in
   the same transaction, and only once (`next_job_id`). There is no scheduler: it would keep Neon awake.
+- Emails about a visit are sent only when someone asks (`POST /jobs/:id/email`), hold only the time
+  and the company's name, and never show the sender the customer's address.
 - Photos: pictures are in a private R2 bucket, reached only through `src/lib/photo-storage.ts`.
   Send them through the API after an access check; never give out an R2 address or make the
   bucket public. A customer never sees a profile photo, or learns that one exists, and sees a

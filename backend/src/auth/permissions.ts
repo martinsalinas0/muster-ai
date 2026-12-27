@@ -38,6 +38,9 @@ const PERMISSIONS = {
   'jobs:create': { owner: 'all', admin: 'all', employee: 'all' },
   'jobs:update': { owner: 'all', admin: 'all', employee: 'all' },
   'jobs:update_status': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  // Emailing the customer the visit time, and that someone is on the way.
+  'jobs:email_visit': { owner: 'all', admin: 'all', employee: 'all' },
+  'jobs:email_on_the_way': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
   'jobs:delete': { owner: 'all', admin: 'all' },
 
   // "own" here means notes shared with the caller, on their own jobs.

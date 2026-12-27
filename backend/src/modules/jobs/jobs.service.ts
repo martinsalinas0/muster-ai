@@ -2,20 +2,26 @@ import { pool, withTransaction, type Queryable } from '../../db/pool.ts';
 import { belongsToCompany } from '../../db/tenant.ts';
 import type { AuthContext } from '../../auth/roles.ts';
 import { scopeFor, type Scope } from '../../auth/permissions.ts';
-import { conflict, forbidden, invalidReference, notFound, validationError } from '../../lib/errors.ts';
+import { forgetCustomerEmail, recordCustomerEmail } from '../../lib/customer-emails.ts';
+import { mailer } from '../../lib/email.ts';
+import { conflict, emailFailed, forbidden, invalidReference, notFound, validationError } from '../../lib/errors.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { removePhotoFiles } from '../../lib/photo-storage.ts';
 import { findById as findContractor } from '../contractors/contractors.repo.ts';
+import { findDetails } from '../company/company.repo.ts';
 import { customerAccessOf } from '../customer-access/customer-access.service.ts';
+import { findById as findCustomer } from '../customers/customers.repo.ts';
 import { findById as findEmployee } from '../employees/employees.repo.ts';
 import * as photos from '../photos/photos.repo.ts';
 import { isForeignKeyViolation } from '../users/users.repo.ts';
+import { onTheWayEmail, visitEmail, visitTime, type VisitNews } from './jobs.emails.ts';
 import * as repo from './jobs.repo.ts';
 import {
   REPEAT_ERROR,
   SCHEDULE_ERROR,
   isValidSchedule,
   type CreateJobInput,
+  type EmailCustomerInput,
   type JobStatus,
   type ListJobsInput,
   type UpdateJobInput,
@@ -28,8 +34,9 @@ export function jobVisibility(auth: AuthContext, scope: Scope): repo.Visibility 
   return { own: { as: auth.role, userId: auth.userId } };
 }
 
-/** How a job repeats is for staff. */
-function withoutRepeat({ repeat: _, nextJobId: _next, ...job }: repo.Job) {
+/** How a job repeats, and what was emailed about it, is for staff. */
+function forOthers(all: repo.Job) {
+  const { repeat: _, nextJobId: _n, visitEmailedAt: _a, visitEmailedStart: _s, visitEmailedEnd: _e, onTheWayEmailedAt: _w, ...job } = all;
   return job;
 }
 
@@ -49,10 +56,11 @@ async function present(db: Queryable, auth: AuthContext, jobs: repo.Job[]) {
     const customer = find(job.customerId);
     const customerName = customer?.name ?? null;
     if (access) {
-      const { amountCents: _, ...visible } = withoutRepeat(job);
+      const { amountCents: _, ...visible } = forOthers(job);
       return {
         ...visible,
         customerName,
+        onTheWayEmailedAt: job.onTheWayEmailedAt,
         ...(access.phone && { customerPhone: customer?.phone ?? null }),
         ...(access.email && { customerEmail: customer?.email ?? null }),
         ...(access.address && { customerAddress: customer?.address ?? null }),
@@ -62,7 +70,7 @@ async function present(db: Queryable, auth: AuthContext, jobs: repo.Job[]) {
       contractorName: find(job.contractorId)?.name ?? null,
       assignedEmployeeName: find(job.assignedEmployeeId)?.name ?? null,
     };
-    return auth.role === 'customer' ? { ...withoutRepeat(job), ...workers } : { ...job, customerName, ...workers };
+    return auth.role === 'customer' ? { ...forOthers(job), ...workers } : { ...job, customerName, ...workers };
   });
 }
 
@@ -174,7 +182,12 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
 
       await checkReferences(client, auth.companyId, input);
       await checkAssignees(client, auth.companyId, input, job);
-      const updated = await repo.update(client, auth.companyId, id, { ...input, ...completionChange(job, input) });
+      const updated = await repo.update(client, auth.companyId, id, {
+        ...input,
+        ...completionChange(job, input),
+        // A new customer has not been told anything yet.
+        ...(input.customerId && input.customerId !== job.customerId && repo.NEVER_EMAILED),
+      });
       if (!updated) throw notFound('Job');
       if (updated.customerId !== job.customerId) await photos.hideFromNewCustomer(client, auth.companyId, id);
       // Only when the visit ends, so that deleting the next one really stops the repeating.
@@ -185,6 +198,63 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
   } catch (err) {
     throw mapReferenceError(err);
   }
+}
+
+/** What an email about the visit should say, or throws 409 when there is nothing to tell. */
+function newsOf(job: repo.Job): VisitNews {
+  if (!job.scheduledStart) throw conflict('Give the job a start time first');
+  if (job.status === 'completed') throw conflict('This job is already completed');
+  if ((job.scheduledEnd ?? job.scheduledStart) < new Date()) throw conflict('This visit is in the past');
+  if (job.status === 'cancelled') return 'cancelled';
+  if (!job.visitEmailedStart) return 'booked';
+  const same = (a: Date | null, b: Date | null) => a?.getTime() === b?.getTime();
+  const unchanged = same(job.visitEmailedStart, job.scheduledStart) && same(job.visitEmailedEnd, job.scheduledEnd);
+  return unchanged ? 'booked' : 'moved';
+}
+
+/**
+ * Emails the customer about the visit. The sender never learns the address,
+ * which the company may have hidden from them.
+ */
+export async function emailCustomer(auth: AuthContext, scope: Scope, id: string, { kind, timeZone }: EmailCustomerInput) {
+  const { companyId } = auth;
+  const vis = jobVisibility(auth, scope);
+  const { job, news, message, noteId } = await withTransaction(async (client) => {
+    const job = await repo.findById(client, companyId, id, vis, { forUpdate: true });
+    if (!job) throw notFound('Job');
+    const news = kind === 'visit' ? newsOf(job) : null;
+    if (!news && isOver(job.status)) throw conflict('This job is already over');
+    const to = (await findCustomer(client, companyId, job.customerId))?.email;
+    if (!to) throw conflict('This customer has no email address');
+    const { name } = (await findDetails(client, companyId))!;
+    const message = news
+      ? visitEmail(to, name, news, visitTime(job.scheduledStart!, job.scheduledEnd, timeZone))
+      : onTheWayEmail(to, name);
+    return { job, news, message, noteId: await recordCustomerEmail(client, companyId, id, 'visit') };
+  });
+  try {
+    await mailer.send(message);
+  } catch (err) {
+    console.error('Could not email a customer about a visit', err);
+    await forgetCustomerEmail(pool, companyId, noteId);
+    throw emailFailed();
+  }
+  return withTransaction(async (client) => {
+    const current = await repo.findById(client, companyId, id, vis, { forUpdate: true });
+    if (!current) throw notFound('Job');
+    // Someone may have changed the customer while the email was on its way.
+    if (current.customerId !== job.customerId) return presentOne(client, auth, current);
+    const at = new Date();
+    const told = news !== 'cancelled';
+    const emailed = news
+      ? {
+          visitEmailedAt: at,
+          visitEmailedStart: told ? job.scheduledStart : null,
+          visitEmailedEnd: told ? job.scheduledEnd : null,
+        }
+      : { onTheWayEmailedAt: at };
+    return presentOne(client, auth, (await repo.update(client, companyId, id, emailed))!);
+  });
 }
 
 export async function remove(auth: AuthContext, id: string) {

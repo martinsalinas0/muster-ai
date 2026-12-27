@@ -9,10 +9,12 @@ import { linkClass } from '@/components/ui';
 import { formatDay, formatMoney, formatSchedule, repeatText, type Job } from '@/lib/jobs';
 import type { Kind } from '@/lib/people';
 import { WithJob } from '../with-job';
+import { JobClashes } from '../clash-notice';
 import { JobActions } from './job-actions';
 import { JobInvoices } from './job-invoices';
 import { JobPhotos } from './job-photos';
 import { JobNotes } from './job-notes';
+import { VisitEmails } from './visit-emails';
 
 function PersonLink({ kind, id, name }: { kind: Kind; id: string | null; name: string | null }) {
   if (!id) return <None>Not assigned</None>;
@@ -39,6 +41,8 @@ function Details({ loaded }: { loaded: Job }) {
       <StatusBadge status={job.status} />
       <h1 className="mt-2 text-4xl break-words">{job.title}</h1>
       <JobActions job={job} onChanged={setJob} />
+      <VisitEmails job={job} onChanged={setJob} />
+      <JobClashes job={job} />
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2">
         <Detail label="Customer">
           <PersonLink kind="customers" id={job.customerId} name={job.customerName} />
