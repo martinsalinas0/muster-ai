@@ -69,6 +69,25 @@ export function toLocalInput(iso: string | null): string {
 /** The reverse. A date and time without a zone is read as the device's own. */
 export const fromLocalInput = (text: string) => (text ? new Date(text).toISOString() : null);
 
+/** The latest time the inputs take, so that a year has four digits. */
+export const LATEST_TIME = '9999-12-31T23:59';
+
+// Read as UTC, so a change of the clocks does not change the length someone sees.
+const wallTime = (local: string) => Date.parse(`${local}Z`);
+
+/** How long a job takes, from what the time inputs hold, or null without a sensible answer. */
+export function lengthBetween(start: string, end: string): number | null {
+  const length = wallTime(end) - wallTime(start);
+  return length >= 0 ? length : null;
+}
+
+/** The end after the start moves: just as long after it. */
+export function moveEnd(start: string, end: string, length: number | null): string {
+  if (!start || !end || length === null) return end;
+  const moved = new Date(wallTime(start) + length).toISOString().slice(0, 16);
+  return moved <= LATEST_TIME && /^\d{4}-/.test(moved) ? moved : end;
+}
+
 export function jobValues(job?: Job): JobValues {
   return {
     title: job?.title ?? '',
@@ -141,4 +160,10 @@ export function readJobForm(
     if (differs) body[name] = all[name];
   }
   return { body };
+}
+
+/** Reads a form that holds only a job's people or only its times. A new job that gets a start is scheduled. */
+export function readQuickEdit(submitted: Record<string, string>, job: Job) {
+  const status = job.status === 'new' && submitted.scheduledStart ? 'scheduled' : job.status;
+  return readJobForm({ ...jobValues(job), ...submitted, status }, job);
 }

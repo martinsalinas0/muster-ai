@@ -9,10 +9,9 @@ import { Button, Checkbox, Field, FormError, Select, TextArea, buttonClass, link
 import { ApiError, api } from '@/lib/api';
 import { calendarHref, type Slot } from '@/lib/calendar';
 import { loadSteps, untickedText } from '@/lib/checklists';
-import { findClashes, type Clash } from '@/lib/clashes';
-import { fromLocalInput, jobValues, readJobForm, repeatChoices, type JobBody } from '@/lib/job-form';
+import { LATEST_TIME, jobValues, readJobForm, repeatChoices, type JobBody } from '@/lib/job-form';
+import { NO_WARNINGS, bookingOf, findWarnings, hasWarnings } from '@/lib/job-warnings';
 import { JOB_STATUSES, isOver, statusNames, type Job, type JobStatus } from '@/lib/jobs';
-import { paperProblems } from '@/lib/papers';
 import { addressOf, canAdd, type Person } from '@/lib/people';
 import { isManager } from '@/lib/roles';
 import { useSession } from '@/lib/session';
@@ -21,28 +20,12 @@ import { emailCustomer, emailProblem } from '@/lib/visits';
 import { customerOf, jobFrom, type WorkRequest } from '@/lib/work-requests';
 import { AddCustomer } from './add-customer';
 import { ChecklistSelect } from './checklist-select';
-import { ClashNotice } from './clash-notice';
-
-const LATEST = '9999-12-31T23:59';
+import { WarningNotices } from './clash-notice';
 
 const person = (id?: string | null, name?: string | null): Person | null => (id ? { id, name: name ?? 'Unknown' } : null);
 
 const affectsPeople = (body: JobBody) =>
   ['scheduledStart', 'scheduledEnd', 'assignedEmployeeId', 'contractorId', 'status'].some((name) => name in body);
-
-const changesWork = (body: JobBody) => ['scheduledStart', 'scheduledEnd', 'contractorId'].some((name) => name in body);
-
-/** Which of the contractor's papers will have run out by the job. */
-async function findExpired(contractorId: string, time: string): Promise<string[]> {
-  try {
-    const { expiries = [] } = await api.request<Person>('GET', `/contractors/${contractorId}`);
-    return paperProblems(expiries, time.slice(0, 10) || null);
-  } catch (err) {
-    // Deleted meanwhile: saving says so.
-    if (err instanceof ApiError && err.status === 404) return [];
-    throw err;
-  }
-}
 
 /** Creates a job, perhaps at a time picked on the calendar or from a work request, or edits the given one. */
 export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null; request?: WorkRequest }) {
@@ -66,10 +49,9 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
   // Stays true while the next page opens, so a job is not created twice.
   const [saved, setSaved] = useState(false);
   const [times, setTimes] = useState({ start: initial.scheduledStart, end: initial.scheduledEnd });
-  const [clashes, setClashes] = useState<Clash[]>([]);
+  const [warnings, setWarnings] = useState(NO_WARNINGS);
   // The times and people the warning was about. Changing them checks again.
   const [warnedFor, setWarnedFor] = useState('');
-  const [expired, setExpired] = useState<string[]>([]);
   const [unticked, setUnticked] = useState('');
   const [notEmailed, setNotEmailed] = useState<{ id: string; why: string } | null>(null);
 
@@ -78,25 +60,12 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
     const read = readJobForm(values, job);
     if ('errors' in read) throw new ApiError(0, 'VALIDATION_ERROR', 'Invalid form', read.errors);
     const status = (values.status ?? 'new') as JobStatus;
-    const booking = {
-      id: job?.id,
-      scheduledStart: fromLocalInput(values.scheduledStart ?? ''),
-      scheduledEnd: fromLocalInput(values.scheduledEnd ?? ''),
-      assignedEmployeeId: values.assignedEmployeeId || null,
-      contractorId: values.contractorId || null,
-    };
-    const asked = JSON.stringify(booking);
+    const asked = JSON.stringify(bookingOf(values, job?.id));
     if (affectsPeople(read.body) && !isOver(status) && asked !== warnedFor) {
-      const [found, papers] = await Promise.all([
-        findClashes(booking),
-        booking.contractorId && changesWork(read.body)
-          ? findExpired(booking.contractorId, values.scheduledEnd || values.scheduledStart || '')
-          : [],
-      ]);
-      setClashes(found);
-      setExpired(papers);
+      const found = await findWarnings(read.body, values, job?.id);
+      setWarnings(found);
       setWarnedFor(asked);
-      if (found.length > 0 || papers.length > 0) return;
+      if (hasWarnings(found)) return;
     }
     if (job && status === 'completed' && job.status !== 'completed' && !unticked) {
       const left = untickedText(await loadSteps(job.id));
@@ -188,7 +157,7 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
             label="Start"
             name="scheduledStart"
             type="datetime-local"
-            max={LATEST}
+            max={LATEST_TIME}
             defaultValue={initial.scheduledStart}
             onChange={(e) => setTimes({ ...times, start: e.target.value })}
             error={form.fields.scheduledStart}
@@ -197,7 +166,7 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
             label="End"
             name="scheduledEnd"
             type="datetime-local"
-            max={LATEST}
+            max={LATEST_TIME}
             defaultValue={initial.scheduledEnd}
             onChange={(e) => setTimes({ ...times, end: e.target.value })}
             error={form.fields.scheduledEnd}
@@ -284,22 +253,7 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
           </p>
         )}
         <FormError>{form.message}</FormError>
-        {clashes.length > 0 && !saved && (
-          <ClashNotice clashes={clashes}>
-            <p className="mt-2">Change the time or the person, or save it as it is.</p>
-          </ClashNotice>
-        )}
-        {expired.length > 0 && !saved && (
-          <div role="alert" className="rounded-sm border-2 border-orange-700 bg-orange-50 p-4">
-            <p className="text-lg font-semibold">The contractor&apos;s paperwork</p>
-            <ul className="mt-2 space-y-1">
-              {expired.map((problem, i) => (
-                <li key={i}>{problem}</li>
-              ))}
-            </ul>
-            <p className="mt-2">Choose someone else, or save it as it is.</p>
-          </div>
-        )}
+        {!saved && <WarningNotices warnings={warnings} />}
         {unticked && !saved && (
           <div role="alert" className="rounded-sm border-2 border-orange-700 bg-orange-50 p-4">
             <p className="text-lg font-semibold">{unticked} on the checklist</p>
@@ -317,7 +271,7 @@ export function JobForm({ job, slot, request }: { job?: Job; slot?: Slot | null;
         )}
         <div className={notEmailed ? 'hidden' : 'grid gap-3 sm:grid-cols-2'}>
           <Button pending={form.pending || saved}>
-            {clashes.length > 0 || expired.length > 0 || unticked ? 'Save anyway' : job ? 'Save changes' : 'Create job'}
+            {hasWarnings(warnings) || unticked ? 'Save anyway' : job ? 'Save changes' : 'Create job'}
           </Button>
           <Link href={job ? `/jobs/${job.id}` : request ? `/requests/${request.id}` : slot ? calendarHref({ date: slot.scheduledStart.slice(0, 10) }) : '/jobs'} className={buttonClass('secondary')}>
             Cancel
