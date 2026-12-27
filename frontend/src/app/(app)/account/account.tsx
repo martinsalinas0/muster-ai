@@ -29,19 +29,34 @@ function Settings({ user, company }: { user: User; company: Company }) {
             title="Your name"
             submit="Save name"
             saved="Name saved"
-            onSubmit={async ({ name = '' }) => update({ user: await api.request<User>('PATCH', '/auth/me', { name }) })}
+            onSubmit={async ({ firstName = '', lastName = '' }) =>
+              update({ user: await api.request<User>('PATCH', '/auth/me', { firstName, lastName }) })
+            }
           >
             {(errors) => (
-              <Field
-                label="Name"
-                name="name"
-                autoComplete="name"
-                maxLength={200}
-                required
-                defaultValue={user.name}
-                hint="Notes you already wrote keep the name they were written under."
-                error={errors.name}
-              />
+              <>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field
+                    label="First name"
+                    name="firstName"
+                    autoComplete="given-name"
+                    maxLength={100}
+                    required
+                    defaultValue={user.firstName ?? ''}
+                    error={errors.firstName}
+                  />
+                  <Field
+                    label="Last name"
+                    name="lastName"
+                    autoComplete="family-name"
+                    maxLength={100}
+                    required
+                    defaultValue={user.lastName ?? ''}
+                    error={errors.lastName}
+                  />
+                </div>
+                <p className="text-stone-600">Notes you already wrote keep the name they were written under.</p>
+              </>
             )}
           </Section>
           <CompanySettings onNamed={(name) => update({ company: { ...company, name } })} />

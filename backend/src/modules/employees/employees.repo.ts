@@ -10,6 +10,8 @@ export type EmployeeRole = 'employee' | 'admin';
 interface EmployeeRow {
   id: string;
   user_id: string;
+  first_name: string;
+  last_name: string | null;
   name: string;
   email: string;
   role: EmployeeRole;
@@ -23,6 +25,9 @@ interface EmployeeRow {
 export interface Employee {
   id: string;
   userId: string;
+  firstName: string;
+  /** Only missing for someone added with a single name before the two were separate. */
+  lastName: string | null;
   name: string;
   /** The login email, stored on the linked user. */
   email: string;
@@ -34,11 +39,12 @@ export interface Employee {
   updatedAt: Date;
 }
 
-const COLUMNS = `e.id, e.user_id, e.name, u.email, u.role, e.phone, e.job_title, e.is_active, e.created_at, e.updated_at`;
+const COLUMNS = `e.id, e.user_id, e.first_name, e.last_name, e.name, u.email, u.role, e.phone, e.job_title, e.is_active, e.created_at, e.updated_at`;
 const FROM = 'employees e JOIN users u ON u.company_id = e.company_id AND u.id = e.user_id';
 
 const UPDATABLE: Record<string, string> = {
-  name: 'name',
+  firstName: 'first_name',
+  lastName: 'last_name',
   phone: 'phone',
   jobTitle: 'job_title',
   isActive: 'is_active',
@@ -47,6 +53,8 @@ const UPDATABLE: Record<string, string> = {
 const toEmployee = (r: EmployeeRow): Employee => ({
   id: r.id,
   userId: r.user_id,
+  firstName: r.first_name,
+  lastName: r.last_name,
   name: r.name,
   email: r.email,
   role: r.role,
@@ -104,14 +112,14 @@ export async function findById(db: Queryable, companyId: string, id: string): Pr
 export async function insert(
   db: Queryable,
   companyId: string,
-  e: { userId: string; name: string; phone: string | null; jobTitle: string | null },
+  e: { userId: string; firstName: string; lastName: string; phone: string | null; jobTitle: string | null },
 ): Promise<string> {
   const { rows } = await tenantQuery<{ id: string }>(
     db,
     companyId,
-    `INSERT INTO employees (company_id, user_id, name, phone, job_title)
-     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [e.userId, e.name, e.phone, e.jobTitle],
+    `INSERT INTO employees (company_id, user_id, first_name, last_name, phone, job_title)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    [e.userId, e.firstName, e.lastName, e.phone, e.jobTitle],
   );
   return rows[0]!.id;
 }

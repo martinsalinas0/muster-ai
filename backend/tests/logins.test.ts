@@ -362,7 +362,7 @@ describe('giving a login to someone who has none', () => {
     const res = await request(app)
       .post(`/${kind}`)
       .set(bearer(owner))
-      .send({ name: 'No Login', email: uniqueEmail('contact') });
+      .send({ firstName: 'No', lastName: 'Login', email: uniqueEmail('contact') });
     expect(res.status).toBe(201);
     return res.body.data as { id: string; email: string };
   };
@@ -381,7 +381,7 @@ describe('giving a login to someone who has none', () => {
 
     const session = await login(email, NEW_PASSWORD);
     const me = await request(app).get('/auth/me').set(bearer(session));
-    expect(me.body.data.user).toMatchObject({ role, name: 'No Login', companyId: ownerA.companyId });
+    expect(me.body.data.user).toMatchObject({ role, firstName: 'No', lastName: 'Login', name: 'No Login', companyId: ownerA.companyId });
     expect((await request(app).get(`/${kind}/${person.id}`).set(bearer(session))).status).toBe(200);
 
     const second = uniqueEmail('second');
@@ -459,11 +459,11 @@ describe('renaming a person', () => {
     ['customer', '/customers'],
   ] as const)('also renames the login of a %s', async (role, path) => {
     const user = await createUserAndLogin(ownerA.companyId, role);
-    const res = await request(app).patch(`${path}/${user.profileId}`).set(bearer(ownerA)).send({ name: 'New Name' });
+    const res = await request(app).patch(`${path}/${user.profileId}`).set(bearer(ownerA)).send({ firstName: 'New', lastName: 'Name' });
     expect(res.status).toBe(200);
     const me = await request(app).get('/auth/me').set(bearer(user));
-    expect(me.body.data.user.name).toBe('New Name');
-    expect(me.body.data.profile.name).toBe('New Name');
+    expect(me.body.data.user).toMatchObject({ firstName: 'New', lastName: 'Name', name: 'New Name' });
+    expect(me.body.data.profile).toMatchObject({ firstName: 'New', lastName: 'Name', name: 'New Name' });
   });
 });
 

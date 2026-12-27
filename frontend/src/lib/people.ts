@@ -10,7 +10,12 @@ export type Kind = 'customers' | 'employees' | 'contractors';
  */
 export interface Person {
   id: string;
+  /** What is shown: the business name if there is one, or the first and last name. */
   name: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  /** Customers and contractors only. */
+  businessName?: string | null;
   /** Null when they have no login. */
   userId?: string | null;
   /** How to reach them; for employees, also their login email. */
@@ -30,17 +35,21 @@ export interface Person {
   createdAt?: string;
 }
 
-type TextField = Exclude<keyof Person, 'id' | 'userId' | 'role' | 'isActive' | 'createdAt'>;
+type TextField = Exclude<keyof Person, 'id' | 'name' | 'userId' | 'role' | 'isActive' | 'createdAt'>;
 
 interface FieldInfo {
   name: TextField;
   label: string;
+  hint?: string;
   maxLength: number;
   type?: 'email' | 'tel';
   required?: boolean;
 }
 
-const name: FieldInfo = { name: 'name', label: 'Name', maxLength: 200, required: true };
+const firstName: FieldInfo = { name: 'firstName', label: 'First name', maxLength: 100 };
+const lastName: FieldInfo = { name: 'lastName', label: 'Last name', maxLength: 100 };
+export const BUSINESS_HINT = 'Optional. If filled in, this is the name shown, and the first and last name are the person to contact.';
+const businessName: FieldInfo = { name: 'businessName', label: 'Business name', maxLength: 200, hint: BUSINESS_HINT };
 const phone: FieldInfo = { name: 'phone', label: 'Phone', maxLength: 50, type: 'tel' };
 const email: FieldInfo = { name: 'email', label: 'Contact email', maxLength: 254, type: 'email' };
 const notes: FieldInfo = { name: 'notes', label: 'Notes', maxLength: 5000 };
@@ -60,7 +69,9 @@ export const KINDS: Record<Kind, KindInfo> = {
     title: 'Customers',
     one: 'customer',
     fields: [
-      name,
+      firstName,
+      lastName,
+      businessName,
       phone,
       email,
       { name: 'addressLine1', label: 'Address', maxLength: 200 },
@@ -76,7 +87,12 @@ export const KINDS: Record<Kind, KindInfo> = {
   employees: {
     title: 'Employees',
     one: 'employee',
-    fields: [name, phone, { name: 'jobTitle', label: 'Job title', maxLength: 100 }],
+    fields: [
+      { ...firstName, required: true },
+      { ...lastName, required: true },
+      phone,
+      { name: 'jobTitle', label: 'Job title', maxLength: 100 },
+    ],
     canDeactivate: true,
     deleting:
       'Their login is deleted too, and their jobs become unassigned. To keep them on past jobs, deactivate them instead. This cannot be undone.',
@@ -84,7 +100,15 @@ export const KINDS: Record<Kind, KindInfo> = {
   contractors: {
     title: 'Contractors',
     one: 'contractor',
-    fields: [name, phone, { ...email, required: true }, { name: 'trade', label: 'Trade', maxLength: 100 }, notes],
+    fields: [
+      firstName,
+      lastName,
+      businessName,
+      phone,
+      { ...email, required: true },
+      { name: 'trade', label: 'Trade', maxLength: 100 },
+      notes,
+    ],
     canDeactivate: true,
     deleting:
       'Any login they have is deleted too, and their jobs keep no contractor. To keep them on past jobs, deactivate them instead. This cannot be undone.',
@@ -99,6 +123,10 @@ export const canAdd = isManager;
 /** Who may edit and delete people of a kind. */
 export const canManage = (user: User, kind: Kind) =>
   user.role === 'owner' || (user.role === 'admin' && kind !== 'employees');
+
+/** The person to contact at a business, or an empty string. */
+export const contactOf = (p: Person) =>
+  p.businessName ? [p.firstName, p.lastName].filter(Boolean).join(' ') : '';
 
 /** Tells apart people with the same name. */
 export const personDetail = (p: Person) => p.jobTitle || p.trade || p.phone || p.email || null;

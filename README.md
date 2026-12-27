@@ -75,7 +75,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 |---|---|---|
 | GET | /health | Check that the API and its database work |
 | GET | /health/live | Check that the API is running; does not wake the database, so hosts can poll it |
-| POST | /auth/register | Create a company and its owner; returns an access token and sets the refresh cookie |
+| POST | /auth/register | Create a company and its owner (`companyName`, `firstName`, `lastName`, `email`, `password`); returns an access token and sets the refresh cookie |
 | POST | /auth/login | Log in; returns an access token and sets the refresh cookie |
 | POST | /auth/refresh | Rotate the refresh cookie and return a new access token |
 | POST | /auth/logout | End this session and clear the cookie |
@@ -84,7 +84,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /auth/change-password | Change your own password (`currentPassword`, `newPassword`); returns a new session |
 | POST | /auth/change-email | Change your own login email (`currentPassword`, `email`); returns a new session |
 | GET | /auth/me | Current user, company, and linked employee/contractor/customer profile |
-| PATCH | /auth/me | Change your own name (`name`); owners only, others are renamed on their record |
+| PATCH | /auth/me | Change your own name (`firstName`, `lastName`); owners only, others are renamed on their record |
 | GET | /auth/company | The company's name, address, phone, email, logo, and `emailAdminsOnQuoteAnswer`; owners only |
 | PATCH | /auth/company | Change any of them (`name`, `address`, `phone`, `email`, `logo`, `emailAdminsOnQuoteAnswer`); owners only |
 | GET | /users/:id | A person's login email and role; `:id` is the `userId` on their record |
@@ -93,7 +93,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | PUT | /users/:id/password | Set a new password for a person (`password`) |
 | GET | /dashboard | The company at a glance: job counts, today's jobs, jobs needing attention, completed jobs per month, people, and for owners and admins `money` (`timeZone`, such as `America/Chicago`, default `UTC`) |
 | GET | /customers | List customers (`page`, `pageSize` up to 100, `search`) |
-| POST | /customers | Create a customer; optional `account: { email, password }` creates a customer login |
+| POST | /customers | Create a customer (`firstName` and `lastName`, or `businessName`, or all three); optional `account: { email, password }` creates a customer login |
 | GET | /customers/:id | Get a customer |
 | POST | /customers/:id/login | Give a login to a customer who has none (`email`, `password`) |
 | PATCH | /customers/:id | Update a customer (any subset of fields; `null` clears a field) |
@@ -101,13 +101,13 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /customer-access | What employees and contractors see of customers: `{ employee: { phone, email, address, notes }, contractor: { phone, email, address } }`; owners and admins only |
 | PATCH | /customer-access/:role | Switch parts on or off for `employee` or `contractor` (any subset); applies at once |
 | GET | /employees | List employees (`page`, `pageSize`, `search`, `isActive=true\|false`) |
-| POST | /employees | Create an employee and their login (`name`, `email`, `password` required) |
+| POST | /employees | Create an employee and their login (`firstName`, `lastName`, `email`, `password` required) |
 | GET | /employees/:id | Get an employee |
-| PATCH | /employees/:id | Update `name`, `phone`, `jobTitle`, or `isActive` |
+| PATCH | /employees/:id | Update `firstName`, `lastName`, `phone`, `jobTitle`, or `isActive` |
 | PUT | /employees/:id/role | Make an employee an admin, or an employee again (`role`: `admin` or `employee`); ends their sessions |
 | DELETE | /employees/:id | Delete an employee and their login; their jobs become unassigned |
 | GET | /contractors | List contractors (`page`, `pageSize`, `search`, `isActive=true\|false`) |
-| POST | /contractors | Create a contractor (`name`, `email` required); optional `account: { email, password }` creates a contractor login |
+| POST | /contractors | Create a contractor (`email` required, and `firstName` and `lastName`, or `businessName`, or all three); optional `account: { email, password }` creates a contractor login |
 | GET | /contractors/:id | Get a contractor |
 | POST | /contractors/:id/login | Give a login to a contractor who has none (`email`, `password`) |
 | PATCH | /contractors/:id | Update a contractor, including `isActive` |
@@ -346,6 +346,11 @@ newly assigned to a job, but keeps the jobs they already have.
 An admin is an employee whose login has the role `admin`. They keep their employee
 record, can be assigned to jobs, and can be deactivated. Like deactivation, a
 change of role reaches an access token already issued only when it expires.
+
+First and last names are stored separately. Customers and contractors may also have
+a `businessName`; without one they need both a first and a last name. Every answer
+also has `name`, the one to show: the business name if there is one, or else the first
+and last name together. The database works it out, so requests cannot set it.
 
 Renaming an employee, contractor, or customer also renames their login. Their
 contact email is separate from their login email, except for employees, who

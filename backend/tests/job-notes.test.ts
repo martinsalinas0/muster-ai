@@ -104,7 +104,7 @@ describe('job note visibility', () => {
   });
 
   it("hides shared notes on jobs that are not the caller's", async () => {
-    const otherCustomer = await insertRow('customers', { company_id: owner.companyId, name: 'Other' });
+    const otherCustomer = await insertRow('customers', { company_id: owner.companyId, business_name: 'Other' });
     const jobId = await makeJob({ customer_id: otherCustomer, contractor_id: null });
     await addNote(jobId, { visibleToCustomer: true, visibleToContractor: true });
     expect((await list(customer, jobId)).status).toBe(404);

@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { checkNamed, personOrBusiness } from '../../lib/names.ts';
 import { paginationShape } from '../../lib/pagination.ts';
-import { nonEmpty, optionalEmail, optionalText, requiredName } from '../../lib/validation.ts';
+import { nonEmpty, optionalEmail, optionalText } from '../../lib/validation.ts';
 import { accountSchema } from '../users/users.schemas.ts';
 
 const fields = {
-  name: requiredName,
+  ...personOrBusiness,
   email: optionalEmail,
   phone: optionalText(50),
   addressLine1: optionalText(200),
@@ -15,15 +16,15 @@ const fields = {
   notes: optionalText(5000),
 };
 
-export const createCustomerSchema = z.strictObject({
-  ...fields,
-  // Optional login for the customer portal (role customer).
-  account: accountSchema.optional(),
-});
+export const createCustomerSchema = z
+  .strictObject({
+    ...fields,
+    // Optional login for the customer portal (role customer).
+    account: accountSchema.optional(),
+  })
+  .superRefine(checkNamed);
 
-export const updateCustomerSchema = z
-  .strictObject({ ...fields, name: requiredName.optional() })
-  .refine(nonEmpty, 'At least one field is required');
+export const updateCustomerSchema = z.strictObject(fields).refine(nonEmpty, 'At least one field is required');
 
 export const listCustomersSchema = z.strictObject({
   ...paginationShape,

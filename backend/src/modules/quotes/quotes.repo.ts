@@ -1,5 +1,6 @@
 import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
+import { nameSearch } from '../../lib/names.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
 import type { InvoiceItem } from '../invoices/invoices.repo.ts';
@@ -78,7 +79,7 @@ export async function list(
   // Through the join, so a job that moved to another customer does not lead to this one's quote.
   if (q.jobId) add(q.jobId, (p) => `j.id = ${p}`);
   if (q.search) {
-    add(likePattern(q.search.replace(/^#/, '')), (p) => `(q.number::text LIKE ${p} OR q.title ILIKE ${p} OR cu.name ILIKE ${p})`);
+    add(likePattern(q.search.replace(/^#/, '')), (p) => `(q.number::text LIKE ${p} OR q.title ILIKE ${p} OR ${nameSearch('cu.')} ILIKE ${p})`);
   }
   const tail = `${FROM} WHERE ${where.join(' AND ')}`;
 

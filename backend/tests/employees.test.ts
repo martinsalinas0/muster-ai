@@ -29,7 +29,7 @@ const createEmployee = async (s: Session, body: Record<string, unknown> = {}) =>
   const res = await request(app)
     .post('/employees')
     .set(bearer(s))
-    .send({ name: 'Marcus Reyes', email: uniqueEmail('emp'), password: PASSWORD, ...body });
+    .send({ firstName: 'Marcus', lastName: 'Reyes', email: uniqueEmail('emp'), password: PASSWORD, ...body });
   if (res.status !== 201) throw new Error(`create failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body.data;
 };
@@ -43,12 +43,14 @@ describe('employees CRUD (owner)', () => {
     const create = await request(app)
       .post('/employees')
       .set(bearer(ownerA))
-      .send({ name: ' Priya Natarajan ', email: email.toUpperCase(), password: PASSWORD, jobTitle: 'Dispatcher' });
+      .send({ firstName: ' Priya ', lastName: ' Natarajan ', email: email.toUpperCase(), password: PASSWORD, jobTitle: 'Dispatcher' });
     expect(create.status).toBe(201);
     const e = create.body.data;
     expect(e).toEqual({
       id: expect.any(String),
       userId: expect.any(String),
+      firstName: 'Priya',
+      lastName: 'Natarajan',
       name: 'Priya Natarajan',
       email,
       role: 'employee',
@@ -84,7 +86,7 @@ describe('employees CRUD (owner)', () => {
   it('deleting an employee keeps their jobs, unassigned', async () => {
     const e = await createEmployee(ownerA);
     const { companyId } = ownerA;
-    const customer = await pool.query('INSERT INTO customers (company_id, name) VALUES ($1, $2) RETURNING id', [
+    const customer = await pool.query('INSERT INTO customers (company_id, business_name) VALUES ($1, $2) RETURNING id', [
       companyId,
       'C',
     ]);
@@ -103,7 +105,7 @@ describe('employees CRUD (owner)', () => {
     const res = await request(app)
       .post('/employees')
       .set(bearer(ownerA))
-      .send({ name: 'Dup', email: ownerB.email, password: PASSWORD });
+      .send({ firstName: 'Dup', lastName: 'Tester', email: ownerB.email, password: PASSWORD });
     expect(res.status).toBe(409);
     expect(res.body.error).toEqual({ code: 'CONFLICT', message: 'Email is already registered' });
     expect(await count()).toBe(before);
@@ -111,7 +113,7 @@ describe('employees CRUD (owner)', () => {
 
   it('returns 404 for an unknown id, 400 for a malformed id, and 401 without a token', async () => {
     expect((await request(app).get(`/employees/${MISSING}`).set(bearer(ownerA))).status).toBe(404);
-    expect((await patchEmployee(ownerA, MISSING, { name: 'x' })).status).toBe(404);
+    expect((await patchEmployee(ownerA, MISSING, { firstName: 'x', lastName: 'Tester' })).status).toBe(404);
     expect((await request(app).delete(`/employees/${MISSING}`).set(bearer(ownerA))).status).toBe(404);
     expect((await request(app).get('/employees/nope').set(bearer(ownerA))).status).toBe(400);
     expect((await request(app).get('/employees')).status).toBe(401);
@@ -168,12 +170,14 @@ describe('employee deactivation', () => {
 });
 
 describe('employee validation', () => {
-  const valid = { name: 'A', email: 'valid@example.test', password: PASSWORD };
+  const valid = { firstName: 'A', lastName: 'Tester', email: 'valid@example.test', password: PASSWORD };
   it.each([
-    ['missing email', { name: 'A', password: PASSWORD }],
-    ['missing password', { name: 'A', email: 'valid@example.test' }],
+    ['missing email', { firstName: 'A', lastName: 'Tester', password: PASSWORD }],
+    ['missing password', { firstName: 'A', lastName: 'Tester', email: 'valid@example.test' }],
     ['short password', { ...valid, password: 'short' }],
-    ['blank name', { ...valid, name: ' ' }],
+    ['blank first name', { ...valid, firstName: ' ' }],
+    ['no last name', { firstName: 'A', email: 'valid@example.test', password: PASSWORD }],
+    ['a business name', { ...valid, businessName: 'A' }],
     ['client-supplied companyId', { ...valid, companyId: MISSING }],
     ['client-supplied company_id', { ...valid, company_id: MISSING }],
     ['client-supplied role', { ...valid, role: 'owner' }],
@@ -194,15 +198,15 @@ describe('employee validation', () => {
 describe('employee listing', () => {
   it('paginates, searches, and filters by isActive', async () => {
     const owner = await registerCompany('emp-list');
-    await createEmployee(owner, { name: 'Alpha', jobTitle: 'Plumber' });
-    const bravo = await createEmployee(owner, { name: 'Bravo' });
-    await createEmployee(owner, { name: 'Charlie' });
+    await createEmployee(owner, { firstName: 'Alpha', lastName: 'Tester', jobTitle: 'Plumber' });
+    const bravo = await createEmployee(owner, { firstName: 'Bravo', lastName: 'Tester' });
+    await createEmployee(owner, { firstName: 'Charlie', lastName: 'Tester' });
     await patchEmployee(owner, bravo.id, { isActive: false });
 
     const list = async (qs: string) => {
       const res = await request(app).get(`/employees${qs}`).set(bearer(owner));
       expect(res.status).toBe(200);
-      return { names: res.body.data.items.map((e: { name: string }) => e.name), pagination: res.body.data.pagination };
+      return { names: res.body.data.items.map((e: { firstName: string }) => e.firstName), pagination: res.body.data.pagination };
     };
     expect(await list('?page=2&pageSize=2')).toEqual({
       names: ['Alpha'],
@@ -226,9 +230,9 @@ describe('employee permissions', () => {
       const read = role === 'employee' ? 200 : 403;
       expect((await request(app).get('/employees').set(bearer(s))).status, role).toBe(read);
       expect((await request(app).get(url).set(bearer(s))).status, role).toBe(read);
-      const body = { name: 'X', email: uniqueEmail('x'), password: PASSWORD };
+      const body = { firstName: 'X', lastName: 'Tester', email: uniqueEmail('x'), password: PASSWORD };
       expect((await request(app).post('/employees').set(bearer(s)).send(body)).status, role).toBe(403);
-      expect((await patchEmployee(s, target.id, { name: 'X' })).status, role).toBe(403);
+      expect((await patchEmployee(s, target.id, { firstName: 'X', lastName: 'Tester' })).status, role).toBe(403);
       expect((await request(app).delete(url).set(bearer(s))).status, role).toBe(403);
     }
   });
@@ -236,7 +240,7 @@ describe('employee permissions', () => {
 
 describe('employee tenant isolation', () => {
   it("company B cannot read, list, update, deactivate, or delete company A's employee", async () => {
-    const e = await createEmployee(ownerA, { name: 'Belongs To A' });
+    const e = await createEmployee(ownerA, { firstName: 'Belongs To A', lastName: 'Tester' });
     const session = await login(e.email);
     const url = `/employees/${e.id}`;
 
@@ -247,7 +251,7 @@ describe('employee tenant isolation', () => {
     expect(list.body.data.items).toEqual([]);
     const search = await request(app).get('/employees?search=Belongs').set(bearer(ownerB));
     expect(search.body.data.pagination.total).toBe(0);
-    expect((await patchEmployee(ownerB, e.id, { name: 'Hijacked', isActive: false })).status).toBe(404);
+    expect((await patchEmployee(ownerB, e.id, { firstName: 'Hijacked', lastName: 'Tester', isActive: false })).status).toBe(404);
     expect((await request(app).delete(url).set(bearer(ownerB))).status).toBe(404);
 
     const after = await request(app).get(url).set(bearer(ownerA));

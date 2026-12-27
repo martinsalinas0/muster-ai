@@ -33,7 +33,7 @@ export async function registerCompany(label = 'co'): Promise<Session> {
   const email = uniqueEmail(`owner.${label}`);
   const res = await request(app)
     .post('/auth/register')
-    .send({ companyName: `${label} Services`, name: `${label} Owner`, email, password: PASSWORD });
+    .send({ companyName: `${label} Services`, firstName: label, lastName: 'Owner', email, password: PASSWORD });
   if (res.status !== 201) throw new Error(`register failed: ${res.status} ${JSON.stringify(res.body)}`);
   return {
     accessToken: res.body.data.accessToken,
@@ -66,31 +66,31 @@ export async function createUserAndLogin(
 ): Promise<Session & { profileId: string | null }> {
   const email = uniqueEmail(role);
   const { rows } = await pool.query<{ id: string }>(
-    `INSERT INTO users (company_id, email, password_hash, role, name) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [companyId, email, await hashPassword(PASSWORD), role, `Test ${role}`],
+    `INSERT INTO users (company_id, email, password_hash, role, first_name, last_name) VALUES ($1, $2, $3, $4, 'Test', $5) RETURNING id`,
+    [companyId, email, await hashPassword(PASSWORD), role, role],
   );
   const userId = rows[0]!.id;
   let profileId: string | null = null;
   if (role === 'employee' || role === 'admin') {
     profileId = (
-      await pool.query(`INSERT INTO employees (company_id, user_id, name) VALUES ($1, $2, $3) RETURNING id`, [
+      await pool.query(`INSERT INTO employees (company_id, user_id, first_name, last_name) VALUES ($1, $2, 'Test', $3) RETURNING id`, [
         companyId,
         userId,
-        `Test ${role}`,
+        role,
       ])
     ).rows[0].id;
   } else if (role === 'contractor') {
     profileId = (
       await pool.query(
-        `INSERT INTO contractors (company_id, user_id, name, email) VALUES ($1, $2, $3, $4) RETURNING id`,
-        [companyId, userId, 'Test contractor', email],
+        `INSERT INTO contractors (company_id, user_id, first_name, last_name, email) VALUES ($1, $2, 'Test', $3, $4) RETURNING id`,
+        [companyId, userId, 'contractor', email],
       )
     ).rows[0].id;
   } else if (role === 'customer') {
     profileId = (
       await pool.query(
-        `INSERT INTO customers (company_id, user_id, name, email) VALUES ($1, $2, $3, $4) RETURNING id`,
-        [companyId, userId, 'Test customer', email],
+        `INSERT INTO customers (company_id, user_id, first_name, last_name, email) VALUES ($1, $2, 'Test', $3, $4) RETURNING id`,
+        [companyId, userId, 'customer', email],
       )
     ).rows[0].id;
   }

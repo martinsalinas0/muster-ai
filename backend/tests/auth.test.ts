@@ -24,12 +24,12 @@ describe('POST /auth/register', () => {
     const email = uniqueEmail('Reg');
     const res = await request(app)
       .post('/auth/register')
-      .send({ companyName: 'Acme Plumbing', name: 'Ann Owner', email: `  ${email.toUpperCase()} `, password: PASSWORD });
+      .send({ companyName: 'Acme Plumbing', firstName: 'Ann ', lastName: 'Owner', email: `  ${email.toUpperCase()} `, password: PASSWORD });
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
     const { user, company, accessToken, accessTokenExpiresIn } = res.body.data;
-    expect(user).toEqual({ id: expect.any(String), companyId: company.id, email: email.toLowerCase(), name: 'Ann Owner', role: 'owner' });
+    expect(user).toEqual({ id: expect.any(String), companyId: company.id, email: email.toLowerCase(), firstName: 'Ann', lastName: 'Owner', businessName: null, name: 'Ann Owner', role: 'owner' });
     expect(company).toEqual({ id: expect.any(String), name: 'Acme Plumbing' });
     expect(accessToken).toEqual(expect.any(String));
     expect(accessTokenExpiresIn).toBe(env.accessTokenTtlSeconds);
@@ -52,7 +52,7 @@ describe('POST /auth/register', () => {
     const companiesBefore = await count('SELECT count(*)::int AS n FROM companies');
     const res = await request(app)
       .post('/auth/register')
-      .send({ companyName: 'Other', name: 'Other', email: first.email.toUpperCase(), password: PASSWORD });
+      .send({ companyName: 'Other', firstName: 'Other', lastName: 'Owner', email: first.email.toUpperCase(), password: PASSWORD });
     expect(res.status).toBe(409);
     expect(res.body).toEqual({ success: false, error: { code: 'CONFLICT', message: 'Email is already registered' } });
     expect(await count('SELECT count(*)::int AS n FROM companies')).toBe(companiesBefore);
@@ -60,12 +60,12 @@ describe('POST /auth/register', () => {
 
   it.each([
     ['missing fields', {}],
-    ['invalid email', { companyName: 'A', name: 'B', email: 'nope', password: PASSWORD }],
-    ['short password', { companyName: 'A', name: 'B', email: 'a@b.test', password: 'short' }],
-    ['password over 72 bytes', { companyName: 'A', name: 'B', email: 'a@b.test', password: 'x'.repeat(73) }],
-    ['blank company name', { companyName: '   ', name: 'B', email: 'a@b.test', password: PASSWORD }],
-    ['client-supplied companyId', { companyName: 'A', name: 'B', email: 'a@b.test', password: PASSWORD, companyId: '00000000-0000-4000-8000-000000000000' }],
-    ['client-supplied role', { companyName: 'A', name: 'B', email: 'a@b.test', password: PASSWORD, role: 'owner' }],
+    ['invalid email', { companyName: 'A', firstName: 'B', lastName: 'C', email: 'nope', password: PASSWORD }],
+    ['short password', { companyName: 'A', firstName: 'B', lastName: 'C', email: 'a@b.test', password: 'short' }],
+    ['password over 72 bytes', { companyName: 'A', firstName: 'B', lastName: 'C', email: 'a@b.test', password: 'x'.repeat(73) }],
+    ['blank company name', { companyName: '   ', firstName: 'B', lastName: 'C', email: 'a@b.test', password: PASSWORD }],
+    ['client-supplied companyId', { companyName: 'A', firstName: 'B', lastName: 'C', email: 'a@b.test', password: PASSWORD, companyId: '00000000-0000-4000-8000-000000000000' }],
+    ['client-supplied role', { companyName: 'A', firstName: 'B', lastName: 'C', email: 'a@b.test', password: PASSWORD, role: 'owner' }],
   ])('rejects %s with a validation error', async (_label, body) => {
     const res = await request(app).post('/auth/register').send(body);
     expect(res.status).toBe(400);

@@ -295,7 +295,7 @@ describe('jobs in a range of dates', () => {
   it('does not widen what a role or another company may see', async () => {
     const t = await makeTenant('job-range-own');
     await createJob(t, { title: 'Theirs', scheduledStart: at(10), contractorId: t.contractor.profileId });
-    const someoneElse = await insertRow('customers', { company_id: t.owner.companyId, name: 'Someone else' });
+    const someoneElse = await insertRow('customers', { company_id: t.owner.companyId, business_name: 'Someone else' });
     await createJob(t, { title: 'Not theirs', scheduledStart: at(10), customerId: someoneElse });
 
     expect(await titles(t.employee, range)).toHaveLength(2);
@@ -353,7 +353,7 @@ describe('job permissions', () => {
   it('customers see only their own jobs and cannot write', async () => {
     const t = await makeTenant('job-cust');
     const mine = await createJob(t, { amountCents: 100 });
-    const someoneElse = await insertRow('customers', { company_id: t.owner.companyId, name: 'Someone else' });
+    const someoneElse = await insertRow('customers', { company_id: t.owner.companyId, business_name: 'Someone else' });
     const other = await createJob(t, { customerId: someoneElse });
 
     const list = await request(app).get('/jobs').set(bearer(t.customer));

@@ -48,7 +48,7 @@ describe('an admin', () => {
     const dashboard = await request(app).get('/dashboard').set(bearer(admin));
     expect(dashboard.body.data.money).toBeDefined();
     for (const path of ['/customers', '/contractors']) {
-      const made = await request(app).post(path).set(bearer(admin)).send({ name: 'New', email: 'new@example.test' });
+      const made = await request(app).post(path).set(bearer(admin)).send({ businessName: 'New', email: 'new@example.test' });
       expect(made.status).toBe(201);
       expect((await request(app).delete(`${path}/${made.body.data.id}`).set(bearer(admin))).status).toBe(200);
     }
@@ -59,7 +59,7 @@ describe('an admin', () => {
       request(app)
         .post('/employees')
         .set(bearer(admin))
-        .send({ name: 'New', email: 'added.by.admin@example.test', password: 'long-enough-1', ...body });
+        .send({ firstName: 'New', lastName: 'Person', email: 'added.by.admin@example.test', password: 'long-enough-1', ...body });
     expect((await add({ role: 'admin' })).status).toBe(400);
     const made = await add({});
     expect(made.status).toBe(201);
@@ -70,7 +70,7 @@ describe('an admin', () => {
     const person = await createUserAndLogin(owner.companyId, 'employee');
     const as = (r: request.Test) => r.set(bearer(admin));
     expect((await as(request(app).get('/employees'))).status).toBe(200);
-    expect((await as(request(app).patch(`/employees/${person.profileId}`)).send({ name: 'x' })).status).toBe(403);
+    expect((await as(request(app).patch(`/employees/${person.profileId}`)).send({ firstName: 'x' })).status).toBe(403);
     expect((await as(request(app).delete(`/employees/${person.profileId}`))).status).toBe(403);
     expect((await as(request(app).get(`/users/${person.userId}`))).status).toBe(403);
     expect((await as(request(app).put(`/users/${owner.userId}/password`)).send({ password: 'long-enough-1' })).status).toBe(403);

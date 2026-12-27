@@ -1,6 +1,7 @@
 import { pool, withTransaction } from '../../db/pool.ts';
 import type { AuthContext } from '../../auth/roles.ts';
 import { conflict, notFound } from '../../lib/errors.ts';
+import { changesName } from '../../lib/names.ts';
 import { paginated } from '../../lib/pagination.ts';
 import { hashPassword } from '../../lib/passwords.ts';
 import { deleteAllUserRefreshTokens, insertUser, lockUser, revokeAllUserRefreshTokens, setRole as setUserRole } from '../auth/auth.repo.ts';
@@ -28,11 +29,13 @@ export async function create(auth: AuthContext, input: CreateEmployeeInput) {
         email: input.email,
         passwordHash,
         role: 'employee',
-        name: input.name,
+        firstName: input.firstName,
+        lastName: input.lastName,
       });
       const id = await repo.insert(client, auth.companyId, {
         userId: user.id,
-        name: input.name,
+        firstName: input.firstName,
+        lastName: input.lastName,
         phone: input.phone ?? null,
         jobTitle: input.jobTitle ?? null,
       });
@@ -50,7 +53,7 @@ export async function update(auth: AuthContext, id: string, input: UpdateEmploye
     const found = await repo.update(client, auth.companyId, id, input);
     const employee = found ? await repo.findById(client, auth.companyId, id) : undefined;
     if (!employee) throw notFound('Employee');
-    if (input.name) await renameUser(client, auth.companyId, employee.userId, input.name);
+    if (changesName(input)) await renameUser(client, auth.companyId, employee.userId, employee);
     if (input.isActive === false) await revokeAllUserRefreshTokens(client, auth.companyId, employee.userId);
     return employee;
   });

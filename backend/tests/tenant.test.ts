@@ -11,8 +11,8 @@ let customerB: string;
 beforeAll(async () => {
   companyA = await insertRow('companies', { name: 'Alpha' });
   companyB = await insertRow('companies', { name: 'Bravo' });
-  customerA = await insertRow('customers', { company_id: companyA, name: 'Alpha Customer' });
-  customerB = await insertRow('customers', { company_id: companyB, name: 'Bravo Customer' });
+  customerA = await insertRow('customers', { company_id: companyA, business_name: 'Alpha Customer' });
+  customerB = await insertRow('customers', { company_id: companyB, business_name: 'Bravo Customer' });
 });
 
 describe('tenantQuery', () => {
@@ -62,7 +62,7 @@ describe('tenantQuery', () => {
     const r = await tenantQuery<{ company_id: string }>(
       pool,
       companyA,
-      'INSERT INTO customers (company_id, name) VALUES ($1, $2) RETURNING company_id',
+      'INSERT INTO customers (company_id, business_name) VALUES ($1, $2) RETURNING company_id',
       ['Inserted'],
     );
     expect(r.rows[0]!.company_id).toBe(companyA);

@@ -26,9 +26,9 @@ beforeAll(async () => {
   contractor = await createUserAndLogin(owner.companyId, 'contractor');
   customer = await createUserAndLogin(owner.companyId, 'customer');
   other = await registerCompany('inv-b');
-  otherCustomerId = await insertRow('customers', { company_id: other.companyId, name: 'Foreign' });
+  otherCustomerId = await insertRow('customers', { company_id: other.companyId, business_name: 'Foreign' });
   otherJobId = await insertRow('jobs', { company_id: other.companyId, customer_id: otherCustomerId, title: 'Foreign' });
-  neighborId = await insertRow('customers', { company_id: owner.companyId, name: 'Neighbor' });
+  neighborId = await insertRow('customers', { company_id: owner.companyId, business_name: 'Neighbor' });
   jobId = await insertRow('jobs', { company_id: owner.companyId, customer_id: customer.profileId, title: 'Leak' });
 });
 
@@ -305,7 +305,7 @@ describe('sending, paying, voiding, and deleting', () => {
   });
 
   it('keeps the invoice when its job is deleted, and refuses to delete its customer', async () => {
-    const customerId = await insertRow('customers', { company_id: owner.companyId, name: 'Billed' });
+    const customerId = await insertRow('customers', { company_id: owner.companyId, business_name: 'Billed' });
     const job = await insertRow('jobs', { company_id: owner.companyId, customer_id: customerId, title: 'Gone' });
     const { id } = await make({ customerId, jobId: job });
     expect((await request(app).delete(`/jobs/${job}`).set(bearer(owner))).status).toBe(200);
@@ -318,7 +318,7 @@ describe('sending, paying, voiding, and deleting', () => {
 
 describe('listing', () => {
   it('filters by status, job, customer, number, and name', async () => {
-    const customerId = await insertRow('customers', { company_id: owner.companyId, name: 'Filter 100% Person' });
+    const customerId = await insertRow('customers', { company_id: owner.companyId, business_name: 'Filter 100% Person' });
     const job = await insertRow('jobs', { company_id: owner.companyId, customer_id: customerId, title: 'F' });
     const late = await make({ customerId, jobId: job, issuedOn: '2020-01-01', dueOn: '2020-01-02' }, 'send');
     const later = await make({ customerId, dueOn: '2999-01-01' }, 'send');

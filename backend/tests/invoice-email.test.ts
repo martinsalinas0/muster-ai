@@ -132,7 +132,7 @@ describe('emailing an invoice', () => {
   });
 
   it('never opens another company’s invoice through a shared hash', async () => {
-    const theirs = await insertRow('customers', { company_id: other.companyId, name: 'Theirs' });
+    const theirs = await insertRow('customers', { company_id: other.companyId, business_name: 'Theirs' });
     const row = { company_id: other.companyId, customer_id: theirs, number: 1, issued_on: '2027-01-01', due_on: '2027-01-01' };
     await insertRow('invoices', { ...row, status: 'sent', subtotal_cents: 0, tax_cents: 0, total_cents: 0, link_token_hash: 'h' });
     await expect(

@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { Queryable } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
+import { NAME_COLUMNS, toName, type NameParts, type NameRow } from '../../lib/names.ts';
 import type { Role } from '../../auth/roles.ts';
 
-export interface UserRow {
+export interface UserRow extends NameRow {
   id: string;
   company_id: string;
   email: string;
   password_hash: string;
   role: Role;
-  name: string;
 }
 
 export interface RefreshTokenRow {
@@ -21,7 +21,7 @@ export interface RefreshTokenRow {
   revoked_at: Date | null;
 }
 
-export interface PublicUser {
+export interface PublicUser extends NameParts {
   id: string;
   companyId: string;
   email: string;
@@ -29,11 +29,13 @@ export interface PublicUser {
   role: Role;
 }
 
+const USER_COLUMNS = `id, company_id, email, password_hash, role, ${NAME_COLUMNS}`;
+
 export const toPublicUser = (u: UserRow): PublicUser => ({
   id: u.id,
   companyId: u.company_id,
   email: u.email,
-  name: u.name,
+  ...toName(u),
   role: u.role,
 });
 
@@ -45,7 +47,7 @@ export const toPublicUser = (u: UserRow): PublicUser => ({
 
 export async function findUserByEmail(db: Queryable, email: string): Promise<UserRow | undefined> {
   const { rows } = await db.query<UserRow>(
-    'SELECT id, company_id, email, password_hash, role, name FROM users WHERE lower(email) = lower($1)',
+    `SELECT ${USER_COLUMNS} FROM users WHERE lower(email) = lower($1)`,
     [email],
   );
   return rows[0];
@@ -92,15 +94,22 @@ export async function insertCompany(db: Queryable, name: string): Promise<{ id: 
 export async function insertUser(
   db: Queryable,
   companyId: string,
-  u: { email: string; passwordHash: string; role: Role; name: string },
+  u: {
+    email: string;
+    passwordHash: string;
+    role: Role;
+    firstName: string | null;
+    lastName: string | null;
+    businessName?: string | null;
+  },
 ): Promise<UserRow> {
   const { rows } = await tenantQuery<UserRow>(
     db,
     companyId,
-    `INSERT INTO users (company_id, email, password_hash, role, name)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, company_id, email, password_hash, role, name`,
-    [u.email, u.passwordHash, u.role, u.name],
+    `INSERT INTO users (company_id, email, password_hash, role, first_name, last_name, business_name)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING ${USER_COLUMNS}`,
+    [u.email, u.passwordHash, u.role, u.firstName, u.lastName, u.businessName ?? null],
   );
   return rows[0]!;
 }
@@ -109,7 +118,7 @@ export async function findUserById(db: Queryable, companyId: string, userId: str
   const { rows } = await tenantQuery<UserRow>(
     db,
     companyId,
-    'SELECT id, company_id, email, password_hash, role, name FROM users WHERE company_id = $1 AND id = $2',
+    `SELECT ${USER_COLUMNS} FROM users WHERE company_id = $1 AND id = $2`,
     [userId],
   );
   return rows[0];
@@ -124,7 +133,7 @@ export async function lockUser(db: Queryable, companyId: string, userId: string)
   const { rows } = await tenantQuery<UserRow>(
     db,
     companyId,
-    `SELECT id, company_id, email, password_hash, role, name FROM users
+    `SELECT ${USER_COLUMNS} FROM users
       WHERE company_id = $1 AND id = $2 FOR UPDATE`,
     [userId],
   );
@@ -323,9 +332,9 @@ export async function deleteAllUserRefreshTokens(db: Queryable, companyId: strin
 }
 
 export type Profile =
-  | { type: 'employee'; id: string; name: string; phone: string | null; jobTitle: string | null }
-  | { type: 'contractor'; id: string; name: string; email: string; phone: string | null; trade: string | null }
-  | { type: 'customer'; id: string; name: string; email: string | null; phone: string | null }
+  | { type: 'employee'; id: string; firstName: string; lastName: string | null; name: string; phone: string | null; jobTitle: string | null }
+  | ({ type: 'contractor'; id: string; name: string; email: string; phone: string | null; trade: string | null } & NameParts)
+  | ({ type: 'customer'; id: string; name: string; email: string | null; phone: string | null } & NameParts)
   | null;
 
 export async function findProfile(db: Queryable, companyId: string, userId: string, role: Role): Promise<Profile> {
@@ -333,31 +342,33 @@ export async function findProfile(db: Queryable, companyId: string, userId: stri
     const { rows } = await tenantQuery(
       db,
       companyId,
-      'SELECT id, name, phone, job_title FROM employees WHERE company_id = $1 AND user_id = $2',
+      'SELECT id, first_name, last_name, name, phone, job_title FROM employees WHERE company_id = $1 AND user_id = $2',
       [userId],
     );
     const r = rows[0];
-    return r ? { type: 'employee', id: r.id, name: r.name, phone: r.phone, jobTitle: r.job_title } : null;
+    if (!r) return null;
+    const { id, first_name: firstName, last_name: lastName, name, phone, job_title: jobTitle } = r;
+    return { type: 'employee', id, firstName, lastName, name, phone, jobTitle };
   }
   if (role === 'contractor') {
-    const { rows } = await tenantQuery(
+    const { rows } = await tenantQuery<NameRow & { id: string; email: string; phone: string | null; trade: string | null }>(
       db,
       companyId,
-      'SELECT id, name, email, phone, trade FROM contractors WHERE company_id = $1 AND user_id = $2',
+      `SELECT id, ${NAME_COLUMNS}, email, phone, trade FROM contractors WHERE company_id = $1 AND user_id = $2`,
       [userId],
     );
     const r = rows[0];
-    return r ? { type: 'contractor', id: r.id, name: r.name, email: r.email, phone: r.phone, trade: r.trade } : null;
+    return r ? { type: 'contractor', id: r.id, ...toName(r), email: r.email, phone: r.phone, trade: r.trade } : null;
   }
   if (role === 'customer') {
-    const { rows } = await tenantQuery(
+    const { rows } = await tenantQuery<NameRow & { id: string; email: string | null; phone: string | null }>(
       db,
       companyId,
-      'SELECT id, name, email, phone FROM customers WHERE company_id = $1 AND user_id = $2',
+      `SELECT id, ${NAME_COLUMNS}, email, phone FROM customers WHERE company_id = $1 AND user_id = $2`,
       [userId],
     );
     const r = rows[0];
-    return r ? { type: 'customer', id: r.id, name: r.name, email: r.email, phone: r.phone } : null;
+    return r ? { type: 'customer', id: r.id, ...toName(r), email: r.email, phone: r.phone } : null;
   }
   return null;
 }

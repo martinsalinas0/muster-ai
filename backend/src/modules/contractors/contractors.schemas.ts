@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { checkNamed, personOrBusiness } from '../../lib/names.ts';
 import { booleanQuery, paginationShape } from '../../lib/pagination.ts';
-import { nonEmpty, optionalText, requiredName } from '../../lib/validation.ts';
+import { nonEmpty, optionalText } from '../../lib/validation.ts';
 import { emailSchema } from '../auth/auth.schemas.ts';
 import { accountSchema } from '../users/users.schemas.ts';
 
 const fields = {
-  name: requiredName,
+  ...personOrBusiness,
   // Contact email: required, and unique within the company.
   email: emailSchema,
   phone: optionalText(50),
@@ -13,16 +14,17 @@ const fields = {
   notes: optionalText(5000),
 };
 
-export const createContractorSchema = z.strictObject({
-  ...fields,
-  // Optional login for the contractor portal (role contractor).
-  account: accountSchema.optional(),
-});
+export const createContractorSchema = z
+  .strictObject({
+    ...fields,
+    // Optional login for the contractor portal (role contractor).
+    account: accountSchema.optional(),
+  })
+  .superRefine(checkNamed);
 
 export const updateContractorSchema = z
   .strictObject({
     ...fields,
-    name: requiredName.optional(),
     email: emailSchema.optional(),
     isActive: z.boolean().optional(),
   })

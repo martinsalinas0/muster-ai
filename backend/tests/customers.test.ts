@@ -15,7 +15,7 @@ const createCustomer = async (s: Session, body: Record<string, unknown> = {}) =>
   const res = await request(app)
     .post('/customers')
     .set(bearer(s))
-    .send({ name: 'Jane Homeowner', ...body });
+    .send({ firstName: 'Jane', lastName: 'Homeowner', ...body });
   if (res.status !== 201) throw new Error(`create failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body.data;
 };
@@ -29,7 +29,8 @@ describe('customers CRUD (owner)', () => {
       .post('/customers')
       .set(bearer(ownerA))
       .send({
-        name: '  Olivia Chen ',
+        firstName: '  Olivia ',
+        lastName: ' Chen',
         email: 'Olivia@Example.test',
         phone: '512-555-0101',
         addressLine1: '1407 Barton Hills Dr',
@@ -43,6 +44,9 @@ describe('customers CRUD (owner)', () => {
     expect(c).toMatchObject({
       id: expect.any(String),
       userId: null,
+      firstName: 'Olivia',
+      lastName: 'Chen',
+      businessName: null,
       name: 'Olivia Chen',
       email: 'olivia@example.test',
       addressLine1: '1407 Barton Hills Dr',
@@ -72,7 +76,7 @@ describe('customers CRUD (owner)', () => {
   it('returns 404 for an unknown id and 400 for a malformed id', async () => {
     const missing = '00000000-0000-4000-8000-000000000000';
     expect((await request(app).get(`/customers/${missing}`).set(bearer(ownerA))).status).toBe(404);
-    expect((await request(app).patch(`/customers/${missing}`).set(bearer(ownerA)).send({ name: 'x' })).status).toBe(404);
+    expect((await request(app).patch(`/customers/${missing}`).set(bearer(ownerA)).send({ businessName: 'x' })).status).toBe(404);
     expect((await request(app).delete(`/customers/${missing}`).set(bearer(ownerA))).status).toBe(404);
     const bad = await request(app).get('/customers/not-a-uuid').set(bearer(ownerA));
     expect(bad.status).toBe(400);
@@ -81,14 +85,14 @@ describe('customers CRUD (owner)', () => {
 
   it('requires authentication', async () => {
     expect((await request(app).get('/customers')).status).toBe(401);
-    expect((await request(app).post('/customers').send({ name: 'x' })).status).toBe(401);
+    expect((await request(app).post('/customers').send({ businessName: 'x' })).status).toBe(401);
   });
 });
 
 describe('customer login accounts', () => {
   it('creates a linked customer login that can sign in', async () => {
     const email = uniqueEmail('portal');
-    const c = await createCustomer(ownerA, { name: 'Portal User', account: { email, password: PASSWORD } });
+    const c = await createCustomer(ownerA, { businessName: 'Portal User', account: { email, password: PASSWORD } });
     expect(c.userId).toEqual(expect.any(String));
     expect(c.email).toBe(email);
 
@@ -104,7 +108,7 @@ describe('customer login accounts', () => {
     const res = await request(app)
       .post('/customers')
       .set(bearer(ownerA))
-      .send({ name: 'Dup', account: { email: ownerB.email, password: PASSWORD } });
+      .send({ businessName: 'Dup', account: { email: ownerB.email, password: PASSWORD } });
     expect(res.status).toBe(409);
     expect(res.body.error).toEqual({ code: 'CONFLICT', message: 'Email is already registered' });
     expect((await pool.query('SELECT count(*)::int AS n FROM customers')).rows[0].n).toBe(before);
@@ -112,7 +116,7 @@ describe('customer login accounts', () => {
 
   it('deleting a customer also deletes its login', async () => {
     const email = uniqueEmail('gone');
-    const c = await createCustomer(ownerA, { name: 'Leaving', account: { email, password: PASSWORD } });
+    const c = await createCustomer(ownerA, { businessName: 'Leaving', account: { email, password: PASSWORD } });
     expect((await request(app).delete(`/customers/${c.id}`).set(bearer(ownerA))).status).toBe(200);
     expect((await request(app).post('/auth/login').send({ email, password: PASSWORD })).status).toBe(401);
     expect((await pool.query('SELECT 1 FROM users WHERE id = $1', [c.userId])).rowCount).toBe(0);
@@ -121,7 +125,7 @@ describe('customer login accounts', () => {
 
 describe('customer deletion rules', () => {
   it('refuses to delete a customer that has jobs', async () => {
-    const c = await createCustomer(ownerA, { name: 'Has Jobs' });
+    const c = await createCustomer(ownerA, { businessName: 'Has Jobs' });
     await insertJob(ownerA.companyId, c.id);
     const res = await request(app).delete(`/customers/${c.id}`).set(bearer(ownerA));
     expect(res.status).toBe(409);
@@ -133,14 +137,16 @@ describe('customer deletion rules', () => {
 describe('customer validation', () => {
   it.each([
     ['missing name', {}],
-    ['blank name', { name: '   ' }],
-    ['invalid email', { name: 'A', email: 'nope' }],
-    ['too-long name', { name: 'x'.repeat(201) }],
-    ['client-supplied company_id', { name: 'A', company_id: '00000000-0000-4000-8000-000000000000' }],
-    ['client-supplied companyId', { name: 'A', companyId: '00000000-0000-4000-8000-000000000000' }],
-    ['client-supplied userId', { name: 'A', userId: '00000000-0000-4000-8000-000000000000' }],
-    ['account with short password', { name: 'A', account: { email: 'a@b.test', password: 'short' } }],
-    ['non-string field', { name: 'A', phone: 12345 }],
+    ['blank name', { firstName: '   ', lastName: ' ', businessName: '' }],
+    ['no last name', { firstName: 'A' }],
+    ['one name in place of its parts', { name: 'A B' }],
+    ['invalid email', { businessName: 'A', email: 'nope' }],
+    ['too-long name', { businessName: 'x'.repeat(201) }],
+    ['client-supplied company_id', { businessName: 'A', company_id: '00000000-0000-4000-8000-000000000000' }],
+    ['client-supplied companyId', { businessName: 'A', companyId: '00000000-0000-4000-8000-000000000000' }],
+    ['client-supplied userId', { businessName: 'A', userId: '00000000-0000-4000-8000-000000000000' }],
+    ['account with short password', { businessName: 'A', account: { email: 'a@b.test', password: 'short' } }],
+    ['non-string field', { businessName: 'A', phone: 12345 }],
   ])('rejects create with %s', async (_label, body) => {
     const res = await request(app).post('/customers').set(bearer(ownerA)).send(body);
     expect(res.status).toBe(400);
@@ -149,7 +155,7 @@ describe('customer validation', () => {
 
   it('rejects an empty update and an update that tries to add an account', async () => {
     const c = await createCustomer(ownerA);
-    for (const body of [{}, { account: { email: 'x@y.test', password: PASSWORD } }, { name: '' }]) {
+    for (const body of [{}, { account: { email: 'x@y.test', password: PASSWORD } }, { firstName: '' }, { lastName: null }, { name: 'A B' }]) {
       const res = await request(app).patch(`/customers/${c.id}`).set(bearer(ownerA)).send(body);
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
@@ -169,7 +175,7 @@ describe('customer validation', () => {
 
 describe('NUL characters', () => {
   it('returns 400, not 500, for a NUL in a body field or in search', async () => {
-    const create = await request(app).post('/customers').set(bearer(ownerA)).send({ name: 'a\u0000b' });
+    const create = await request(app).post('/customers').set(bearer(ownerA)).send({ businessName: 'a\u0000b' });
     expect(create.status).toBe(400);
     expect(create.body.error.code).toBe('BAD_REQUEST');
     const list = await request(app).get('/customers?search=a%00b').set(bearer(ownerA));
@@ -184,7 +190,7 @@ describe('customer listing', () => {
 
   beforeAll(async () => {
     owner = await registerCompany('cust-list');
-    for (const name of names) await createCustomer(owner, { name });
+    for (const name of names) await createCustomer(owner, { businessName: name });
   });
 
   it('paginates newest first with totals', async () => {
@@ -220,15 +226,15 @@ describe('customer permissions', () => {
 
   beforeAll(async () => {
     owner = await registerCompany('cust-perm');
-    customerId = (await createCustomer(owner, { name: 'Someone Else' })).id;
+    customerId = (await createCustomer(owner, { businessName: 'Someone Else' })).id;
   });
 
   it('employees can list and read but not create, update, or delete', async () => {
     const emp = await createUserAndLogin(owner.companyId, 'employee');
     expect((await request(app).get('/customers').set(bearer(emp))).status).toBe(200);
     expect((await request(app).get(`/customers/${customerId}`).set(bearer(emp))).status).toBe(200);
-    expect((await request(app).post('/customers').set(bearer(emp)).send({ name: 'By employee' })).status).toBe(403);
-    expect((await request(app).patch(`/customers/${customerId}`).set(bearer(emp)).send({ name: 'x' })).status).toBe(403);
+    expect((await request(app).post('/customers').set(bearer(emp)).send({ businessName: 'By employee' })).status).toBe(403);
+    expect((await request(app).patch(`/customers/${customerId}`).set(bearer(emp)).send({ businessName: 'x' })).status).toBe(403);
     const del = await request(app).delete(`/customers/${customerId}`).set(bearer(emp));
     expect(del.status).toBe(403);
     expect(del.body.error.code).toBe('FORBIDDEN');
@@ -238,8 +244,8 @@ describe('customer permissions', () => {
     const k = await createUserAndLogin(owner.companyId, 'contractor');
     expect((await request(app).get('/customers').set(bearer(k))).status).toBe(403);
     expect((await request(app).get(`/customers/${customerId}`).set(bearer(k))).status).toBe(403);
-    expect((await request(app).post('/customers').set(bearer(k)).send({ name: 'x' })).status).toBe(403);
-    expect((await request(app).patch(`/customers/${customerId}`).set(bearer(k)).send({ name: 'x' })).status).toBe(403);
+    expect((await request(app).post('/customers').set(bearer(k)).send({ businessName: 'x' })).status).toBe(403);
+    expect((await request(app).patch(`/customers/${customerId}`).set(bearer(k)).send({ businessName: 'x' })).status).toBe(403);
     expect((await request(app).delete(`/customers/${customerId}`).set(bearer(k))).status).toBe(403);
   });
 
@@ -254,8 +260,8 @@ describe('customer permissions', () => {
     // Another customer in the same company looks like it does not exist.
     expect((await request(app).get(`/customers/${customerId}`).set(bearer(cu))).status).toBe(404);
 
-    expect((await request(app).post('/customers').set(bearer(cu)).send({ name: 'x' })).status).toBe(403);
-    expect((await request(app).patch(`/customers/${cu.profileId}`).set(bearer(cu)).send({ name: 'x' })).status).toBe(403);
+    expect((await request(app).post('/customers').set(bearer(cu)).send({ businessName: 'x' })).status).toBe(403);
+    expect((await request(app).patch(`/customers/${cu.profileId}`).set(bearer(cu)).send({ businessName: 'x' })).status).toBe(403);
     expect((await request(app).delete(`/customers/${cu.profileId}`).set(bearer(cu))).status).toBe(403);
   });
 });
@@ -288,7 +294,7 @@ describe('customer tenant isolation', () => {
   let customerA: { id: string; name: string };
 
   beforeAll(async () => {
-    customerA = await createCustomer(ownerA, { name: 'Belongs To A', notes: 'original' });
+    customerA = await createCustomer(ownerA, { businessName: 'Belongs To A', notes: 'original' });
   });
 
   it("company B cannot read company A's customer", async () => {
@@ -317,7 +323,7 @@ describe('customer tenant isolation', () => {
   });
 
   it('a customer created by company B belongs to company B regardless of the body', async () => {
-    const res = await request(app).post('/customers').set(bearer(ownerB)).send({ name: 'Mine' });
+    const res = await request(app).post('/customers').set(bearer(ownerB)).send({ businessName: 'Mine' });
     const row = await pool.query('SELECT company_id FROM customers WHERE id = $1', [res.body.data.id]);
     expect(row.rows[0].company_id).toBe(ownerB.companyId);
   });

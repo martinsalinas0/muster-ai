@@ -19,15 +19,27 @@ const patch = (path: string, body: object, s?: Session) =>
 const me = async (s: Session) => (await request(app).get('/auth/me').set(bearer(s))).body.data;
 
 describe.each([
-  { path: '/auth/me', read: async (s: Session) => (await me(s)).user },
-  { path: '/auth/company', read: async (s: Session) => (await me(s)).company },
-])('PATCH $path', ({ path, read }) => {
+  {
+    path: '/auth/me',
+    read: async (s: Session) => (await me(s)).user,
+    good: { firstName: ' New ', lastName: ' Name ' },
+    after: { firstName: 'New', lastName: 'Name', name: 'New Name' },
+    bad: [{ firstName: 'x' }, { firstName: ' ', lastName: 'x' }, { firstName: 'x', lastName: null }, { name: 'New Name' }],
+  },
+  {
+    path: '/auth/company',
+    read: async (s: Session) => (await me(s)).company,
+    good: { name: '  New Name  ' },
+    after: { name: 'New Name' },
+    bad: [{ name: '   ' }, { name: null }, { name: 'x'.repeat(201) }],
+  },
+])('PATCH $path', ({ path, read, good, after, bad }) => {
   it("changes the owner's own, trimmed, and nobody else's", async () => {
     const [before, other] = [await read(ownerA), await me(ownerB)];
-    const res = await patch(path, { name: '  New Name  ' }, ownerA);
+    const res = await patch(path, good, ownerA);
     expect(res.status).toBe(200);
-    expect(res.body.data).toMatchObject({ ...before, name: 'New Name' });
-    expect(await read(ownerA)).toEqual({ ...before, name: 'New Name' });
+    expect(res.body.data).toMatchObject({ ...before, ...after });
+    expect(await read(ownerA)).toEqual({ ...before, ...after });
     expect(await me(ownerB)).toEqual(other);
   });
 
@@ -36,10 +48,10 @@ describe.each([
     for (const role of ['employee', 'contractor', 'customer'] satisfies Role[]) {
       const member = await createUserAndLogin(ownerA.companyId, role);
       const own = await read(member);
-      expect((await patch(path, { name: 'Hijack' }, member)).status, role).toBe(403);
+      expect((await patch(path, good, member)).status, role).toBe(403);
       expect(await read(member)).toEqual(own);
     }
-    expect((await patch(path, { name: 'Hijack' })).status).toBe(401);
+    expect((await patch(path, good)).status).toBe(401);
     expect(await read(ownerA)).toEqual(before);
   });
 
@@ -47,13 +59,11 @@ describe.each([
     const [before, other] = [await read(ownerA), await me(ownerB)];
     for (const body of [
       {},
-      { name: '   ' },
-      { name: null },
-      { name: 'x'.repeat(201) },
-      { name: 'x', id: ownerB.userId },
-      { name: 'x', companyId: ownerB.companyId },
-      { name: 'x', company_id: ownerB.companyId },
-      { name: 'x', role: 'owner' },
+      ...bad,
+      { ...good, id: ownerB.userId },
+      { ...good, companyId: ownerB.companyId },
+      { ...good, company_id: ownerB.companyId },
+      { ...good, role: 'owner' },
     ]) {
       const res = await patch(path, body, ownerA);
       expect(res.status, JSON.stringify(body)).toBe(400);

@@ -25,7 +25,7 @@ describe('company details', () => {
     expect(res.body.data).toEqual({ id: owner.companyId, ...details, emailAdminsOnQuoteAnswer: false });
     expect((await get(owner)).body.data).toEqual({ id: owner.companyId, ...details, emailAdminsOnQuoteAnswer: false });
 
-    const customerId = await insertRow('customers', { company_id: owner.companyId, name: 'C' });
+    const customerId = await insertRow('customers', { company_id: owner.companyId, business_name: 'C' });
     const invoice = await request(app)
       .post('/invoices')
       .set(bearer(owner))

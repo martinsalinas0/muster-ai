@@ -27,8 +27,8 @@ beforeAll(async () => {
   contractor = await createUserAndLogin(owner.companyId, 'contractor');
   customer = await createUserAndLogin(owner.companyId, 'customer');
   other = await registerCompany('quo-b');
-  otherCustomerId = await insertRow('customers', { company_id: other.companyId, name: 'Foreign' });
-  neighborId = await insertRow('customers', { company_id: owner.companyId, name: 'Neighbor' });
+  otherCustomerId = await insertRow('customers', { company_id: other.companyId, business_name: 'Foreign' });
+  neighborId = await insertRow('customers', { company_id: owner.companyId, business_name: 'Neighbor' });
   await pool.query("UPDATE customers SET address_line1 = '1 Main St', city = 'Austin' WHERE id = $1", [customer.profileId]);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -179,7 +179,7 @@ describe('answering', () => {
   });
 
   it('stays on record when its job is deleted, and keeps its customer', async () => {
-    const customerId = await insertRow('customers', { company_id: owner.companyId, name: 'Quoted' });
+    const customerId = await insertRow('customers', { company_id: owner.companyId, business_name: 'Quoted' });
     const { id } = await make({ customerId }, true);
     const { jobId } = (await answer(owner, id, 'accept')).body.data;
     expect((await request(app).delete(`/jobs/${jobId}`).set(bearer(owner))).status).toBe(200);
@@ -327,7 +327,7 @@ describe('telling the company about an answer', () => {
 
 describe('listing', () => {
   it('filters by status, customer, number, title, and name', async () => {
-    const customerId = await insertRow('customers', { company_id: owner.companyId, name: 'Filter Person' });
+    const customerId = await insertRow('customers', { company_id: owner.companyId, business_name: 'Filter Person' });
     const old = await make({ customerId, title: 'Old roof', issuedOn: '2020-01-01', expiresOn: '2020-01-02' }, true);
     const open = await make({ customerId }, true);
     const ids = async (query: string) =>

@@ -11,7 +11,8 @@ export function SignupForm() {
   const form = useForm((v) =>
     register({
       companyName: v.companyName ?? '',
-      name: v.name ?? '',
+      firstName: v.firstName ?? '',
+      lastName: v.lastName ?? '',
       email: v.email ?? '',
       password: v.password ?? '',
     }),
@@ -32,7 +33,24 @@ export function SignupForm() {
           required
           error={form.fields.companyName}
         />
-        <Field label="Your name" name="name" autoComplete="name" maxLength={200} required error={form.fields.name} />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field
+            label="Your first name"
+            name="firstName"
+            autoComplete="given-name"
+            maxLength={100}
+            required
+            error={form.fields.firstName}
+          />
+          <Field
+            label="Your last name"
+            name="lastName"
+            autoComplete="family-name"
+            maxLength={100}
+            required
+            error={form.fields.lastName}
+          />
+        </div>
         <Field label="Email" name="email" type="email" autoComplete="username" required error={form.fields.email} />
         <Field
           label="Password"

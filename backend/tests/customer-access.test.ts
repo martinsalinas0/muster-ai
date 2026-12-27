@@ -29,7 +29,7 @@ beforeEach(async () => {
   const made = await request(app)
     .post('/customers')
     .set(bearer(owner))
-    .send({ name: 'Jane', ...PARTS.phone, ...PARTS.email, ...PARTS.address, ...PARTS.notes });
+    .send({ firstName: 'Jane', lastName: 'Doe', ...PARTS.phone, ...PARTS.email, ...PARTS.address, ...PARTS.notes });
   customerId = made.body.data.id;
   jobId = await insertRow('jobs', {
     company_id: owner.companyId,
@@ -60,7 +60,7 @@ async function contractorSees() {
   const job = (await read(contractor, `/jobs/${jobId}`)).body.data;
   const [listed] = (await read(contractor, '/jobs')).body.data.items;
   expect(listed).toEqual(job);
-  expect(job.customerName).toBe('Jane');
+  expect(job.customerName).toBe('Jane Doe');
   expect(JSON.stringify(job)).not.toContain(PARTS.notes.notes);
   return only(job, CONTRACTOR_FIELDS);
 }
@@ -173,7 +173,7 @@ describe('the switches', () => {
 
 describe('adding people', () => {
   it('is only for owners and admins', async () => {
-    const body = { name: 'New', email: 'new.person@example.test' };
+    const body = { firstName: 'New', lastName: 'Person', email: 'new.person@example.test' };
     for (const path of ['/customers', '/contractors', '/employees']) {
       for (const s of [employee, contractor]) {
         const res = await request(app).post(path).set(bearer(s)).send({ ...body, password: 'long-enough-1' });

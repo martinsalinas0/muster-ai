@@ -3,6 +3,7 @@ import type { AuthContext } from '../../auth/roles.ts';
 import { runInBackground } from '../../lib/background.ts';
 import { mailer } from '../../lib/email.ts';
 import { conflict, emailFailed, forbidden, notFound, tooManyResetLinks } from '../../lib/errors.ts';
+import { toName } from '../../lib/names.ts';
 import { hashPassword } from '../../lib/passwords.ts';
 import { emailChangedEmail, passwordChangedEmail, resetLinkEmail } from '../auth/auth.emails.ts';
 import {
@@ -55,7 +56,7 @@ export async function createLogin(auth: AuthContext, table: LoginlessTable, id: 
         email: input.email,
         passwordHash,
         role,
-        name: person.name,
+        ...toName(person),
       });
       await linkUser(client, auth.companyId, table, id, user.id);
     });

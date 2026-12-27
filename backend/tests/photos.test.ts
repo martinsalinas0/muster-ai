@@ -141,7 +141,7 @@ describe('profile photos attached to a job', () => {
   it('are chosen by owners and admins, from that customer only', async () => {
     const id = await added(owner, profile());
     for (const s of [employee, contractor, customer]) expect((await attach(s, [id])).status).toBe(403);
-    const someoneElse = await insertRow('customers', { company_id: owner.companyId, name: 'Else' });
+    const someoneElse = await insertRow('customers', { company_id: owner.companyId, business_name: 'Else' });
     const wrong = await added(owner, `/customers/${someoneElse}/photos`);
     await attach(owner, [id]);
     for (const bad of [wrong, MISSING, await addInternal(owner)]) {
@@ -277,7 +277,7 @@ describe('photo limits and input', () => {
   });
 
   it('deletes the profile photos with the customer', async () => {
-    const id = await insertRow('customers', { company_id: owner.companyId, name: 'Leaving' });
+    const id = await insertRow('customers', { company_id: owner.companyId, business_name: 'Leaving' });
     const photo = await added(owner, `/customers/${id}/photos`);
     expect((await del(owner, `/customers/${id}`)).status).toBe(200);
     await settleBackground();
@@ -298,7 +298,7 @@ describe('photo tenant isolation', () => {
     expect((await send(otherCompany, `${onJob()}?visibleToCustomer=true`)).status).toBe(404);
     expect((await attach(otherCompany, [mine])).status).toBe(404);
 
-    const theirs = await insertRow('customers', { company_id: otherCompany.companyId, name: 'Theirs' });
+    const theirs = await insertRow('customers', { company_id: otherCompany.companyId, business_name: 'Theirs' });
     const theirJob = await insertRow('jobs', { company_id: otherCompany.companyId, customer_id: theirs, title: 'Theirs' });
     expect((await attach(otherCompany, [mine], theirJob)).status).toBe(422);
     expect(stored(mine) && stored(taken)).toBe(true);
