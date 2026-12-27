@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromLocalInput, jobValues, parsePrice, priceText, readJobForm, repeatChoices, toLocalInput } from '../src/lib/job-form';
+import { fromLocalInput, jobValues, lengthBetween, moveEnd, readQuickEdit, parsePrice, priceText, readJobForm, repeatChoices, toLocalInput } from '../src/lib/job-form';
 import type { Job } from '../src/lib/jobs';
 
 const job: Job = {
@@ -30,6 +30,45 @@ const job: Job = {
 
 const edit = (changes: Partial<Record<string, string>>) =>
   readJobForm({ ...jobValues(job), ...changes } as Record<string, string>, job);
+
+describe('assigning and scheduling on the job page', () => {
+  it('sends only what changed', () => {
+    expect(readQuickEdit({ assignedEmployeeId: 'e', contractorId: 'contractor' }, job)).toEqual({ body: { assignedEmployeeId: 'e' } });
+    expect(readQuickEdit({ assignedEmployeeId: '', contractorId: '' }, job)).toEqual({ body: { contractorId: null } });
+    const { scheduledStart, scheduledEnd } = jobValues(job);
+    expect(readQuickEdit({ scheduledStart, scheduledEnd }, job)).toEqual({ body: {} });
+  });
+
+  it('marks a new job as scheduled once it has a start, and no other', () => {
+    const plain = { ...job, status: 'new' as const, scheduledStart: null, scheduledEnd: null };
+    const start = '2027-02-01T09:00';
+    expect(readQuickEdit({ scheduledStart: start, scheduledEnd: '' }, plain)).toEqual({
+      body: { scheduledStart: fromLocalInput(start), status: 'scheduled' },
+    });
+    expect(readQuickEdit({ assignedEmployeeId: 'e', contractorId: '' }, plain)).toEqual({
+      body: { assignedEmployeeId: 'e', contractorId: null },
+    });
+    const started = readQuickEdit({ scheduledStart: start, scheduledEnd: '' }, { ...job, status: 'in_progress' });
+    expect('body' in started && started.body).not.toHaveProperty('status');
+  });
+
+  it('refuses an end before the start, and a repeating job without a start', () => {
+    expect(readQuickEdit({ scheduledStart: '2027-02-01T09:00', scheduledEnd: '2027-02-01T08:00' }, job)).toHaveProperty('errors.scheduledEnd');
+    const repeating = { ...job, repeat: { every: 1, unit: 'week' as const, timeZone: 'UTC' } };
+    expect(readQuickEdit({ scheduledStart: '', scheduledEnd: '' }, repeating)).toHaveProperty('errors.scheduledStart');
+  });
+
+  it('keeps the length of a job that moves', () => {
+    const length = lengthBetween('2027-01-05T09:00', '2027-01-05T11:30');
+    expect(moveEnd('2027-01-31T23:00', '2027-01-05T11:30', length)).toBe('2027-02-01T01:30');
+    // The clocks change on this day in much of the United States.
+    expect(moveEnd('2027-03-14T01:00', '2027-01-05T11:30', length)).toBe('2027-03-14T03:30');
+    expect(moveEnd('', 'x', length)).toBe('x');
+    expect(moveEnd('2027-01-31T23:00', '', null)).toBe('');
+    expect(moveEnd('9999-12-31T23:00', '2027-01-05T11:30', length)).toBe('2027-01-05T11:30');
+    expect(lengthBetween('', '2027-01-05T11:30')).toBeNull();
+  });
+});
 
 describe('prices', () => {
   it('reads dollars without losing a cent', () => {
