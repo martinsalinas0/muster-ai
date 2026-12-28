@@ -54,6 +54,7 @@ function Content({ data: { counts, today, needsAttention, people, completed, mon
           <Tile label="In progress" value={counts.inProgress} href={jobsWith('in_progress')} />
           <Tile label="Late" value={counts.late} note="Past the scheduled day" href={jobsWith('late')} alert={counts.late > 0} />
           <Tile label="Not assigned" value={counts.unassigned} note="Nobody on the job" href={jobsWith('unassigned')} alert={counts.unassigned > 0} />
+          <Tile label="Problems" value={counts.problems} note="Reported to the office" href={jobsWith('problems')} alert={counts.problems > 0} />
           <Tile
             label="Completed this month"
             value={thisMonth?.jobs ?? 0}

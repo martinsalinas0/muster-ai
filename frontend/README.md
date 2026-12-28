@@ -59,7 +59,7 @@ The value is fixed when the app is built.
 | `/customers/[id]/statement` | owner, admin | What a customer owes, to print or email |
 | `/customers/new`, `/customers/[id]/edit` and so on | owner, admin (only owners edit employees) | Add or edit a person |
 | `/permissions` | owner, admin | Choose what employees and contractors see of customers besides the name |
-| `/account` | logged in | Change your own login email and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers and work requests |
+| `/account` | logged in | Change your own login email and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers, work requests, and problems on jobs |
 | `/muster`, `/muster/features`, `/muster/pricing`, `/muster/questions` | anyone | About Muster, for people who do not use it yet |
 | `/request-access` | logged out | Ask to use Muster (`?plan=` picks a plan) |
 | `/signup#token=...` | logged out | Set up a company from an invitation. Without a link, it points to `/request-access` |
@@ -87,6 +87,7 @@ The value is fixed when the app is built.
 - `src/lib/equipment.ts`: the equipment form, and the wording of a warranty
 - `src/lib/search.ts` and `src/components/search-box.tsx`: the search in the top bar, for owners,
   admins, and employees
+- `src/lib/job-problems.ts`: problems reported to the office from a job
 - `src/lib/job-costs.ts`: what a job cost
 - `src/lib/reports.ts`: the profit report and the wording of what it leaves out
 - `src/lib/days-off.ts`: when people are away, for the warning and the calendar

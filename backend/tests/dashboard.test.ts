@@ -59,7 +59,7 @@ describe('GET /dashboard', () => {
     const res = await get(owner);
     expect(res.status).toBe(200);
     const { counts, today, needsAttention } = res.body.data;
-    expect(counts).toEqual({ new: 1, scheduled: 3, inProgress: 1, today: 2, late: 1, unassigned: 1, needsAttention: 2 });
+    expect(counts).toEqual({ new: 1, scheduled: 3, inProgress: 1, today: 2, late: 1, unassigned: 1, needsAttention: 2, problems: 0 });
     expect(titles(today)).toEqual(['Spans today', 'Today']);
     expect(titles(needsAttention)).toEqual(['Late', 'Unassigned']);
     expect(needsAttention[0]).toMatchObject({
@@ -77,7 +77,7 @@ describe('GET /dashboard', () => {
     const list = async (view: string, who: Session = owner) =>
       (await request(app).get('/jobs').query({ view, timeZone: 'UTC', pageSize: '100' }).set(bearer(who))).body.data;
     const expected = { ...counts, needs_attention: counts.needsAttention, completed_this_month: completed.at(-1).jobs };
-    for (const view of ['today', 'late', 'unassigned', 'needs_attention', 'completed_this_month']) {
+    for (const view of ['today', 'late', 'unassigned', 'needs_attention', 'problems', 'completed_this_month']) {
       const { items, pagination } = await list(view);
       expect([view, pagination.total]).toEqual([view, expected[view]]);
       expect(items).toHaveLength(pagination.total);

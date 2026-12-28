@@ -198,7 +198,7 @@ export async function list(
   if (q.view) {
     const { view } = q;
     // Not every view needs the time zone, and an unused parameter has no type.
-    if (view === 'unassigned' || view === 'open') where.push(jobViews('jobs', '')[view]);
+    if (view === 'unassigned' || view === 'problems' || view === 'open') where.push(jobViews('jobs', '')[view]);
     else add(q.timeZone, (p) => jobViews('jobs', p)[view]);
   }
   if (q.equipmentId) {

@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, reports, days off, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), directions, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job problems, job costs, reports, days off, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), directions, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -104,6 +104,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   the same transaction, and only once (`next_job_id`). There is no scheduler: it would keep Neon awake.
 - Emails about a visit are sent only when someone asks (`POST /jobs/:id/email`), hold only the time
   and the company's name, and never show the sender the customer's address.
+- Problems on jobs (`modules/job-problems`): customers never learn that they exist, contractors see only
+  what they reported, and the email holds only a link.
 - Photos: pictures are in a private R2 bucket, reached only through `src/lib/photo-storage.ts`.
   Send them through the API after an access check; never give out an R2 address or make the
   bucket public. A customer never sees a profile photo, or learns that one exists, and sees a

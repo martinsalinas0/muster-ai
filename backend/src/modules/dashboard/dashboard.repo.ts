@@ -18,6 +18,8 @@ export interface JobCounts {
   late: number;
   unassigned: number;
   needsAttention: number;
+  /** Jobs with a problem that nobody sorted yet. */
+  problems: number;
 }
 
 export async function countJobs(db: Queryable, companyId: string, timeZone: string): Promise<JobCounts> {
@@ -30,7 +32,8 @@ export async function countJobs(db: Queryable, companyId: string, timeZone: stri
             count(*) FILTER (WHERE ${VIEWS.today})::int AS today,
             count(*) FILTER (WHERE ${VIEWS.late})::int AS late,
             count(*) FILTER (WHERE ${VIEWS.unassigned})::int AS unassigned,
-            count(*) FILTER (WHERE ${VIEWS.needs_attention})::int AS "needsAttention"
+            count(*) FILTER (WHERE ${VIEWS.needs_attention})::int AS "needsAttention",
+            count(*) FILTER (WHERE ${VIEWS.problems})::int AS problems
      FROM jobs j WHERE j.company_id = $1`,
     [timeZone],
   );

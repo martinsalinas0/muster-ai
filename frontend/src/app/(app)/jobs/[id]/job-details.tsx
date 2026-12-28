@@ -20,6 +20,7 @@ import { JobActions } from './job-actions';
 import { JobHistory } from './job-history';
 import { JobInvoices } from './job-invoices';
 import { JobPhotos } from './job-photos';
+import { JobProblems } from './job-problems';
 import { JobNotes } from './job-notes';
 import { VisitEmails } from './visit-emails';
 
@@ -38,6 +39,7 @@ export function JobDetails({ id }: { id: string }) {
 
 function Details({ loaded }: { loaded: Job }) {
   const [job, setJob] = useState(loaded);
+  const [photosAdded, setPhotosAdded] = useState(0);
   return (
     <>
       <p className="mb-5">
@@ -49,6 +51,7 @@ function Details({ loaded }: { loaded: Job }) {
       <h1 className="mt-2 text-4xl break-words">{job.title}</h1>
       <JobActions job={job} onChanged={setJob} />
       <VisitEmails job={job} onChanged={setJob} />
+      <JobProblems jobId={job.id} canResolve onPhoto={() => setPhotosAdded((n) => n + 1)} />
       <JobClashes job={job} />
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2">
         <Detail label="Customer">
@@ -113,7 +116,7 @@ function Details({ loaded }: { loaded: Job }) {
           )
         }
       </UserOnly>
-      <JobPhotos jobId={job.id} customerId={job.customerId} />
+      <JobPhotos key={`photos ${photosAdded}`} jobId={job.id} customerId={job.customerId} />
       <JobNotes job={job} />
       {/* Any change to the job adds to it. */}
       <JobHistory key={job.updatedAt} jobId={job.id} />

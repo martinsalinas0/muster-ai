@@ -29,7 +29,7 @@ export interface CompanyDetails {
 /** What an owner can change about the company. */
 export interface CompanySettings extends CompanyDetails {
   id: string;
-  /** Owners are always emailed about quote answers and new work requests. */
+  /** Owners are always emailed about quote answers, new work requests, and problems on jobs. */
   emailAdminsOnQuoteAnswer: boolean;
 }
 

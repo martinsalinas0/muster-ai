@@ -15,6 +15,8 @@ export interface Dashboard {
     late: number;
     unassigned: number;
     needsAttention: number;
+    /** Jobs with a problem that nobody sorted yet. */
+    problems: number;
   };
   /** The first few; `counts` has the totals. */
   today: DashboardJob[];

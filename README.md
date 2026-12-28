@@ -86,7 +86,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /auth/change-email | Change your own login email (`currentPassword`, `email`); returns a new session |
 | GET | /auth/me | Current user, company, and linked employee/contractor/customer profile |
 | PATCH | /auth/me | Change your own name (`firstName`, `lastName`); owners only, others are renamed on their record |
-| GET | /auth/company | The company's name, address, phone, email, logo, and `emailAdminsOnQuoteAnswer` (which also covers new work requests); owners only |
+| GET | /auth/company | The company's name, address, phone, email, logo, and `emailAdminsOnQuoteAnswer` (which also covers new work requests and problems on jobs); owners only |
 | PATCH | /auth/company | Change any of them (`name`, `address`, `phone`, `email`, `logo`, `emailAdminsOnQuoteAnswer`); owners only |
 | GET | /users/:id | A person's login email and role; `:id` is the `userId` on their record |
 | POST | /users/:id/reset-link | Email a person a reset link |
@@ -211,6 +211,9 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /company-requests/:id/invite | Email its invitation, which replaces an earlier link; 409 once it joined or if the email has a login |
 | PATCH | /company-requests/:id | Decline it, or put it back (`status`: `declined` or `new`); either stops a link that was sent |
 | DELETE | /company-requests/:id | Delete one; a company made from it stays |
+| GET | /jobs/:jobId/problems | Problems reported on a job, those not sorted first (`page`, `pageSize`); contractors get only what they reported |
+| POST | /jobs/:jobId/problems | Tell the office that something is wrong (`body`); 409 above 20 that are not sorted |
+| PATCH | /jobs/:jobId/problems/:problemId | Mark one as sorted, or not (`resolved`) |
 | GET | /jobs/:jobId/notes | List a job's notes (`page`, `pageSize`) |
 | POST | /jobs/:jobId/notes | Add a note (`body` required; optional `visibleToCustomer`, `visibleToContractor`) |
 | PATCH | /jobs/:jobId/notes/:noteId | Edit a note or change who can see it |
@@ -290,6 +293,8 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Job notes: read | all | all | all | shared, on assigned jobs | shared, on own jobs |
 | Job notes: create, update | yes | yes | yes | no | no |
 | Job notes: delete | yes | yes | no | no | no |
+| Job problems: read, report | all | all | all | on assigned jobs, reading only what they reported | no |
+| Job problems: mark as sorted | yes | yes | yes | no | no |
 | Customer profile photos: see | yes | yes | yes | only those attached to their job | no |
 | Customer profile photos: add, change, delete, attach to a job | yes | yes | no | no | no |
 | Job photos: see | all | all | all | all, on assigned jobs | shared, on own jobs |
@@ -364,6 +369,11 @@ contractor gets `customerName` and, when switched on, `customerPhone`,
 `contractorName` and `assignedEmployeeName`. Customers and contractors can read
 a job's `description`, so internal remarks belong in notes. Job notes are internal until shared: a customer or contractor sees
 only the notes marked visible to them.
+
+Anyone working on a job can report a problem. It counts on the dashboard until staff mark it
+as sorted, and owners (and admins under `emailAdminsOnQuoteAnswer`) get an email with only a
+link, at most 20 times a day for a company. Customers are never told that problems exist.
+`view=problems` on `GET /jobs` is 403 for customers and contractors.
 
 Photos are kept in a private R2 bucket and only ever leave through the API, which
 checks access for each one. A profile photo can never be shared with the customer.
@@ -450,7 +460,7 @@ invoices are listed with amounts of 0.00, so sums stay right. Text that a spread
 run as a formula gets a `'` in front. Customers' `notes` are left out.
 
 The dashboard's cards open the lists they count, with `view` on `GET /jobs` (`today`, `late`,
-`unassigned`, `needs_attention`, `open`, `completed_this_month`) and `status=paid_this_month`
+`unassigned`, `needs_attention`, `problems`, `open`, `completed_this_month`) and `status=paid_this_month`
 on `GET /invoices`, for any invoice that got a payment this month. Both use `timeZone`.
 Owners and admins also get `papers`, what has expired or expires within 30 days.
 

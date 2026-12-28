@@ -141,6 +141,8 @@ function mapReferenceError(err: unknown): unknown {
 }
 
 export async function list(auth: AuthContext, scope: Scope, q: ListJobsInput) {
+  // Would tell a customer that problems exist, and a contractor what others reported.
+  if (scope === 'own' && q.view === 'problems') throw forbidden();
   const { items, total } = await repo.list(pool, auth.companyId, q, jobVisibility(auth, scope));
   return paginated(await present(pool, auth, items), q, total);
 }

@@ -79,8 +79,8 @@ export function CompanySettings({ onNamed }: { onNamed: (name: string) => void }
       >
         {() => (
           <>
-            <p>You get an email at your login address when a customer accepts or declines a quote, and when
-              someone sends a work request.</p>
+            <p>You get an email at your login address when a customer accepts or declines a quote, when
+              someone sends a work request, and when someone reports a problem on a job.</p>
             <Checkbox label="Email admins too" name="emailAdmins" defaultChecked={data.emailAdminsOnQuoteAnswer} />
           </>
         )}

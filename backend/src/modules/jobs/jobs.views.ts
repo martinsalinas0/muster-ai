@@ -1,5 +1,5 @@
 /** Lists of jobs that go by more than their status. The dashboard counts the same ones. */
-export const JOB_VIEWS = ['today', 'late', 'unassigned', 'needs_attention', 'open', 'completed_this_month'] as const;
+export const JOB_VIEWS = ['today', 'late', 'unassigned', 'needs_attention', 'problems', 'open', 'completed_this_month'] as const;
 export type JobView = (typeof JOB_VIEWS)[number];
 
 /** The SQL of each view, for a jobs table and the parameter that holds the time zone. */
@@ -18,6 +18,8 @@ export function jobViews(jobs: string, timeZone: string): Record<JobView, string
     late,
     unassigned,
     needs_attention: `(${late} OR ${unassigned})`,
+    problems: `EXISTS (SELECT 1 FROM job_problems problem
+      WHERE problem.company_id = ${jobs}.company_id AND problem.job_id = ${jobs}.id AND problem.resolved_at IS NULL)`,
     open: `(${open})`,
     completed_this_month: `(${jobs}.status = 'completed' AND ${jobs}.completed_at >= ${start('month')} AT TIME ZONE ${zone}
       AND ${jobs}.completed_at < (${start('month')} + interval '1 month') AT TIME ZONE ${zone})`,

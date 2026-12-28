@@ -10,7 +10,7 @@ export const statusNames: Record<JobStatus, string> = {
 };
 
 /** Lists that go by more than the status, which the dashboard counts too. */
-export const JOB_VIEWS = ['today', 'needs_attention', 'late', 'unassigned', 'open', 'completed_this_month'] as const;
+export const JOB_VIEWS = ['today', 'needs_attention', 'late', 'unassigned', 'problems', 'open', 'completed_this_month'] as const;
 export type JobView = (typeof JOB_VIEWS)[number];
 
 export const viewNames: Record<JobView, string> = {
@@ -18,6 +18,7 @@ export const viewNames: Record<JobView, string> = {
   needs_attention: 'Needs attention',
   late: 'Late',
   unassigned: 'Not assigned',
+  problems: 'Problems',
   open: 'Not finished',
   completed_this_month: 'Completed this month',
 };

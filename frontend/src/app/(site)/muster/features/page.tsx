@@ -13,6 +13,7 @@ const GROUPS = [
       ['Crews', 'Put several employees and contractors on one job.'],
       ['Warnings', 'Know when someone is booked twice or has the day off, before you save.'],
       ['Repeat visits', 'Finish a yearly service and the next one is already made.'],
+      ['Problems', 'Anyone on a job can tell the office what is wrong, and it stays on your home page until it is sorted.'],
       ['Checklists', 'Save the steps for work you do often, and add them to a job.'],
       ['History', 'See who changed what on a job, and when.'],
     ],

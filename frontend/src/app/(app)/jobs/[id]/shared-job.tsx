@@ -19,6 +19,7 @@ import { WithJob } from '../with-job';
 import { JobChecklist } from './job-checklist';
 import { JobEquipment } from './job-equipment';
 import { CustomerPhotos, JobPhotos } from './job-photos';
+import { JobProblems } from './job-problems';
 import { NotePager } from '@/components/note-pager';
 import { StatusMenu } from './status-menu';
 import { VisitEmails } from './visit-emails';
@@ -30,6 +31,7 @@ export function SharedJobDetails({ id, role }: { id: string; role: User['role'] 
 
 function Details({ loaded, role }: { loaded: SharedJob; role: User['role'] }) {
   const [job, setJob] = useState(loaded);
+  const [photosAdded, setPhotosAdded] = useState(0);
   return (
     <>
       <p className="mb-5">
@@ -43,6 +45,7 @@ function Details({ loaded, role }: { loaded: SharedJob; role: User['role'] }) {
         <div className="mt-5 space-y-4">
           <StatusMenu job={job} onChanged={setJob} />
           <VisitEmails job={job} onChanged={setJob} onTheWayOnly />
+          <JobProblems jobId={job.id} onPhoto={() => setPhotosAdded((n) => n + 1)} />
         </div>
       )}
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2">
@@ -99,7 +102,7 @@ function Details({ loaded, role }: { loaded: SharedJob; role: User['role'] }) {
           <JobEquipment jobId={job.id} />
         </>
       )}
-      {role === 'contractor' ? <JobPhotos jobId={job.id} /> : <CustomerPhotos jobId={job.id} />}
+      {role === 'contractor' ? <JobPhotos key={photosAdded} jobId={job.id} /> : <CustomerPhotos jobId={job.id} />}
       <Notes jobId={job.id} />
     </>
   );

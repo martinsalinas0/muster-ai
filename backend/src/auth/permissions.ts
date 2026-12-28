@@ -66,6 +66,11 @@ const PERMISSIONS = {
   'job_notes:update': { owner: 'all', admin: 'all', employee: 'all' },
   'job_notes:delete': { owner: 'all', admin: 'all' },
 
+  // Telling the office that something is wrong. "own" here means what the caller reported, on their own jobs.
+  'job_problems:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  'job_problems:create': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  'job_problems:resolve': { owner: 'all', admin: 'all', employee: 'all' },
+
   // Photos in a customer's profile, which customers and contractors never open.
   'customer_photos:read': { owner: 'all', admin: 'all', employee: 'all' },
   'customer_photos:manage': { owner: 'all', admin: 'all' },
