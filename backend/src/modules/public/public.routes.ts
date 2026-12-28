@@ -8,11 +8,13 @@ import { QUOTE_ANSWERS } from '../quotes/quotes.service.ts';
 import { accessRequestSchema } from '../company-requests/company-requests.schemas.ts';
 import { getInvitation, requestAccess } from '../company-requests/company-requests.service.ts';
 import { publicWorkRequestSchema, requestCodeSchema } from '../work-requests/work-requests.schemas.ts';
+import { sendPicture } from '../photos/photos.routes.ts';
 import * as service from './public.service.ts';
 
 // The token comes in the body, so it never ends up in a server log.
 const tokenShape = { token: z.string().min(1).max(200) };
 const tokenSchema = z.strictObject(tokenShape);
+const reportPhotoSchema = z.strictObject({ ...tokenShape, index: z.number().int().min(0) });
 const answerSchema = z.strictObject({ ...tokenShape, ...revisionShape });
 
 export interface PublicLimits {
@@ -33,6 +35,15 @@ export function publicRouter(options: PublicLimits) {
 
   router.post('/quote', async (req, res) => {
     ok(res, await service.getQuote(parse(tokenSchema, req.body).token));
+  });
+
+  router.post('/job-report', async (req, res) => {
+    ok(res, await service.getJobReport(parse(tokenSchema, req.body).token));
+  });
+
+  router.post('/job-report/photo', async (req, res) => {
+    const { token, index } = parse(reportPhotoSchema, req.body);
+    sendPicture(res, await service.getJobReportPhoto(token, index));
   });
 
   for (const answer of QUOTE_ANSWERS) {

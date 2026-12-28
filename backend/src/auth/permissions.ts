@@ -60,6 +60,8 @@ const PERMISSIONS = {
   // Emailing the customer the visit time, and that someone is on the way.
   'jobs:email_visit': { owner: 'all', admin: 'all', employee: 'all' },
   'jobs:email_on_the_way': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  // Emailing the customer a link to what was done.
+  'jobs:email_report': { owner: 'all', admin: 'all', employee: 'all' },
   // What a job cost the company, and so what it made.
   'job_costs:manage': { owner: 'all', admin: 'all' },
   'jobs:delete': { owner: 'all', admin: 'all' },

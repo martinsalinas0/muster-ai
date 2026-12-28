@@ -28,6 +28,7 @@ const EXPECTED: Record<Permission, Record<Role, 'all' | 'own' | null>> = {
   'jobs:update_status': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: null },
   'jobs:email_visit': { owner: 'all', admin: 'all', employee: 'all', contractor: null, customer: null },
   'jobs:email_on_the_way': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: null },
+  'jobs:email_report': { owner: 'all', admin: 'all', employee: 'all', contractor: null, customer: null },
   'job_costs:manage': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'jobs:delete': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'job_notes:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: 'own' },

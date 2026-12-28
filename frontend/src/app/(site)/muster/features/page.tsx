@@ -26,6 +26,7 @@ const GROUPS = [
       ['How to get in', 'Keep the gate code and the person to call with the address, for the crew only.'],
       ['Equipment', 'Record the make, model, serial number, and warranty of what you service.'],
       ['Work requests', 'Take requests through your own link, or from a customer who is logged in.'],
+      ['Job reports', 'When a job is done, email the customer a link to the photos and notes you chose to share.'],
       ['Visit emails', 'Tell a customer when you are coming, and that you are on the way.'],
     ],
   },

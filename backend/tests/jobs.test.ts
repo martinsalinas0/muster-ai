@@ -140,6 +140,7 @@ describe('jobs CRUD (owner)', () => {
       visitEmailedStart: null,
       visitEmailedEnd: null,
       onTheWayEmailedAt: null,
+      reportEmailedAt: null,
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });

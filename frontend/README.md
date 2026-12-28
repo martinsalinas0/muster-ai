@@ -32,6 +32,7 @@ The value is fixed when the app is built.
 | `/jobs/new` | owner, admin, employee | Create a job, and its customer if needed; `?start=` and `?end=` fill in a time picked on the calendar, and `?request=` fills it in from a work request. Warns when someone is already booked then, and can email the customer the visit time |
 | `/jobs/[id]` | logged in | One job, its checklist, equipment, photos, and notes; change its status (with a warning when steps are left), assign it and schedule it without opening the edit page, write notes and choose who sees them, and look up who changed what. Owners and admins also see what it cost and made. Only owners and admins delete. Buttons email the customer the visit time or "on my way". Customers and contractors get a simpler page with the notes shared with them; contractors can change the status and say they are on the way |
 | `/jobs/[id]/edit` | owner, admin, employee | Edit a job; only the changed fields are sent |
+| `/jobs/[id]/report` | owner, admin, employee | What the customer will see of a completed job, and a button to email it |
 | `/checklists` | owner, admin | Saved lists of steps to put on a job |
 | `/equipment` | customer | Their own equipment, to look at |
 | `/equipment/new` | all but customers | Add equipment for a customer (`?customer=`, and perhaps `&place=`) or from a job (`?job=`); contractors only from their jobs |
@@ -70,6 +71,7 @@ The value is fixed when the app is built.
 | `/request/[code]` | anyone with a company's link | Ask that company for work |
 | `/invoice#token=...` | anyone with a link | One invoice, opened from an email |
 | `/quote#token=...` | anyone with a link | One quote, opened from an email, to accept or decline |
+| `/job-report#token=...` | anyone with a link | What was done on one job, opened from an email |
 | `/reset-password#token=...` | anyone with a link | Choose a new password |
 
 ## Where things are
@@ -89,6 +91,7 @@ The value is fixed when the app is built.
 - `src/lib/search.ts` and `src/components/search-box.tsx`: the search in the top bar, for owners,
   admins, and employees
 - `src/lib/job-problems.ts`: problems reported to the office from a job
+- `src/lib/job-report.ts` and `src/components/job-report-view.tsx`: what the customer sees of a completed job
 - `src/lib/job-costs.ts`: what a job cost
 - `src/lib/reports.ts`: the profit report and the wording of what it leaves out
 - `src/lib/days-off.ts`: when people are away, for the warning and the calendar

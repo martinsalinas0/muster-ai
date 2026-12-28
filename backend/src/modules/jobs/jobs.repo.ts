@@ -33,6 +33,7 @@ interface JobRow {
   visit_emailed_start: Date | null;
   visit_emailed_end: Date | null;
   on_the_way_emailed_at: Date | null;
+  report_emailed_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -72,6 +73,8 @@ export interface Job {
   visitEmailedStart: Date | null;
   visitEmailedEnd: Date | null;
   onTheWayEmailedAt: Date | null;
+  /** When the customer was last sent the report of what was done. */
+  reportEmailedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -79,7 +82,7 @@ export interface Job {
 const COLUMNS = `id, customer_id, contractor_id, assigned_employee_id, title, description, status,
   scheduled_start, scheduled_end, service_address, amount_cents, completed_at, place_id,
   repeat_every, repeat_unit, repeat_time_zone, next_job_id,
-  visit_emailed_at, visit_emailed_start, visit_emailed_end, on_the_way_emailed_at, created_at, updated_at,
+  visit_emailed_at, visit_emailed_start, visit_emailed_end, on_the_way_emailed_at, report_emailed_at, created_at, updated_at,
   (SELECT COALESCE(json_agg(json_build_object('kind', CASE WHEN w.employee_id IS NULL THEN 'contractor' ELSE 'employee' END,
       'id', COALESCE(w.employee_id, w.contractor_id)) ORDER BY w.position), '[]')
    FROM job_crew w WHERE w.company_id = jobs.company_id AND w.job_id = jobs.id) AS crew,
@@ -107,6 +110,8 @@ const UPDATABLE: Record<string, string> = {
   visitEmailedStart: 'visit_emailed_start',
   visitEmailedEnd: 'visit_emailed_end',
   onTheWayEmailedAt: 'on_the_way_emailed_at',
+  reportEmailedAt: 'report_emailed_at',
+  reportTokenHash: 'report_token_hash',
 };
 
 const repeatColumns = (repeat: Repeat | null) => ({
@@ -150,11 +155,15 @@ const toJob = (r: JobRow): Job => ({
   visitEmailedStart: r.visit_emailed_start,
   visitEmailedEnd: r.visit_emailed_end,
   onTheWayEmailedAt: r.on_the_way_emailed_at,
+  reportEmailedAt: r.report_emailed_at,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
 
 type Emailed = Pick<Job, 'visitEmailedAt' | 'visitEmailedStart' | 'visitEmailedEnd' | 'onTheWayEmailedAt'>;
+
+/** Ends the link to a job's report. */
+export const NO_REPORT = { reportTokenHash: null, reportEmailedAt: null } as const;
 
 export const NEVER_EMAILED: Emailed = {
   visitEmailedAt: null,
@@ -265,7 +274,7 @@ export async function findById(
 export async function insert(
   db: Queryable,
   companyId: string,
-  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'nextJobId' | 'crew' | 'place' | keyof Emailed>,
+  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'nextJobId' | 'crew' | 'place' | 'reportEmailedAt' | keyof Emailed>,
 ): Promise<Job> {
   const { rows } = await tenantQuery<JobRow>(
     db,
@@ -315,7 +324,7 @@ export async function update(
   db: Queryable,
   companyId: string,
   id: string,
-  input: UpdateJobInput & Partial<Pick<Job, 'completedAt'> & Emailed>,
+  input: UpdateJobInput & Partial<Pick<Job, 'completedAt'> & Emailed & typeof NO_REPORT>,
 ): Promise<Job | undefined> {
   const { repeat, crew: _, ...fields } = input;
   const changes = { ...fields, ...(repeat !== undefined && repeatColumns(repeat)) };

@@ -19,7 +19,7 @@ import * as service from './photos.service.ts';
 /** Reads the picture itself as the request body. Use it after the permission check. */
 const picture: RequestHandler = express.raw({ type: 'image/jpeg', limit: '5mb' });
 
-const sendPicture = (res: Response, data: Buffer) =>
+export const sendPicture = (res: Response, data: Buffer) =>
   res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' }).send(data);
 
 /** Mounted at /customers/:customerId/photos, behind the customers router's authentication. */

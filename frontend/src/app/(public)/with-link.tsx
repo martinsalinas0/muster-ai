@@ -6,8 +6,15 @@ import { ApiError, api } from '@/lib/api';
 import { messageFor } from '@/lib/messages';
 import { useLinkToken } from '@/lib/use-link-token';
 
+/** Why a link may have stopped working, besides a newer email. */
+const ENDED = {
+  invoice: 'the invoice may have been cancelled',
+  quote: 'the quote may have been cancelled',
+  'job-report': 'the job may have been opened again',
+};
+
 interface Props<T> {
-  what: 'invoice' | 'quote';
+  what: keyof typeof ENDED;
   children: (record: T, token: string, onChanged: (record: T) => void) => ReactNode;
 }
 
@@ -41,7 +48,7 @@ export function WithLink<T>({ what, children }: Props<T>) {
       <>
         <h1 className="text-4xl">This link does not work</h1>
         <p className="mt-3 max-w-prose text-lg">
-          It may have been replaced by a newer email, or the {what} may have been cancelled. Look for a newer email, or
+          It may have been replaced by a newer email, or {ENDED[what]}. Look for a newer email, or
           contact the company that sent it.
         </p>
       </>

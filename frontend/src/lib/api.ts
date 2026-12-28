@@ -226,7 +226,10 @@ export function createApi(options: ApiOptions) {
     changeEmail: (input: { currentPassword: string; email: string }) => changeLogin('/auth/change-email', input),
     me: () => request<{ user: User; company: Company }>('GET', '/auth/me'),
     /** Opens a private link from an email. Needs no login. */
-    openLink: <T>(what: 'invoice' | 'quote', token: string) => send<T>('POST', `/public/${what}`, { token }),
+    openLink: <T>(what: 'invoice' | 'quote' | 'job-report', token: string) => send<T>('POST', `/public/${what}`, { token }),
+    /** A photo of a job report, by its place in the report's list. */
+    openReportPhoto: (token: string, index: number) =>
+      send<Blob>('POST', '/public/job-report/photo', { token, index }, undefined, true),
     /** Answers a quote through its private link. The revision is the version the person has seen. */
     answerLink: <T>(answer: 'accept' | 'decline', token: string, revision: number) =>
       send<T>('POST', `/public/quote/${answer}`, { token, revision }),

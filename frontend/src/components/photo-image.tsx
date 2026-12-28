@@ -3,8 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 
+interface Props {
+  path: string;
+  alt: string;
+  className?: string;
+  /** How to get the picture. It must be the same function every time. */
+  load?: (path: string) => Promise<Blob>;
+}
+
+const photoFile = (path: string) => api.file(`${path}/file`);
+
 /** A picture from the API, loaded once it is about to be seen. */
-export function PhotoImage({ path, alt, className = '' }: { path: string; alt: string; className?: string }) {
+export function PhotoImage({ path, alt, className = '', load = photoFile }: Props) {
   const box = useRef<HTMLSpanElement>(null);
   const [near, setNear] = useState(false);
   const [shown, setShown] = useState<{ path: string; url: string | null } | null>(null);
@@ -25,7 +35,7 @@ export function PhotoImage({ path, alt, className = '' }: { path: string; alt: s
     if (!near) return;
     let current = true;
     let url: string | null = null;
-    api.file(`${path}/file`).then(
+    load(path).then(
       (blob) => {
         if (!current) return;
         url = URL.createObjectURL(blob);
@@ -39,7 +49,7 @@ export function PhotoImage({ path, alt, className = '' }: { path: string; alt: s
       current = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [near, path]);
+  }, [near, path, load]);
 
   const ready = shown?.path === path ? shown : null;
   return (

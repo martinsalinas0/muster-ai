@@ -8,6 +8,7 @@ import { jobEquipmentRouter } from '../equipment/equipment.routes.ts';
 import { jobCostsRouter } from '../job-costs/job-costs.routes.ts';
 import { jobNotesRouter } from '../job-notes/job-notes.routes.ts';
 import { jobProblemsRouter } from '../job-problems/job-problems.routes.ts';
+import { jobReportRouter } from '../job-reports/job-reports.routes.ts';
 import { attachedPhotosRouter, jobPhotosRouter } from '../photos/photos.routes.ts';
 import * as history from './jobs.history.ts';
 import { createJobSchema, emailCustomerSchema, listHistorySchema, listJobsSchema, updateJobSchema, updateJobStatusSchema } from './jobs.schemas.ts';
@@ -21,6 +22,7 @@ jobsRouter.use('/:jobId/problems', jobProblemsRouter);
 jobsRouter.use('/:jobId/checklist', jobChecklistRouter);
 jobsRouter.use('/:jobId/equipment', jobEquipmentRouter);
 jobsRouter.use('/:jobId/costs', jobCostsRouter);
+jobsRouter.use('/:jobId/report', jobReportRouter);
 jobsRouter.use('/:jobId/photos', jobPhotosRouter);
 jobsRouter.use('/:jobId/profile-photos', attachedPhotosRouter);
 

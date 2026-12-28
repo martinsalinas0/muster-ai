@@ -7,9 +7,9 @@ import { Detail, None } from '@/components/detail';
 import { UserOnly, isManager } from '@/components/gate';
 import { PlaceContact } from '@/components/place-details';
 import { StatusBadge } from '@/components/status-badge';
-import { linkClass } from '@/components/ui';
+import { buttonClass, linkClass } from '@/components/ui';
 import { placeName } from '@/lib/places';
-import { formatDay, formatMoney, formatSchedule, repeatText, type Job } from '@/lib/jobs';
+import { formatDay, formatMoney, formatSchedule, formatTime, repeatText, type Job } from '@/lib/jobs';
 import type { Kind } from '@/lib/people';
 import { WithJob } from '../with-job';
 import { JobChecklist } from './job-checklist';
@@ -51,6 +51,16 @@ function Details({ loaded }: { loaded: Job }) {
       <h1 className="mt-2 text-4xl break-words">{job.title}</h1>
       <JobActions job={job} onChanged={setJob} />
       <VisitEmails job={job} onChanged={setJob} />
+      {job.status === 'completed' && (
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link href={`/jobs/${job.id}/report`} className={buttonClass('secondary')}>
+            Job report
+          </Link>
+          <p className="text-stone-600">
+            {job.reportEmailedAt ? `Emailed to the customer: ${formatTime(job.reportEmailedAt)}` : 'Show the customer what was done.'}
+          </p>
+        </div>
+      )}
       <JobProblems jobId={job.id} canResolve onPhoto={() => setPhotosAdded((n) => n + 1)} />
       <JobClashes job={job} />
       <dl className="mt-6 grid gap-x-8 gap-y-5 border-t-2 border-stone-200 pt-6 sm:grid-cols-2">

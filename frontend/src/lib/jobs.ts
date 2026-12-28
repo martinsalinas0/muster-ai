@@ -83,6 +83,8 @@ export interface Job {
   visitEmailedEnd: string | null;
   /** Contractors get this one too. */
   onTheWayEmailedAt: string | null;
+  /** When the customer was last sent the report of what was done. */
+  reportEmailedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -116,7 +118,8 @@ type StaffField =
   | 'visitEmailedAt'
   | 'visitEmailedStart'
   | 'visitEmailedEnd'
-  | 'onTheWayEmailedAt';
+  | 'onTheWayEmailedAt'
+  | 'reportEmailedAt';
 
 /** Who does the job, or an empty string. */
 export const workersOf = (job: Pick<SharedJob, 'assignedEmployeeName' | 'contractorName' | 'crew'>) =>

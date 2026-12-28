@@ -63,7 +63,7 @@ export async function forgetCustomerEmail(db: Queryable, companyId: string, id: 
 }
 
 /** After "#", the token is never sent to a server or saved in its logs. */
-export const privateLink = (page: 'invoice' | 'quote', token: string) => `${env.appUrl}/${page}#token=${token}`;
+export const privateLink = (page: 'invoice' | 'quote' | 'job-report', token: string) => `${env.appUrl}/${page}#token=${token}`;
 
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const day = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -74,7 +74,7 @@ export const dateText = (date: string) => day.format(new Date(`${date}T00:00:00Z
 export const sentByMuster = (company: string) =>
   `Muster sent this email for ${company}. Replies are not read: contact them directly with any questions. If you do not know them, you can ignore this email.`;
 
-export const closingLines = (company: string, what: 'invoice' | 'quote') => [
+export const closingLines = (company: string, what: 'invoice' | 'quote' | 'report') => [
   `Anyone who has this link can see the ${what}, so share it with care.`,
   sentByMuster(company),
 ];

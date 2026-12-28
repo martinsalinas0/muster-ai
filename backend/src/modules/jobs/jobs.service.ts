@@ -43,7 +43,7 @@ export function jobVisibility(auth: AuthContext, scope: Scope): repo.Visibility 
 
 /** How a job repeats, and what was emailed about it, is for staff. */
 function forOthers(all: repo.Job) {
-  const { repeat: _, nextJobId: _n, visitEmailedAt: _a, visitEmailedStart: _s, visitEmailedEnd: _e, onTheWayEmailedAt: _w, ...job } = all;
+  const { repeat: _, nextJobId: _n, visitEmailedAt: _a, visitEmailedStart: _s, visitEmailedEnd: _e, onTheWayEmailedAt: _w, reportEmailedAt: _r, ...job } = all;
   return job;
 }
 
@@ -251,7 +251,8 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
         ...(await placeChange(client, auth, job, input)),
         ...completionChange(job, input),
         // A new customer has not been told anything yet.
-        ...(input.customerId && input.customerId !== job.customerId && repo.NEVER_EMAILED),
+        ...(input.customerId && input.customerId !== job.customerId && { ...repo.NEVER_EMAILED, ...repo.NO_REPORT }),
+        ...(input.status && input.status !== 'completed' && repo.NO_REPORT),
       });
       if (!updated) throw notFound('Job');
       if (updated.customerId !== job.customerId) {

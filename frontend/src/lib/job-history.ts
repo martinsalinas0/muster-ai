@@ -30,6 +30,7 @@ const EMAILS: Record<string, string> = {
   booked: 'Emailed the customer the visit time',
   moved: 'Emailed the customer the new visit time',
   cancelled: 'Emailed the customer that the visit is cancelled',
+  report: 'Emailed the customer the job report',
   on_the_way: 'Emailed the customer "on my way"',
 };
 

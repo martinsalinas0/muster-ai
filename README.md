@@ -152,6 +152,11 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /days-off | Add days off: `employeeId` or `contractorId`, `startsOn`, and `endsOn` (both included, at most a year) |
 | DELETE | /days-off/:id | Delete them |
 | POST | /jobs/:id/email | Email the customer (`kind`: `visit` or `on_the_way`, and `timeZone`); contractors may send only `on_the_way`, on jobs assigned to them |
+| GET | /jobs/:jobId/report | What the customer would see of a completed job: `company`, `title`, `completedAt`, `placeLabel`, `serviceAddress`, and the `photos` and `notes` shared with them; 409 unless it is completed |
+| GET | /jobs/:jobId/report/photos/:index | One of those photos, by its place in the list from 0 |
+| POST | /jobs/:jobId/report/email | Email the customer a private link to it, which replaces any earlier link |
+| POST | /public/job-report | The report behind the `token` of a private link; no login |
+| POST | /public/job-report/photo | One of its photos (`token`, `index`); no login |
 | DELETE | /jobs/:id | Delete a job with its notes, photos, and checklist |
 | GET | /checklists | List the saved checklists by name (`page`, `pageSize`) |
 | POST | /checklists | Save one (`name`, and `items`, 1 to 50 steps); 409 if the name is taken |
@@ -291,6 +296,7 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Jobs: change status | yes | yes | yes | assigned jobs | no |
 | Jobs: email the customer the visit time | yes | yes | yes | no | no |
 | Jobs: email the customer "on the way" | yes | yes | yes | assigned jobs | no |
+| Jobs: see and email the customer the job report | yes | yes | yes | no | no |
 | Jobs: delete | yes | yes | no | no | no |
 | Job notes: read | all | all | all | shared, on assigned jobs | shared, on own jobs |
 | Job notes: create, update | yes | yes | yes | no | no |
@@ -363,6 +369,12 @@ and a cleaned company name. A company can send 100 of them a day, apart from inv
 quotes, and 5 for one job. Staff get `visitEmailedAt`, `visitEmailedStart`,
 `visitEmailedEnd`, and `onTheWayEmailedAt`; contractors only the last; customers none.
 Giving the job another customer clears them.
+
+A completed job has a report for its customer, sent only when someone asks. It holds the photos
+and notes shared with the customer, as they are when the link is opened, and no price, checklist,
+problem, or name of who was there. The email goes to the customer's contact address, which the
+sender is not told, and counts as a visit email. Reopening the job or giving it another customer
+ends the link for good. Staff get `reportEmailedAt`.
 
 Customers and contractors see only their own jobs. `amountCents` is omitted for
 contractors. The people on a job come with it, depending on who asks: owners and
