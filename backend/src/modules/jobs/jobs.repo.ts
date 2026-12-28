@@ -4,6 +4,7 @@ import { tenantQuery } from '../../db/tenant.ts';
 import { nameSearch } from '../../lib/names.ts';
 import { likePattern, offsetOf } from '../../lib/pagination.ts';
 import { buildSet } from '../../lib/sql.ts';
+import { copySupplies } from '../supplies/supplies.repo.ts';
 import { copySteps } from '../checklists/checklists.repo.ts';
 import { copyLinks } from '../equipment/equipment.repo.ts';
 import { jobViews } from './jobs.views.ts';
@@ -396,6 +397,7 @@ export async function createNext(db: Queryable, companyId: string, id: string): 
     [id, nextId],
   );
   await copySteps(db, companyId, id, nextId);
+  await copySupplies(db, companyId, id, nextId);
   await copyLinks(db, companyId, id, nextId);
   const { rows } = await tenantQuery<JobRow>(
     db,

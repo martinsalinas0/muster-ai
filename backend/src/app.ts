@@ -26,6 +26,7 @@ import { quotesRouter } from './modules/quotes/quotes.routes.ts';
 import { reportsRouter } from './modules/reports/reports.routes.ts';
 import { routesRouter } from './modules/routes/routes.routes.ts';
 import { searchRouter } from './modules/search/search.routes.ts';
+import { suppliesRouter } from './modules/supplies/supplies.routes.ts';
 import { usersRouter } from './modules/users/users.routes.ts';
 import { workRequestsRouter } from './modules/work-requests/work-requests.routes.ts';
 
@@ -87,6 +88,7 @@ export function createApp(options: AppOptions = {}) {
   app.use('/reports', reportsRouter);
   app.use('/routes', routesRouter);
   app.use('/search', searchRouter);
+  app.use('/supplies', suppliesRouter);
   app.use('/users', usersRouter);
   app.use('/work-requests', workRequestsRouter);
   app.use('/company-requests', companyRequestsRouter);

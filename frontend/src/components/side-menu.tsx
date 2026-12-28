@@ -27,6 +27,7 @@ import {
   QuotesIcon,
   RequestsIcon,
   RouteIcon,
+  ShoppingIcon,
 } from './icons';
 import { SearchBox } from './search-box';
 
@@ -36,6 +37,7 @@ const icons = {
   route: RouteIcon,
   requests: RequestsIcon,
   jobs: JobsIcon,
+  shopping: ShoppingIcon,
   checklists: ChecklistsIcon,
   quotes: QuotesIcon,
   invoices: InvoicesIcon,

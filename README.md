@@ -167,6 +167,12 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /jobs/:jobId/checklist | Add one step (`text`) or a copy of a saved list (`checklistId`); 409 above 100 steps |
 | PATCH | /jobs/:jobId/checklist/:itemId | Tick or untick a step (`isDone`) |
 | DELETE | /jobs/:jobId/checklist/:itemId | Remove a step |
+| GET | /jobs/:jobId/supplies | What has to be bought or brought for a job (`page`, `pageSize`) |
+| POST | /jobs/:jobId/supplies | Add something (`name`, optional `quantity`); 409 above 100 |
+| PATCH | /jobs/:jobId/supplies/:supplyId | Change `name` or `quantity` |
+| DELETE | /jobs/:jobId/supplies/:supplyId | Remove it |
+| GET | /supplies | The same for every open job, the earliest first, with the job and customer (`page`, `pageSize`, `from`, `to`, `timeZone`, `hasDate=true\|false`) |
+| PUT | /supplies/got | Tick or untick several (`ids`, `isGot`); 422 and no change unless all exist |
 | GET | /equipment | List the equipment the caller may see (`page`, `pageSize`, `customerId`, `jobId`, `placeId`) |
 | POST | /equipment | Add equipment (`name`, and either `customerId` or `jobId`, which also links it to that job; optional `make`, `model`, `serialNumber`, `location`, `installedOn`, `warrantyUntil`, `notes`, `placeId`); contractors use `jobId` and cannot send `notes` or `placeId` |
 | GET | /equipment/:id | Get one |
@@ -315,6 +321,7 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Equipment: read | all | all | all | linked to assigned jobs, without notes | own, without notes |
 | Equipment: add, update | yes | yes | yes | on assigned jobs, without notes | no |
 | Equipment: link to a job, delete | yes | yes | no | no | no |
+| Parts to get for jobs, and the shopping list | yes | yes | yes | no | no |
 | Price list: read, change | yes | yes | no | no | no |
 | Invoices: read | all | all | no | no | own, once sent |
 | Invoices: create, update, send, record payments, void, delete drafts | yes | yes | no | no | no |
@@ -355,7 +362,7 @@ company is refused with 422 `INVALID_REFERENCE`.
 
 A job can repeat: `repeat` is `{ every, unit, timeZone }`, with `unit` `week`, `month`, or
 `year`, and needs a `scheduledStart`. Completing or cancelling the job creates the next
-one, with the same details, attached profile photos, checklist (unticked), equipment still in use, and time of day, at the first coming
+one, with the same details, attached profile photos, checklist and parts to get (unticked), equipment still in use, and time of day, at the first coming
 date in that rhythm; `nextJobId` then points to it. Nothing runs in the background, so only
 one coming visit exists at a time. A visit on the 31st
 moves to an earlier day in a shorter month, and stays there. To stop, set `repeat` to `null` or delete the coming job.

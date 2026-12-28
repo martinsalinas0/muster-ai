@@ -22,6 +22,7 @@ import { JobInvoices } from './job-invoices';
 import { JobPhotos } from './job-photos';
 import { JobProblems } from './job-problems';
 import { JobNotes } from './job-notes';
+import { JobSupplies } from './job-supplies';
 import { VisitEmails } from './visit-emails';
 
 function PersonLink({ kind, id, name }: { kind: Kind; id: string | null; name: string | null }) {
@@ -114,6 +115,7 @@ function Details({ loaded }: { loaded: Job }) {
         {job.description ?? <span className="text-stone-600">None</span>}
       </p>
       <JobChecklist jobId={job.id} canChange />
+      <JobSupplies jobId={job.id} />
       <JobEquipment jobId={job.id} customerId={job.customerId} placeId={job.placeId} />
       <UserOnly>
         {({ user }) =>

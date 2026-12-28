@@ -60,6 +60,7 @@ const EXPECTED: Record<Permission, Record<Role, 'all' | 'own' | null>> = {
   'equipment:edit': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: null },
   'equipment:attach': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'equipment:delete': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
+  'job_supplies:manage': { owner: 'all', admin: 'all', employee: 'all', contractor: null, customer: null },
   'price_list:manage': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'invoices:read': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: 'own' },
   'invoices:create': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },

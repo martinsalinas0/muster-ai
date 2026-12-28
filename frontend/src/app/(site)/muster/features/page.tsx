@@ -16,6 +16,7 @@ const GROUPS = [
       ['Repeat visits', 'Finish a yearly service and the next one is already made.'],
       ['Problems', 'Anyone on a job can tell the office what is wrong, and it stays on your home page until it is sorted.'],
       ['Checklists', 'Save the steps for work you do often, and add them to a job.'],
+      ['Shopping list', 'Add what each job needs, and see everything to buy or load for the week in one list.'],
       ['History', 'See who changed what on a job, and when.'],
     ],
   },

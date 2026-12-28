@@ -11,13 +11,24 @@ import { useLoad } from '@/lib/use-load';
 import { filterClass } from './list';
 import { Button, linkClass } from './ui';
 
+interface PickerProps {
+  onPick: (item: PriceListItem) => void;
+  onClose: () => void;
+  /** Leave out to offer both services and parts. */
+  kind?: PriceListItem['kind'];
+}
+
+/** What to call the things to pick from. */
+const offered = { service: 'services', part: 'parts', all: 'services and parts' };
+
 /** A window to pick a service or part. It sits outside the form it is opened from. */
-export function PriceListPicker({ onPick, onClose }: { onPick: (item: PriceListItem) => void; onClose: () => void }) {
+export function PriceListPicker({ onPick, onClose, kind }: PickerProps) {
+  const things = offered[kind ?? 'all'];
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
-  const query = new URLSearchParams({ isActive: 'true', pageSize: '50', ...(search && { search }) });
+  const query = new URLSearchParams({ isActive: 'true', pageSize: '50', ...(kind && { kind }), ...(search && { search }) });
   const { data, error, loading } = useLoad<Page<PriceListItem>>(`/price-list?${query}`);
 
   useEffect(() => {
@@ -47,8 +58,8 @@ export function PriceListPicker({ onPick, onClose }: { onPick: (item: PriceListI
       </h2>
       <input
         type="search"
-        aria-label="Search services and parts"
-        placeholder="Search services and parts"
+        aria-label={`Search ${things}`}
+        placeholder={`Search ${things}`}
         maxLength={200}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -56,7 +67,7 @@ export function PriceListPicker({ onPick, onClose }: { onPick: (item: PriceListI
       />
       <div aria-busy={loading} className="mt-3 h-[45dvh] overflow-y-auto border-y border-stone-300">
         {data && (
-          <ul aria-label="Services and parts">
+          <ul aria-label={`Matching ${things}`}>
             {data.items.map((item) => (
               <li key={item.id} className="border-b border-stone-300 last:border-0">
                 <button
@@ -82,7 +93,7 @@ export function PriceListPicker({ onPick, onClose }: { onPick: (item: PriceListI
               : data.items.length === 0
                 ? search
                   ? 'Nothing matches.'
-                  : 'The price list is empty. Add services and parts under Price list in the menu.'
+                  : `There are no ${things} on the price list. Add them under Price list in the menu.`
                 : data.pagination.totalPages > 1
                   ? 'Search to see others.'
                   : null}

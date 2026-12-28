@@ -103,6 +103,9 @@ const PERMISSIONS = {
   'equipment:attach': { owner: 'all', admin: 'all' },
   'equipment:delete': { owner: 'all', admin: 'all' },
 
+  // What has to be bought or brought for a job. It has no prices.
+  'job_supplies:manage': { owner: 'all', admin: 'all', employee: 'all' },
+
   // Services and parts with their usual prices, for invoices and quotes.
   'price_list:manage': { owner: 'all', admin: 'all' },
 

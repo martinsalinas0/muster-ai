@@ -33,6 +33,7 @@ The value is fixed when the app is built.
 | `/jobs/[id]` | logged in | One job, its checklist, equipment, photos, and notes; change its status (with a warning when steps are left), assign it and schedule it without opening the edit page, write notes and choose who sees them, and look up who changed what. Owners and admins also see what it cost and made. Only owners and admins delete. Buttons email the customer the visit time or "on my way". Customers and contractors get a simpler page with the notes shared with them; contractors can change the status and say they are on the way |
 | `/jobs/[id]/edit` | owner, admin, employee | Edit a job; only the changed fields are sent |
 | `/jobs/[id]/report` | owner, admin, employee | What the customer will see of a completed job, and a button to email it |
+| `/shopping` | owner, admin, employee | What unfinished jobs need, added up for this week, next week, all, or jobs without a date, to tick off |
 | `/checklists` | owner, admin | Saved lists of steps to put on a job |
 | `/equipment` | customer | Their own equipment, to look at |
 | `/equipment/new` | all but customers | Add equipment for a customer (`?customer=`, and perhaps `&place=`) or from a job (`?job=`); contractors only from their jobs |
@@ -87,6 +88,7 @@ The value is fixed when the app is built.
   grid is `react-big-calendar`, restyled in `src/app/(app)/calendar/calendar.css`
 - `src/lib/clashes.ts`: finds jobs that book the same person at the same time
 - `src/lib/checklists.ts`: the checklist form, and what is left to tick
+- `src/lib/supplies.ts`: what jobs need, and the shopping list that adds it up
 - `src/lib/equipment.ts`: the equipment form, and the wording of a warranty
 - `src/lib/search.ts` and `src/components/search-box.tsx`: the search in the top bar, for owners,
   admins, and employees

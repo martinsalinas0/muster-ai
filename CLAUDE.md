@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job problems, job reports, job costs, reports, days off, day routes, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), directions, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, shopping list, equipment, contractor paperwork, exports, search, job history, job problems, job reports, job costs, reports, days off, day routes, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), directions, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -130,6 +130,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   from it and never link to it. Entries are taken off the list, never deleted.
 - Checklists (`modules/checklists`) are copied onto jobs and never linked. Contractors only tick
   steps on their own jobs. Customers never learn that checklists exist.
+- Parts to get (`modules/supplies`) are for staff only and hold no prices. They are not job costs, and names
+  from the price list are copied, never linked.
 - Equipment (`modules/equipment`) is linked to jobs in `job_equipment`, and a contractor sees only
   what is linked to their own jobs. Contractors and customers never get its `notes`. A job that
   changes customer loses its links.
