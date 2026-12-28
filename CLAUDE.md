@@ -7,7 +7,9 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
   a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, shopping list, equipment, contractor paperwork, exports, search, job history, job problems, job reports, job costs, reports, days off, day routes, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), directions, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
-- Not now: Stripe payments and the RAG assistant (pgvector). Do not build
+- Next: customers paying invoices through Stripe Connect, in Stripe's test mode only, with nothing taken by
+  Muster, and only as in a plan the owner approved. Never accept a live key until the owner says so.
+- Not now: charging companies for Muster, and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
 
 ## Stack
