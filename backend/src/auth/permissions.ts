@@ -46,6 +46,10 @@ const PERMISSIONS = {
   'days_off:read': { owner: 'all', admin: 'all', employee: 'all' },
   'days_off:manage': { owner: 'all', admin: 'all' },
 
+  // The order one person drives to their jobs in. "own" is the contractor's own day.
+  'routes:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+  'routes:change': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own' },
+
   // Files for the accountant: invoices, payments, and customers.
   'exports:read': { owner: 'all', admin: 'all' },
 

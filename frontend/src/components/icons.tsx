@@ -22,6 +22,13 @@ const icon = (shape: ReactNode) =>
 export const SearchIcon = icon(<path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.5 16.5L21 21" />);
 export const HomeIcon = icon(<path d="M3 11l9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5" />);
 export const CalendarIcon = icon(<path d="M3 5h18v16H3zM3 10h18M8 2.5V7M16 2.5V7M8 14h2M14 14h2M8 17.5h2" />);
+export const RouteIcon = icon(
+  <>
+    <circle cx="6" cy="19" r="2.5" />
+    <circle cx="18" cy="5" r="2.5" />
+    <path d="M8.5 19H16a3.5 3.5 0 000-7H8a3.5 3.5 0 010-7h7.5" />
+  </>,
+);
 export const RequestsIcon = icon(<path d="M3 13l3-9h12l3 9v7H3zM3 13h5l1.5 3h5l1.5-3h5" />);
 export const JobsIcon = icon(<path d="M3 8h18v12H3zM8 8V4h8v4M3 13h18M12 12v3" />);
 export const ChecklistsIcon = icon(<path d="M3 6l2 2 3-4M3 13l2 2 3-4M3 20l2 2 3-4M12 6h9M12 13h9M12 20h9" />);

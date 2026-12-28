@@ -89,6 +89,8 @@ export const listJobsSchema = z.strictObject({
   /** Jobs scheduled at any time from the first moment until just before the second. */
   scheduledFrom: timestamp.optional(),
   scheduledTo: timestamp.optional(),
+  /** Jobs scheduled at any time on this day, which begins in the time zone. */
+  day: z.iso.date('Must be a date such as 2027-01-31').optional(),
   search: z.string().trim().min(1).max(200).optional(),
   status: statusSchema.optional(),
   customerId: reference.optional(),

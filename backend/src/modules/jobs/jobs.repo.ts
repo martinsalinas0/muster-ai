@@ -213,8 +213,16 @@ export async function list(
   // A job with only one of its two times counts as being at that time.
   if (q.scheduledFrom) add(q.scheduledFrom, (p) => `COALESCE(scheduled_end, scheduled_start) >= ${p}`);
   if (q.scheduledTo) add(q.scheduledTo, (p) => `COALESCE(scheduled_start, scheduled_end) < ${p}`);
+  if (q.day) {
+    const { day } = q;
+    add(q.timeZone, (zone) => {
+      params.push(day);
+      const start = (plus: number) => `(($${params.length + 1}::date + ${plus})::timestamp AT TIME ZONE ${zone}::text)`;
+      return `(COALESCE(scheduled_end, scheduled_start) >= ${start(0)} AND COALESCE(scheduled_start, scheduled_end) < ${start(1)})`;
+    });
+  }
   const whereSql = where.join(' AND ');
-  const byTime = q.scheduledFrom || q.scheduledTo || q.view === 'today' || q.view === 'late';
+  const byTime = q.day || q.scheduledFrom || q.scheduledTo || q.view === 'today' || q.view === 'late';
 
   const total = (
     await tenantQuery<{ n: number }>(db, companyId, `SELECT count(*)::int AS n FROM jobs WHERE ${whereSql}`, params)

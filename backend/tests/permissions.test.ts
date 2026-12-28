@@ -47,6 +47,8 @@ const EXPECTED: Record<Permission, Record<Role, 'all' | 'own' | null>> = {
   'contractor_papers:manage': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'days_off:read': { owner: 'all', admin: 'all', employee: 'all', contractor: null, customer: null },
   'days_off:manage': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
+  'routes:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: null },
+  'routes:change': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: null },
   'exports:read': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'checklists:read': { owner: 'all', admin: 'all', employee: 'all', contractor: null, customer: null },
   'checklists:manage': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },

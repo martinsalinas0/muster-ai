@@ -130,7 +130,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | DELETE | /contractors/:contractorId/papers/:paperId/file | Delete only the copy |
 | GET | /my/papers, /my/papers/:paperId/file | The same for the contractor who is logged in, to look at |
 | GET | /exports/:kind | A CSV file, not JSON: `invoices`, `invoice-lines`, or `payments` (`from` and `to`, both included, at most two years), or `customers` |
-| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `equipmentId`, `placeId`, `view`, `timeZone`, `scheduledFrom`, `scheduledTo`); with either date, only scheduled jobs, earliest first |
+| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `equipmentId`, `placeId`, `view`, `timeZone`, `scheduledFrom`, `scheduledTo`, `day`); with any of these dates, only scheduled jobs, earliest first |
 | POST | /jobs | Create a job (`customerId`, `title` required); `placeId` is one of the customer's places, whose address it gets unless `serviceAddress` is sent; `workRequestId` answers a work request with it, and `checklistId` copies a saved checklist onto it |
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
@@ -147,6 +147,8 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /reports/quotes | What became of the quotes dated between `from` and `to`: `totals`, `outcomes`, `months`, and up to 50 still `waiting`; `timeZone` decides what has expired |
 | GET | /reports/profit | What completed jobs made between `from` and `to` (both included, at most two years, in `timeZone`): `totals`, `months`, and the five best and worst `jobs` and `customers` |
 | GET | /days-off | When employees and contractors are away (`page`, `pageSize`, `from`, `to`, `employeeId`, `contractorId`) |
+| GET | /routes | One person's jobs on a `day` in `timeZone`, in the order they are driven (`employeeId` or `contractorId`; contractors get their own): `stops` and `isReordered` |
+| PUT | /routes | Save that order (the same, and `jobIds`); an empty list goes back to the order of time |
 | POST | /days-off | Add days off: `employeeId` or `contractorId`, `startsOn`, and `endsOn` (both included, at most a year) |
 | DELETE | /days-off/:id | Delete them |
 | POST | /jobs/:id/email | Email the customer (`kind`: `visit` or `on_the_way`, and `timeZone`); contractors may send only `on_the_way`, on jobs assigned to them |
@@ -319,6 +321,7 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Work requests: switch or replace the link | yes | no | no | no | no |
 | Own login: change password, email | yes | yes | yes | yes | yes |
 | Own name (others are renamed on their record) | yes | no | no | no | no |
+| Route of a day: see, change the order | yes | yes | yes | own | no |
 | Days off: view | yes | yes | yes | no | no |
 | Days off: add, delete | yes | yes | no | no | no |
 | Company name, details, and logo | yes | no | no | no | no |
@@ -454,6 +457,11 @@ copy in the private bucket. Employees get only `expiries` (`kind`, `expiresOn`) 
 contractor. The web app warns when a paper runs out before a job, and the API allows it. A
 W-9 is never stored, only the day it was received: it shows a Social Security number.
 Replacing or deleting a copy, or deleting the contractor, removes the file.
+
+A route is the jobs of one person on one day, except cancelled ones, by time until someone
+saves another order. That never changes when a job is. A job added later goes in by its time,
+and one that moved to another day or person drops out. No address is sent to a map service:
+the web app only makes a link to Google Maps, for whoever opens it.
 
 Exports go by invoice date, and payments by the day received. Drafts are left out. Void
 invoices are listed with amounts of 0.00, so sums stay right. Text that a spreadsheet would

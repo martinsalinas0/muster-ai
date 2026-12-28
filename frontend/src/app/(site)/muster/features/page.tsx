@@ -10,6 +10,7 @@ const GROUPS = [
     title: 'Jobs and schedule',
     items: [
       ['Calendar', 'See the day, week, or month, for everyone or for one person.'],
+      ['Routes', 'Put one person’s stops for the day in order, and open the trip in Google Maps.'],
       ['Crews', 'Put several employees and contractors on one job.'],
       ['Warnings', 'Know when someone is booked twice or has the day off, before you save.'],
       ['Repeat visits', 'Finish a yearly service and the next one is already made.'],

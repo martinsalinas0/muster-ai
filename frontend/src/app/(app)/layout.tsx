@@ -15,6 +15,7 @@ const outline = 'focus-visible:outline-3 focus-visible:outline-offset-2 focus-vi
 /** For customers and contractors. Staff have the side menu instead. */
 const menu: { href: string; label: string; shows: (user: User) => boolean }[] = [
   { href: '/jobs', label: 'Jobs', shows: () => true },
+  { href: '/route', label: 'Route', shows: (user) => user.role === 'contractor' },
   { href: '/quotes', label: 'Quotes', shows: seesInvoices },
   { href: '/invoices', label: 'Invoices', shows: seesInvoices },
   { href: '/requests', label: 'Requests', shows: (user) => user.role === 'customer' },

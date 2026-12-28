@@ -27,6 +27,7 @@ The value is fixed when the app is built.
 |---|---|---|
 | `/` | logged in | Home: the dashboard for owners and employees (only owners and admins see money totals); sends customers and contractors to `/jobs` |
 | `/calendar` | owner, admin, employee | Scheduled jobs by day, week, month, or as a list, for everyone or one person. Choosing an empty time starts a new job. Cancelled jobs are left out |
+| `/route` | owner, admin, employee, contractor | One person's jobs on one day, in the order they are driven, to change and to open in Google Maps. Contractors see only their own |
 | `/jobs` | logged in | Jobs (customers and contractors: their own), with search, a status filter, and pages, all kept in the address |
 | `/jobs/new` | owner, admin, employee | Create a job, and its customer if needed; `?start=` and `?end=` fill in a time picked on the calendar, and `?request=` fills it in from a work request. Warns when someone is already booked then, and can email the customer the visit time |
 | `/jobs/[id]` | logged in | One job, its checklist, equipment, photos, and notes; change its status (with a warning when steps are left), assign it and schedule it without opening the edit page, write notes and choose who sees them, and look up who changed what. Owners and admins also see what it cost and made. Only owners and admins delete. Buttons email the customer the visit time or "on my way". Customers and contractors get a simpler page with the notes shared with them; contractors can change the status and say they are on the way |
@@ -96,7 +97,8 @@ The value is fixed when the app is built.
 - `src/lib/plans.ts`: the plans and prices on the pricing page. Placeholders: nothing is charged or limited
 - `src/app/(site)/muster/pictures`: pictures of the app, taken in the demo company and never in a real one
 - `src/lib/places.ts`: a customer's places, which one a form starts with, and their form
-- `src/lib/directions.ts`: opens an address in the device's maps app
+- `src/lib/directions.ts`: opens an address in the device's maps app, or a whole trip in Google Maps
+- `src/lib/route.ts`: one person's stops for a day and their order
 - `src/lib/statements.ts`: what one customer owes
 - `src/lib/papers.ts`: contractors' papers, and the wording of what runs out
 - `src/lib/exports.ts`: the files for the accountant and their dates

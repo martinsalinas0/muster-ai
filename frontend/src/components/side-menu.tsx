@@ -26,12 +26,14 @@ import {
   PricesIcon,
   QuotesIcon,
   RequestsIcon,
+  RouteIcon,
 } from './icons';
 import { SearchBox } from './search-box';
 
 const icons = {
   home: HomeIcon,
   calendar: CalendarIcon,
+  route: RouteIcon,
   requests: RequestsIcon,
   jobs: JobsIcon,
   checklists: ChecklistsIcon,

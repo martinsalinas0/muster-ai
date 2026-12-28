@@ -18,12 +18,12 @@ function at(address: string) {
 
 describe('what each role gets', () => {
   it.each(['owner', 'admin'] as const)('shows an %s everything', (role) => {
-    expect(staffMenu(as(role)).map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Requests', 'Jobs', 'Checklists', 'Quotes', 'Invoices', 'Price list', 'Reports', 'Export', 'People']);
+    expect(staffMenu(as(role)).map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Route', 'Requests', 'Jobs', 'Checklists', 'Quotes', 'Invoices', 'Price list', 'Reports', 'Export', 'People']);
   });
 
   it('shows an employee no requests, checklists, quotes, invoices, reports, or export', () => {
     const employee = staffMenu(as('employee'));
-    expect(employee.map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Jobs', 'People']);
+    expect(employee.map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Route', 'Jobs', 'People']);
     expect(JSON.stringify(employee)).not.toMatch(/requests|checklists|quotes|invoices|price-list|reports|export/);
   });
 
@@ -60,6 +60,7 @@ describe('what is highlighted', () => {
   it.each([
     ['/', 'Home', undefined],
     ['/calendar?view=day', 'Calendar', undefined],
+    ['/route?person=employee:x', 'Route', undefined],
     ['/jobs', 'Jobs', 'All'],
     ['/jobs?search=roof&page=2', 'Jobs', 'All'],
     ['/jobs?status=in_progress&page=2', 'Jobs', 'In progress'],
