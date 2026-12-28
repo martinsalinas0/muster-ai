@@ -5,7 +5,7 @@ import { Problem, Waiting } from '@/components/gate';
 import { MonthChart } from '@/components/month-chart';
 import type { Range } from '@/lib/exports';
 import { messageFor } from '@/lib/messages';
-import { daysText, jobsReportPath, monthText, type JobsReport } from '@/lib/reports';
+import { daysText, monthText, reportPath, type JobsReport } from '@/lib/reports';
 import { useLoad } from '@/lib/use-load';
 import { Figures, RangedReport, Row, Rows } from '../parts';
 
@@ -22,7 +22,7 @@ export function JobsReportPage() {
 }
 
 function Report({ range }: { range: Range }) {
-  const { data, error, loading, reload } = useLoad<JobsReport>(jobsReportPath(range));
+  const { data, error, loading, reload } = useLoad<JobsReport>(reportPath('jobs', range));
   if (error) return <Problem message={messageFor(error)} retry={reload} />;
   if (!data) return <Waiting />;
   const { totals, months } = data;

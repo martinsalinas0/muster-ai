@@ -26,7 +26,7 @@ export function MonthChart({ title, series, months, format, least }: Props) {
       <figcaption className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
         <span className="font-display text-2xl font-bold">{title}</span>
         <span className="flex gap-5">
-          {series.map(({ label }, i) => (
+          {series.length > 1 && series.map(({ label }, i) => (
             <span key={label} className="flex items-center gap-2">
               <span className={`size-3 rounded-xs ${COLORS[i]}`} />
               {label}

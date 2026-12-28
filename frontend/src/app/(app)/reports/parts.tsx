@@ -39,14 +39,48 @@ export function Rows({ title, children }: { title: string; children: ReactNode }
   );
 }
 
-export function Row({ name, detail, value }: { name: ReactNode; detail: ReactNode; value: ReactNode }) {
+export function Row({ name, detail, value }: { name: ReactNode; detail?: ReactNode; value?: ReactNode }) {
   return (
     <li className="flex items-baseline justify-between gap-4 border-b border-stone-300 py-3">
       <span className="min-w-0 break-words">
         <span className="block text-lg font-semibold">{name}</span>
-        <span className="block text-stone-600 tabular-nums">{detail}</span>
+        {detail && <span className="block text-stone-600 tabular-nums">{detail}</span>}
       </span>
       <span className="text-lg font-semibold tabular-nums">{value}</span>
     </li>
+  );
+}
+
+interface Bar {
+  key: string;
+  name: ReactNode;
+  detail: string;
+  /** How long the bar is, compared to the others. */
+  size: number;
+  value: string;
+}
+
+/** A list with a bar under each line. */
+export function Bars({ title, rows }: { title: string; rows: Bar[] }) {
+  const most = Math.max(...rows.map(({ size }) => size), 1);
+  return (
+    <section className="mt-8">
+      <h2 className="text-2xl">{title}</h2>
+      <ul className="mt-3 space-y-3">
+        {rows.map(({ key, name, detail, size, value }) => (
+          <li key={key}>
+            <span className="flex justify-between gap-4">
+              <span className="min-w-0 break-words">
+                <span className="font-semibold">{name}</span> <span className="text-stone-600 tabular-nums">{detail}</span>
+              </span>
+              <span className="font-semibold whitespace-nowrap tabular-nums">{value}</span>
+            </span>
+            <span aria-hidden className="mt-1 block h-3 border-l border-stone-500">
+              <span className="block h-full rounded-r-sm bg-brand-dark" style={{ width: `${(size / most) * 100}%` }} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

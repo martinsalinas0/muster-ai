@@ -8,7 +8,7 @@ import { formatMoney } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { ageText, countText, lateText, owedPath, type OwedReport } from '@/lib/reports';
 import { useLoad } from '@/lib/use-load';
-import { Figures, Row, Rows } from '../parts';
+import { Bars, Figures, Row, Rows } from '../parts';
 
 /** Unpaid invoices by customer, and how late they are. For owners and admins. */
 export function OwedPage() {
@@ -26,7 +26,6 @@ function Report() {
   if (error) return <Problem message={messageFor(error)} retry={reload} />;
   if (!data) return <Waiting />;
   const { totals, ages, customers } = data;
-  const most = Math.max(...ages.map(({ owedCents }) => owedCents));
   return (
     <>
       <Figures>
@@ -39,25 +38,16 @@ function Report() {
         <p className="mt-6 text-lg text-stone-600">Nobody owes you anything.</p>
       ) : (
         <>
-          <section className="mt-8">
-            <h2 className="text-2xl">How late it is</h2>
-            <ul className="mt-3 space-y-3">
-              {ages.map(({ age, invoices, owedCents }) => (
-                <li key={age}>
-                  <span className="flex justify-between gap-4">
-                    <span>
-                      <span className="font-semibold">{ageText[age]}</span>{' '}
-                      <span className="text-stone-600">{countText(invoices, 'invoice')}</span>
-                    </span>
-                    <span className="font-semibold tabular-nums">{formatMoney(owedCents)}</span>
-                  </span>
-                  <span aria-hidden className="mt-1 block h-3 border-l border-stone-500">
-                    <span className="block h-full rounded-r-sm bg-brand-dark" style={{ width: `${(owedCents / most) * 100}%` }} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <Bars
+            title="How late it is"
+            rows={ages.map(({ age, invoices, owedCents }) => ({
+              key: age,
+              name: ageText[age],
+              detail: countText(invoices, 'invoice'),
+              size: owedCents,
+              value: formatMoney(owedCents),
+            }))}
+          />
           <Rows title="By customer">
             {customers.map((customer) => (
               <Row

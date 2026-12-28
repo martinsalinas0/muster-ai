@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { daysText, gapsText, jobsReportPath, lateText, methodText, moneyPath, monthText, niceTop, owedPath, profitPath, shortMonth, wholeDollars } from '../src/lib/reports';
+import { daysText, gapsText, lateText, methodText, moneyPath, monthText, niceTop, owedPath, profitPath, reportPath, shortMonth, wholeDollars, yesText } from '../src/lib/reports';
 
 const totals = { jobs: 4, priceCents: 0, costCents: 0, profitCents: 0, withoutPrice: 0, withoutCosts: 0 };
 
@@ -20,7 +20,7 @@ it('writes the other addresses, with a time zone only where it matters', () => {
   const range = { from: '2027-01-01', to: '2027-01-31' };
   expect(moneyPath(range)).toBe('/reports/money?from=2027-01-01&to=2027-01-31');
   expect(owedPath('UTC')).toBe('/reports/owed?timeZone=UTC');
-  expect(jobsReportPath(range, 'UTC')).toBe('/reports/jobs?from=2027-01-01&to=2027-01-31&timeZone=UTC');
+  expect(reportPath('jobs', range, 'UTC')).toBe('/reports/jobs?from=2027-01-01&to=2027-01-31&timeZone=UTC');
 });
 
 it('says numbers in words', () => {
@@ -33,4 +33,11 @@ it('says numbers in words', () => {
 
 it('ends a chart at a round number that nothing goes over', () => {
   expect([4, 5, 10, 11, 41, 99, 1_234_567].map(niceTop)).toEqual([4, 6, 10, 20, 60, 100, 2_000_000]);
+});
+
+it('says how many of the answered quotes got a yes', () => {
+  const outcome = (outcome: 'accepted' | 'declined' | 'waiting', quotes: number) => ({ outcome, quotes, cents: 0 });
+  expect(yesText([outcome('accepted', 2), outcome('declined', 1), outcome('waiting', 9)])).toBe('67%');
+  expect(yesText([outcome('accepted', 0), outcome('declined', 1)])).toBe('0%');
+  expect(yesText([outcome('waiting', 1)])).toBe('None yet');
 });

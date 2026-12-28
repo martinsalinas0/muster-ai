@@ -37,6 +37,7 @@ The value is fixed when the app is built.
 | `/equipment/[id]`, `/equipment/[id]/edit` | logged in; customers cannot edit | One piece of equipment, its warranty, and the jobs done on it. Only owners and admins delete |
 | `/paperwork` | contractor | Their own license, insurance, and W-9 record, to look at and download |
 | `/reports/money`, `/reports/owed`, `/reports/jobs` | owner, admin | What was billed and paid, who owes money and how late it is, and how many jobs were added, completed, and cancelled |
+| `/reports/people`, `/reports/customers`, `/reports/quotes` | owner, admin | Who finished which jobs, which customers bring in the most, are new, or have gone quiet, and what became of quotes |
 | `/reports/profit` | owner, admin | What completed jobs made, by month, job, and customer |
 | `/export` | owner, admin | Download invoices, their lines, payments, and customers for the accountant |
 | `/requests` | owner, admin, customer | Work requests with a status filter, and the public link to copy; only owners switch or replace it. Customers see and send their own |

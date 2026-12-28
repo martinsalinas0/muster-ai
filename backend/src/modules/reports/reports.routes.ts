@@ -5,6 +5,8 @@ import { authenticate, getAuth, requirePermission } from '../../middleware/authe
 import { rangeSchema } from '../exports/exports.schemas.ts';
 import * as jobs from './reports.jobs.ts';
 import * as money from './reports.money.ts';
+import * as people from './reports.people.ts';
+import * as quotes from './reports.quotes.ts';
 import { owedSchema, zonedRangeSchema } from './reports.schemas.ts';
 import * as service from './reports.service.ts';
 
@@ -26,4 +28,13 @@ reportsRouter.get('/owed', requirePermission('exports:read'), async (req, res) =
 });
 reportsRouter.get('/jobs', requirePermission('exports:read'), async (req, res) => {
   ok(res, await jobs.jobs(getAuth(req), parse(zonedRangeSchema, req.query)));
+});
+reportsRouter.get('/people', requirePermission('exports:read'), async (req, res) => {
+  ok(res, await people.people(getAuth(req), parse(zonedRangeSchema, req.query)));
+});
+reportsRouter.get('/customers', requirePermission('exports:read'), async (req, res) => {
+  ok(res, await people.customers(getAuth(req), parse(zonedRangeSchema, req.query)));
+});
+reportsRouter.get('/quotes', requirePermission('exports:read'), async (req, res) => {
+  ok(res, await quotes.quotes(getAuth(req), parse(zonedRangeSchema, req.query)));
 });

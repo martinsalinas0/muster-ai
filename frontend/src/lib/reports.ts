@@ -93,7 +93,59 @@ export interface JobsReport {
   months: { month: string; added: number; completed: number; cancelled: number }[];
 }
 
-export const jobsReportPath = (range: Range, timeZone = here()) => `/reports/jobs?${new URLSearchParams({ ...range, timeZone })}`;
+/** The address of a report whose days depend on the time zone. */
+export const reportPath = (report: 'jobs' | 'people' | 'customers' | 'quotes', range: Range, timeZone = here()) =>
+  `/reports/${report}?${new URLSearchParams({ ...range, timeZone })}`;
+
+export interface Worker {
+  id: string;
+  name: string;
+  jobs: number;
+  priceCents: number;
+}
+
+export interface PeopleReport {
+  totals: { jobs: number; priceCents: number; withoutPrice: number; withNobody: number };
+  /** Only those with a job. The busiest first. */
+  employees: Worker[];
+  contractors: Worker[];
+}
+
+export interface CustomersReport {
+  totals: { customers: number; added: number; billedCustomers: number; billedCents: number };
+  months: { month: string; added: number }[];
+  /** At most ten. */
+  best: { id: string; name: string; invoices: number; billedCents: number }[];
+  quiet: { days: number; total: number; items: { id: string; name: string; lastJobAt: string }[] };
+}
+
+export const outcomeText = {
+  accepted: 'Accepted',
+  declined: 'Declined',
+  waiting: 'Waiting for an answer',
+  expired: 'Expired without an answer',
+} as const;
+
+interface QuoteOutcome {
+  outcome: keyof typeof outcomeText;
+  quotes: number;
+  cents: number;
+}
+
+export interface QuotesReport {
+  totals: { quotes: number; cents: number; averageDays: number | null };
+  outcomes: QuoteOutcome[];
+  months: { month: string; quotes: number; accepted: number }[];
+  /** At most 50, those that run out first. */
+  waiting: { id: string; number: number; title: string; customerName: string; cents: number; expiresOn: string }[];
+}
+
+/** How many of the answers were a yes. */
+export function yesText(outcomes: readonly QuoteOutcome[]): string {
+  const count = (which: string) => outcomes.find(({ outcome }) => outcome === which)?.quotes ?? 0;
+  const answered = count('accepted') + count('declined');
+  return answered === 0 ? 'None yet' : `${Math.round((count('accepted') / answered) * 100)}%`;
+}
 
 export function daysText(days: number | null): string {
   if (days === null) return 'None yet';

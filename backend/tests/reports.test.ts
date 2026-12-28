@@ -196,3 +196,120 @@ describe('the other reports', () => {
     for (const name of ['money', 'jobs']) expect((await read(boss, name, { from: '2026-04-01', to: '2026-03-31' })).status).toBe(400);
   });
 });
+
+describe('people, customers, and quotes', () => {
+  let boss: Session;
+  let rival: Session;
+  let ids: Record<'ann' | 'bob' | 'cat', string>;
+  const RANGE = { from: '2026-01-01', to: '2026-02-28', timeZone: 'America/Chicago' };
+  const read = async (s: Session, name: string, query: Record<string, string> = RANGE) => {
+    const res = await request(app).get(`/reports/${name}`).query(query).set(bearer(s));
+    expect(res.status, res.text).toBe(200);
+    return res.body.data;
+  };
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+
+  beforeAll(async () => {
+    boss = await registerCompany('rep-f');
+    rival = await registerCompany('rep-g');
+    const company_id = boss.companyId;
+    const person = (first_name: string, created_at: string, company = company_id) => insertRow('customers', { company_id: company, first_name, created_at });
+    ids = {
+      ann: await person('Ann', '2026-01-05T12:00:00Z'),
+      // Still February in Chicago.
+      bob: await person('Bob', '2026-03-01T05:59:00Z'),
+      cat: await person('Cat', '2025-12-01T12:00:00Z'),
+    };
+    const theirs = await person('Theirs', '2026-01-05T12:00:00Z', rival.companyId);
+    const lead = (await createUserAndLogin(company_id, 'employee')).profileId;
+    const helper = (await createUserAndLogin(company_id, 'employee')).profileId;
+    const sub = (await createUserAndLogin(company_id, 'contractor')).profileId;
+    const job = (customer_id: string, status: string, completed_at: string | null, more: Record<string, unknown> = {}) =>
+      insertRow('jobs', { company_id, customer_id, title: 'x', status, completed_at, ...more });
+    const first = await job(ids.ann, 'completed', '2026-01-10T12:00:00Z', { amount_cents: 10_000, assigned_employee_id: lead, contractor_id: sub });
+    await insertRow('job_crew', { company_id, job_id: first, employee_id: helper, position: 1 });
+    await job(ids.ann, 'completed', '2026-02-10T12:00:00Z', { assigned_employee_id: lead });
+    await job(ids.bob, 'completed', '2026-02-11T12:00:00Z', { amount_cents: 700 });
+    await job(ids.bob, 'scheduled', null, { assigned_employee_id: helper });
+    await job(ids.cat, 'completed', new Date().toISOString(), { amount_cents: 5, assigned_employee_id: lead });
+
+    let number = 7000;
+    const invoice = (customer_id: string, status: string, issued_on: string, total: number, company = company_id) =>
+      insertRow('invoices', { company_id: company, customer_id, number: ++number, status, issued_on, due_on: '2027-01-01', subtotal_cents: total, tax_cents: 0, total_cents: total, voided_at: status === 'void' ? '2026-02-01' : null });
+    await invoice(ids.ann, 'sent', '2026-01-01', 3000);
+    await invoice(ids.ann, 'sent', '2026-02-28', 1000);
+    await invoice(ids.bob, 'sent', '2026-01-15', 9000);
+    await invoice(ids.cat, 'sent', '2026-03-01', 50_000);
+    await invoice(ids.cat, 'void', '2026-01-15', 50_000);
+    await invoice(ids.cat, 'draft', '2026-01-15', 50_000);
+    await invoice(theirs, 'sent', '2026-01-15', 70_000, rival.companyId);
+
+    const quote = (customer_id: string, status: string, issued_on: string, cents: number, expires_on = '2026-03-01', answered_at: string | null = null, company = company_id) =>
+      insertRow('quotes', { company_id: company, customer_id, number: ++number, title: 'Q', status, issued_on, expires_on, subtotal_cents: cents, tax_cents: 0, total_cents: cents, sent_at: '2026-01-02T12:00:00Z', answered_at, answered_by: answered_at && 'company' });
+    await quote(ids.ann, 'accepted', '2026-01-01', 1000, undefined, '2026-01-03T12:00:00Z');
+    await quote(ids.ann, 'accepted', '2026-02-28', 2000, undefined, '2026-01-06T12:00:00Z');
+    await quote(ids.bob, 'declined', '2026-01-20', 4000, undefined, '2026-01-06T12:00:00Z');
+    await quote(ids.bob, 'sent', '2026-01-20', 8000, day(2));
+    await quote(ids.bob, 'sent', '2026-01-20', 16_000, day(-2));
+    await quote(ids.bob, 'draft', '2026-01-20', 32_000);
+    await quote(ids.bob, 'sent', '2026-03-01', 32_000, day(2));
+    await quote(theirs, 'sent', '2026-01-20', 64_000, day(2), null, rival.companyId);
+  });
+
+  it('give a job to everyone who was on it', async () => {
+    const { totals, employees, contractors } = await read(boss, 'people');
+    expect(totals).toEqual({ jobs: 3, priceCents: 10_700, withoutPrice: 1, withNobody: 1 });
+    expect(employees).toMatchObject([{ jobs: 2, priceCents: 10_000 }, { jobs: 1, priceCents: 10_000 }]);
+    expect(contractors).toMatchObject([{ jobs: 1, priceCents: 10_000 }]);
+  });
+
+  it('show the best, the new, and the quiet customers', async () => {
+    const { totals, months, best, quiet } = await read(boss, 'customers');
+    expect(totals).toMatchObject({ added: 2, billedCustomers: 2, billedCents: 13_000 });
+    expect(months).toEqual([{ month: '2026-01', added: 1 }, { month: '2026-02', added: 1 }]);
+    expect(best).toEqual([
+      { id: ids.bob, name: 'Bob', invoices: 1, billedCents: 9000 },
+      { id: ids.ann, name: 'Ann', invoices: 2, billedCents: 4000 },
+    ]);
+    // Bob has a job coming up, and Cat was just visited.
+    expect(quiet).toEqual({ days: 90, total: 1, items: [{ id: ids.ann, name: 'Ann', lastJobAt: '2026-02-10T12:00:00.000Z' }] });
+  });
+
+  it('say what became of the quotes', async () => {
+    const { totals, outcomes, months, waiting } = await read(boss, 'quotes');
+    expect(totals).toMatchObject({ quotes: 5, cents: 31_000 });
+    expect(totals.averageDays).toBeCloseTo(3, 5);
+    expect(outcomes).toEqual([
+      { outcome: 'accepted', quotes: 2, cents: 3000 },
+      { outcome: 'declined', quotes: 1, cents: 4000 },
+      { outcome: 'waiting', quotes: 1, cents: 8000 },
+      { outcome: 'expired', quotes: 1, cents: 16_000 },
+    ]);
+    expect(months).toEqual([{ month: '2026-01', quotes: 4, accepted: 1 }, { month: '2026-02', quotes: 1, accepted: 1 }]);
+    expect(waiting).toMatchObject([{ customerName: 'Bob', cents: 8000, expiresOn: day(2) }]);
+  });
+
+  it('start at zero', async () => {
+    const empty = await registerCompany('rep-h');
+    expect(await read(empty, 'people')).toMatchObject({ totals: { jobs: 0, priceCents: 0 }, employees: [], contractors: [] });
+    expect(await read(empty, 'customers')).toMatchObject({ totals: { customers: 0, added: 0, billedCents: 0 }, best: [], quiet: { total: 0, items: [] } });
+    expect(await read(empty, 'quotes')).toMatchObject({ totals: { quotes: 0, averageDays: null }, waiting: [] });
+  });
+
+  it('are only for owners and admins, and only about their company', async () => {
+    const admin = await createUserAndLogin(boss.companyId, 'admin');
+    const others = await Promise.all((['employee', 'contractor', 'customer'] as const).map((role) => createUserAndLogin(boss.companyId, role)));
+    for (const name of ['people', 'customers', 'quotes']) {
+      const get = (s: Session, query: object = RANGE) => request(app).get(`/reports/${name}`).query(query).set(bearer(s));
+      expect((await get(admin)).status).toBe(200);
+      for (const who of others) expect((await get(who)).status, name).toBe(403);
+      expect((await request(app).get(`/reports/${name}`)).status).toBe(401);
+      expect((await get(boss, { ...RANGE, company_id: rival.companyId })).status).toBe(400);
+      expect((await get(boss, { ...RANGE, to: '2025-01-01' })).status).toBe(400);
+      expect(JSON.stringify(await read(boss, name))).not.toContain('Theirs');
+    }
+    expect((await read(rival, 'people')).totals.jobs).toBe(0);
+    expect((await read(rival, 'customers')).best).toMatchObject([{ name: 'Theirs' }]);
+    expect((await read(rival, 'quotes')).totals).toMatchObject({ quotes: 1, cents: 64_000 });
+  });
+});

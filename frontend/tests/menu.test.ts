@@ -70,6 +70,8 @@ describe('what is highlighted', () => {
     ['/checklists', 'Checklists', undefined],
     ['/reports/owed', 'Reports', 'Who owes you'],
     ['/reports/profit', 'Reports', 'Profit'],
+    ['/reports/customers', 'Reports', 'Customers'],
+    ['/reports/quotes', 'Reports', 'Quotes'],
     ['/export', 'Export', undefined],
     ['/requests?status=new', 'Requests', 'New'],
     ['/requests/some-id', 'Requests', undefined],
