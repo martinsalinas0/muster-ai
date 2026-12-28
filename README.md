@@ -3,14 +3,19 @@
 Multi-tenant field service management app for home service companies.
 
 - `backend/`: Express 5 + TypeScript + PostgreSQL (Neon) API
-- `frontend/`: Next.js web app; so far logins, a dashboard, jobs, job notes, quotes, invoices, people, what
-  customers and contractors see, and account settings
+- `frontend/`: Next.js web app for owners, admins, employees, contractors, and customers, and the public
+  pages about Muster. `frontend/README.md` lists every page
+
+It covers customers and their places, jobs, the calendar and day routes, quotes, invoices, work requests,
+checklists, parts to get, equipment, photos, contractors' paperwork, days off, job costs, reports, and
+exports. Payments are recorded by hand: Muster does not charge cards.
 
 ## Setup
 
 Requirements: Node 24+, a Neon project with two databases or branches
 (dev and test). When creating a Neon branch, turn off automatic expiry: an expired
-branch is deleted along with its data.
+branch is deleted along with its data. Email (Resend) and photos (Cloudflare R2) are
+optional in development.
 
 ```sh
 cd backend
@@ -52,7 +57,7 @@ Set these in `backend/.env` (never committed). See `backend/.env.example`.
 | `REFRESH_TOKEN_TTL_DAYS` | no | `30` | Refresh token lifetime |
 | `BCRYPT_COST` | no | `12` | Password hashing cost |
 | `AUTH_RATE_LIMIT_MAX` | no | `20` | Login, sign-up, and password requests allowed per IP per window |
-| `REFRESH_RATE_LIMIT_MAX` | no | `300` | Refresh and logout requests allowed per IP per window |
+| `REFRESH_RATE_LIMIT_MAX` | no | `300` | Refresh and logout requests allowed per IP per window, and, counted apart, requests to `/public` |
 | `AUTH_RATE_LIMIT_WINDOW_MS` | no | `900000` | Rate limit window |
 
 The frontend has one, set in `frontend/.env.local`: `NEXT_PUBLIC_API_URL`, the
@@ -134,6 +139,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /jobs | Create a job (`customerId`, `title` required); `placeId` is one of the customer's places, whose address it gets unless `serviceAddress` is sent; `workRequestId` answers a work request with it, and `checklistId` copies a saved checklist onto it |
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
+| DELETE | /jobs/:id | Delete a job with its notes, photos, and checklist |
 | GET | /jobs/:id/history | Who changed what on the job, newest first (`page`, `pageSize`): `byName`, `action` (`created`, `repeated`, `changed`, `emailed`), and `changes` with `field`, `from`, `to` |
 | GET | /jobs/:jobId/costs | What the job cost (`page`, `pageSize`), with `totals`: `priceCents`, `costCents`, and `profitCents` over all pages |
 | POST | /jobs/:jobId/costs | Add a cost: `kind` (`part`, `contractor`, `other`), `amountCents`, and optional `description`; 409 above 100 |
@@ -147,17 +153,19 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /reports/quotes | What became of the quotes dated between `from` and `to`: `totals`, `outcomes`, `months`, and up to 50 still `waiting`; `timeZone` decides what has expired |
 | GET | /reports/profit | What completed jobs made between `from` and `to` (both included, at most two years, in `timeZone`): `totals`, `months`, and the five best and worst `jobs` and `customers` |
 | GET | /days-off | When employees and contractors are away (`page`, `pageSize`, `from`, `to`, `employeeId`, `contractorId`) |
-| GET | /routes | One person's jobs on a `day` in `timeZone`, in the order they are driven (`employeeId` or `contractorId`; contractors get their own): `stops` and `isReordered` |
-| PUT | /routes | Save that order (the same, and `jobIds`); an empty list goes back to the order of time |
 | POST | /days-off | Add days off: `employeeId` or `contractorId`, `startsOn`, and `endsOn` (both included, at most a year) |
 | DELETE | /days-off/:id | Delete them |
+| GET | /routes | One person's jobs on a `day` in `timeZone`, in the order they are driven (`employeeId` or `contractorId`; contractors get their own): `stops` and `isReordered` |
+| PUT | /routes | Save that order (the same, and `jobIds`); an empty list goes back to the order of time |
 | POST | /jobs/:id/email | Email the customer (`kind`: `visit` or `on_the_way`, and `timeZone`); contractors may send only `on_the_way`, on jobs assigned to them |
 | GET | /jobs/:jobId/report | What the customer would see of a completed job: `company`, `title`, `completedAt`, `placeLabel`, `serviceAddress`, and the `photos` and `notes` shared with them; 409 unless it is completed |
 | GET | /jobs/:jobId/report/photos/:index | One of those photos, by its place in the list from 0 |
 | POST | /jobs/:jobId/report/email | Email the customer a private link to it, which replaces any earlier link |
 | POST | /public/job-report | The report behind the `token` of a private link; no login |
 | POST | /public/job-report/photo | One of its photos (`token`, `index`); no login |
-| DELETE | /jobs/:id | Delete a job with its notes, photos, and checklist |
+| GET | /jobs/:jobId/problems | Problems reported on a job, those not sorted first (`page`, `pageSize`); contractors get only what they reported |
+| POST | /jobs/:jobId/problems | Tell the office that something is wrong (`body`); 409 above 20 that are not sorted |
+| PATCH | /jobs/:jobId/problems/:problemId | Mark one as sorted, or not (`resolved`) |
 | GET | /checklists | List the saved checklists by name (`page`, `pageSize`) |
 | POST | /checklists | Save one (`name`, and `items`, 1 to 50 steps); 409 if the name is taken |
 | GET | /checklists/:id | Get one |
@@ -224,9 +232,6 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /company-requests/:id/invite | Email its invitation, which replaces an earlier link; 409 once it joined or if the email has a login |
 | PATCH | /company-requests/:id | Decline it, or put it back (`status`: `declined` or `new`); either stops a link that was sent |
 | DELETE | /company-requests/:id | Delete one; a company made from it stays |
-| GET | /jobs/:jobId/problems | Problems reported on a job, those not sorted first (`page`, `pageSize`); contractors get only what they reported |
-| POST | /jobs/:jobId/problems | Tell the office that something is wrong (`body`); 409 above 20 that are not sorted |
-| PATCH | /jobs/:jobId/problems/:problemId | Mark one as sorted, or not (`resolved`) |
 | GET | /jobs/:jobId/notes | List a job's notes (`page`, `pageSize`) |
 | POST | /jobs/:jobId/notes | Add a note (`body` required; optional `visibleToCustomer`, `visibleToContractor`) |
 | PATCH | /jobs/:jobId/notes/:noteId | Edit a note or change who can see it |
@@ -261,17 +266,19 @@ JSON fields are camelCase. Unknown fields are rejected.
 | 401 | `ACCOUNT_DISABLED` | The employee or contractor has been deactivated |
 | 403 | `FORBIDDEN` | The role can never perform this action |
 | 404 | `NOT_FOUND` | The record does not exist or is not visible to the caller |
-| 409 | `CONFLICT` | Duplicate email, a customer that still has jobs, invoices, or quotes, an invoice or quote whose status does not allow the action, a quote that expired or changed since it was read, a deactivated person, a person who already has a login, a work request that was already answered, or a company that already joined |
-| 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB, or a photo over 5 MB |
-| 422 | `INVALID_REFERENCE` | A job, invoice, quote, or work request refers to a record that is not in the company, or an invoice to another customer's job |
+| 409 | `CONFLICT` | Duplicate email or name on a list, a list that is full, a customer that still has jobs, invoices, or quotes, a job, invoice, or quote whose status does not allow the action, a customer without an email or who owes nothing, a quote that expired or changed since it was read, a deactivated person, a person who already has a login, a work request that was already answered, or a company that already joined |
+| 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB, a photo over 5 MB, or a contractor's paper over 10 MB |
+| 422 | `INVALID_REFERENCE` | The request refers to a record that is not in the company, or that belongs to another customer, such as an invoice for another customer's job |
 | 429 | `RATE_LIMITED` | Too many auth requests, reset links to one person, emails to customers, work requests, or requests for access |
 | 500 | `INTERNAL_ERROR` | Unexpected error; details are only logged on the server |
 | 502 | `PHOTO_STORAGE_FAILED` | Cloudflare R2 did not answer or refused |
 | 503 | `PHOTOS_NOT_SET_UP` | The `R2_` settings are missing |
-| 502 | `EMAIL_FAILED` | A reset link, invitation, invoice, quote, or visit could not be emailed |
+| 502 | `EMAIL_FAILED` | A reset link, invitation, invoice, quote, statement, job report, or visit could not be emailed |
 | 503 | `SERVICE_UNAVAILABLE` | `/health` cannot reach the database |
 
-List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, newest first.
+List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, with
+`pageSize` 20 unless given and at most 100. They come newest first, unless the endpoint says otherwise or its
+order is plain from what it lists: saved lists by name, steps in order, days off and dated jobs by date.
 
 ## Permissions
 
@@ -466,7 +473,8 @@ address that does not exist, and it opens nothing in other companies. The form n
 login or asked before; a second request with the same email changes nothing.
 
 A statement lists invoices that were sent and are not fully paid. Its email has no links, because a new
-private link would switch off the one already sent for that invoice.
+private link would switch off the one already sent for that invoice. It counts towards the limits on
+invoice and quote emails.
 
 `GET /search` asks each list's own service, so nobody finds there what the list would hide.
 Searching jobs also looks at the customer's name, except for contractors and customers.
@@ -542,7 +550,7 @@ day, and 5 for one invoice.
 A quote is `draft`, `sent`, `accepted`, or `declined`. Its lines, discount, tax,
 deposit, numbers, private link, and email limits work as for invoices. Accepting it creates
 a `new` job in the same step, with the quote's `title`, its total as the price, the
-customer's address, and the lines without prices as the description, which
+address of the work, and the lines without prices as the description, which
 contractors on the job can read. `answeredBy` says whether the customer answered
 or the company did for them. An accepted quote is locked. Editing a declined one
 makes it a draft again and turns its link off.
@@ -601,7 +609,7 @@ have only the login email.
 
 ## Authentication
 
-Auth endpoints except `/auth/me` are rate limited per IP. Authenticated
+Auth endpoints except `/auth/me` and `/auth/company` are rate limited per IP, and so is everything under `/public`. Authenticated
 requests send `Authorization: Bearer <accessToken>`. Browser clients must
 send credentials (`fetch(..., { credentials: 'include' })`) so the refresh
 cookie travels with `/auth/refresh` and `/auth/logout`.

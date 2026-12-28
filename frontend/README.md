@@ -25,12 +25,12 @@ The value is fixed when the app is built.
 
 | Path | Who | Purpose |
 |---|---|---|
-| `/` | logged in | Home: the dashboard for owners and employees (only owners and admins see money totals); sends customers and contractors to `/jobs` |
+| `/` | logged in | Home: the dashboard for owners, admins, and employees (only owners and admins see money totals); sends customers and contractors to `/jobs` |
 | `/calendar` | owner, admin, employee | Scheduled jobs by day, week, month, or as a list, for everyone or one person. Choosing an empty time starts a new job. Cancelled jobs are left out |
 | `/route` | owner, admin, employee, contractor | One person's jobs on one day, in the order they are driven, to change and to open in Google Maps. Contractors see only their own |
 | `/jobs` | logged in | Jobs (customers and contractors: their own), with search, a status filter, and pages, all kept in the address |
 | `/jobs/new` | owner, admin, employee | Create a job, and its customer if needed; `?start=` and `?end=` fill in a time picked on the calendar, and `?request=` fills it in from a work request. Warns when someone is already booked then, and can email the customer the visit time |
-| `/jobs/[id]` | logged in | One job, its checklist, equipment, photos, and notes; change its status (with a warning when steps are left), assign it and schedule it without opening the edit page, write notes and choose who sees them, and look up who changed what. Owners and admins also see what it cost and made. Only owners and admins delete. Buttons email the customer the visit time or "on my way". Customers and contractors get a simpler page with the notes shared with them; contractors can change the status and say they are on the way |
+| `/jobs/[id]` | logged in | One job, its checklist, parts to get, equipment, photos, and notes; change its status (with a warning when steps are left), assign it and schedule it without opening the edit page, write notes and choose who sees them, and look up who changed what. Owners and admins also see what it cost and made. Only owners and admins delete. Buttons email the customer the visit time or "on my way", report a problem to the office, and open the report of a completed job. Customers and contractors get a simpler page with the notes shared with them; contractors can change the status, say they are on the way, and report a problem |
 | `/jobs/[id]/edit` | owner, admin, employee | Edit a job; only the changed fields are sent |
 | `/jobs/[id]/report` | owner, admin, employee | What the customer will see of a completed job, and a button to email it |
 | `/shopping` | owner, admin, employee | What unfinished jobs need, added up for this week, next week, all, or jobs without a date, to tick off |
@@ -83,10 +83,14 @@ The value is fixed when the app is built.
 - `src/components/gate.tsx`: `UserOnly`, `StaffOnly`, and `GuestOnly` pages
 - `src/lib/photos.ts`: shrinking a picture before it is sent
 - `src/lib/use-load.ts`: loading data for a page
+- `src/lib/use-link-token.ts` and `src/app/(public)/with-link.tsx`: reading a private link's token and opening what it is for
+- `src/lib/messages.ts`: what to tell a person when a request fails
+- `src/lib/jobs.ts`: job statuses, the dashboard's lists, and how times and prices are written
 - `src/lib/dashboard.ts`: the dashboard's data and month names
 - `src/lib/calendar.ts`: the dates each calendar view covers and where a job sits on it. The
   grid is `react-big-calendar`, restyled in `src/app/(app)/calendar/calendar.css`
 - `src/lib/clashes.ts`: finds jobs that book the same person at the same time
+- `src/lib/job-warnings.ts`: what to warn about before a job is saved: clashes, days off, and papers that run out
 - `src/lib/checklists.ts`: the checklist form, and what is left to tick
 - `src/lib/supplies.ts`: what jobs need, and the shopping list that adds it up
 - `src/lib/equipment.ts`: the equipment form, and the wording of a warranty
@@ -112,6 +116,7 @@ The value is fixed when the app is built.
 - `src/lib/job-form.ts`: turns the job form into an API request (prices, times)
 - `src/lib/invoices.ts`: statuses, totals while typing, and the invoice form
 - `src/lib/quotes.ts`: the same for quotes
+- `src/lib/price-list.ts` and `src/components/price-list-picker.tsx`: saved services and parts, and picking from them
 - `src/lib/work-requests.ts`: work requests, and what a job or quote made from one starts with
 - `src/components/charges-fields.tsx`: the lines, discount, tax, and deposit fields that invoices and quotes share
 - `src/lib/logo.ts`: shrinks a chosen picture to a small PNG in the browser
