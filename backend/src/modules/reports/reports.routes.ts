@@ -2,7 +2,10 @@ import { Router } from 'express';
 import { ok } from '../../lib/http.ts';
 import { parse } from '../../lib/validation.ts';
 import { authenticate, getAuth, requirePermission } from '../../middleware/authenticate.ts';
-import { profitSchema } from './reports.schemas.ts';
+import { rangeSchema } from '../exports/exports.schemas.ts';
+import * as jobs from './reports.jobs.ts';
+import * as money from './reports.money.ts';
+import { owedSchema, zonedRangeSchema } from './reports.schemas.ts';
 import * as service from './reports.service.ts';
 
 export const reportsRouter = Router();
@@ -11,5 +14,16 @@ reportsRouter.use(authenticate);
 
 // Whoever sees what each job cost may see it added up.
 reportsRouter.get('/profit', requirePermission('job_costs:manage'), async (req, res) => {
-  ok(res, await service.profit(getAuth(req), parse(profitSchema, req.query)));
+  ok(res, await service.profit(getAuth(req), parse(zonedRangeSchema, req.query)));
+});
+
+// The others add up what the files for the accountant list, for the same people.
+reportsRouter.get('/money', requirePermission('exports:read'), async (req, res) => {
+  ok(res, await money.moneyIn(getAuth(req), parse(rangeSchema, req.query)));
+});
+reportsRouter.get('/owed', requirePermission('exports:read'), async (req, res) => {
+  ok(res, await money.owed(getAuth(req), parse(owedSchema, req.query).timeZone));
+});
+reportsRouter.get('/jobs', requirePermission('exports:read'), async (req, res) => {
+  ok(res, await jobs.jobs(getAuth(req), parse(zonedRangeSchema, req.query)));
 });

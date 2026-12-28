@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { gapsText, monthText, profitPath } from '../src/lib/reports';
+import { daysText, gapsText, jobsReportPath, lateText, methodText, moneyPath, monthText, niceTop, owedPath, profitPath, shortMonth, wholeDollars } from '../src/lib/reports';
 
 const totals = { jobs: 4, priceCents: 0, costCents: 0, profitCents: 0, withoutPrice: 0, withoutCosts: 0 };
 
@@ -14,4 +14,23 @@ it('says what the numbers leave out', () => {
     '2 jobs have no costs entered, so the whole price counts as profit.',
     '1 job has no price and is left out.',
   ]);
+});
+
+it('writes the other addresses, with a time zone only where it matters', () => {
+  const range = { from: '2027-01-01', to: '2027-01-31' };
+  expect(moneyPath(range)).toBe('/reports/money?from=2027-01-01&to=2027-01-31');
+  expect(owedPath('UTC')).toBe('/reports/owed?timeZone=UTC');
+  expect(jobsReportPath(range, 'UTC')).toBe('/reports/jobs?from=2027-01-01&to=2027-01-31&timeZone=UTC');
+});
+
+it('says numbers in words', () => {
+  expect([null, 0.2, 1, 6.04, 12.35].map(daysText)).toEqual(['None yet', 'Under a day', '1 day', '6 days', '12.4 days']);
+  expect(lateText({ daysLate: 1, dueOn: '2027-01-31' })).toBe('1 day late');
+  expect(lateText({ daysLate: 0, dueOn: '2027-01-31' })).toBe('due Jan 31, 2027');
+  expect([methodText('bank_transfer'), methodText(null)]).toEqual(['Bank transfer', 'Not recorded']);
+  expect([shortMonth('2027-01'), wholeDollars(1_250_000)]).toEqual(['Jan', '$12,500']);
+});
+
+it('ends a chart at a round number that nothing goes over', () => {
+  expect([4, 5, 10, 11, 41, 99, 1_234_567].map(niceTop)).toEqual([4, 6, 10, 20, 60, 100, 2_000_000]);
 });

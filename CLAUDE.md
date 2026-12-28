@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, profit report, days off, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), directions, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, equipment, contractor paperwork, exports, search, job history, job costs, reports, days off, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), directions, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -140,7 +140,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   staff read it. A new way to create or change a job must record it too.
 - Job costs and profit (`modules/job-costs`) are for owners and admins only. Never put them in the
   history, a job's own answer, or anything else that employees, contractors, or customers get.
-- The profit report (`modules/reports`) has the same permission as job costs.
+- Reports (`modules/reports`) are for owners and admins: profit has the same permission as job costs, and
+  the others the same as exports.
 - Days off (`modules/days-off`) never store a reason. Owners and admins change them, employees see
   them, and contractors and customers do not. They warn, and never block a job.
 - Payment reminders and quote follow-ups are sent only when someone asks (`/invoices/:id/remind`,

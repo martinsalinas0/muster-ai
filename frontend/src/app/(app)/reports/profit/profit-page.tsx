@@ -1,38 +1,26 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
-import { DateRange } from '@/components/date-range';
+import type { ReactNode } from 'react';
 import { Detail } from '@/components/detail';
 import { Problem, Waiting } from '@/components/gate';
 import { linkClass } from '@/components/ui';
-import { rangeOf, rangeProblem, type Range } from '@/lib/exports';
+import type { Range } from '@/lib/exports';
 import { formatMoney } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { gapsText, jobsText, monthText, profitPath, type CustomerProfit, type JobProfit, type ProfitReport } from '@/lib/reports';
 import { useLoad } from '@/lib/use-load';
+import { Figures, RangedReport, Row, Rows } from '../parts';
 
 /** What completed jobs made. For owners and admins. */
 export function ProfitPage() {
-  const [range, setRange] = useState(() => rangeOf('this-year'));
-  // Half-typed dates keep the last report on the page.
-  const [shown, setShown] = useState(range);
-
-  function change(next: Range) {
-    setRange(next);
-    if (!rangeProblem(next)) setShown(next);
-  }
-
   return (
-    <div className="max-w-3xl">
-      <h1 className="text-4xl">Profit</h1>
-      <p className="mt-2 text-stone-600">
-        The price of the jobs completed on these days, minus the costs you entered on them, whether or not they were
-        invoiced. Your employees&apos; pay is not counted.
-      </p>
-      <DateRange range={range} onChange={change} />
-      <Report range={shown} />
-    </div>
+    <RangedReport
+      title="Profit"
+      about="The price of the jobs completed on these days, minus the costs you entered on them, whether or not they were invoiced. Your employees' pay is not counted."
+    >
+      {(range) => <Report range={range} />}
+    </RangedReport>
   );
 }
 
@@ -44,14 +32,14 @@ function Report({ range }: { range: Range }) {
   const gaps = gapsText(totals);
   return (
     <div aria-busy={loading} className={loading ? 'opacity-60' : undefined}>
-      <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 tabular-nums sm:grid-cols-4">
+      <Figures>
         <Detail label="Jobs">{totals.jobs}</Detail>
         <Detail label="Price">{formatMoney(totals.priceCents)}</Detail>
         <Detail label="Costs">{formatMoney(totals.costCents)}</Detail>
         <Detail label={totals.profitCents < 0 ? 'Loss' : 'Profit'}>
           <Made cents={totals.profitCents} />
         </Detail>
-      </dl>
+      </Figures>
       {gaps.map((gap) => (
         <p key={gap} className="mt-3 border-l-4 border-stone-300 pl-4">
           {gap}
@@ -65,7 +53,7 @@ function Report({ range }: { range: Range }) {
             {months
               .filter((month) => month.jobs > 0)
               .map((month) => (
-                <Row key={month.month} name={monthText(month.month)} sums={month} detail={jobsText(month.jobs)} />
+                <ProfitRow key={month.month} name={monthText(month.month)} sums={month} detail={jobsText(month.jobs)} />
               ))}
           </Rows>
           <JobRows title="Jobs that made the most" jobs={jobs.best} />
@@ -86,34 +74,19 @@ function Made({ cents }: { cents: number }) {
   );
 }
 
-function Rows({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-8">
-      <h2 className="text-2xl">{title}</h2>
-      <ul className="mt-2 border-t-2 border-charcoal">{children}</ul>
-    </section>
-  );
-}
-
 interface RowProps {
   name: ReactNode;
   detail: string;
   sums: { priceCents: number; costCents: number; profitCents: number };
 }
 
-function Row({ name, detail, sums }: RowProps) {
+function ProfitRow({ name, detail, sums }: RowProps) {
   return (
-    <li className="flex items-baseline justify-between gap-4 border-b border-stone-300 py-3">
-      <span className="min-w-0 break-words">
-        <span className="block text-lg font-semibold">{name}</span>
-        <span className="block text-stone-600 tabular-nums">
-          {detail}. Price {formatMoney(sums.priceCents)}, costs {formatMoney(sums.costCents)}
-        </span>
-      </span>
-      <span className="text-lg font-semibold tabular-nums">
-        <Made cents={sums.profitCents} />
-      </span>
-    </li>
+    <Row
+      name={name}
+      detail={`${detail}. Price ${formatMoney(sums.priceCents)}, costs ${formatMoney(sums.costCents)}`}
+      value={<Made cents={sums.profitCents} />}
+    />
   );
 }
 
@@ -122,7 +95,7 @@ function JobRows({ title, jobs }: { title: string; jobs: JobProfit[] }) {
   return (
     <Rows title={title}>
       {jobs.map((job) => (
-        <Row
+        <ProfitRow
           key={job.id}
           name={
             <Link href={`/jobs/${job.id}`} className={linkClass}>
@@ -142,7 +115,7 @@ function CustomerRows({ title, customers }: { title: string; customers: Customer
   return (
     <Rows title={title}>
       {customers.map((customer) => (
-        <Row
+        <ProfitRow
           key={customer.id}
           name={
             <Link href={`/customers/${customer.id}`} className={linkClass}>

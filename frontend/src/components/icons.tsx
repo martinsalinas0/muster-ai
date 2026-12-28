@@ -25,7 +25,7 @@ export const CalendarIcon = icon(<path d="M3 5h18v16H3zM3 10h18M8 2.5V7M16 2.5V7
 export const RequestsIcon = icon(<path d="M3 13l3-9h12l3 9v7H3zM3 13h5l1.5 3h5l1.5-3h5" />);
 export const JobsIcon = icon(<path d="M3 8h18v12H3zM8 8V4h8v4M3 13h18M12 12v3" />);
 export const ChecklistsIcon = icon(<path d="M3 6l2 2 3-4M3 13l2 2 3-4M3 20l2 2 3-4M12 6h9M12 13h9M12 20h9" />);
-export const ProfitIcon = icon(<path d="M3 3v18h18M7 15l4-5 3 3 6-7M15.5 6H20v4.5" />);
+export const ReportsIcon = icon(<path d="M3 3v18h18M7 15l4-5 3 3 6-7M15.5 6H20v4.5" />);
 export const ExportIcon = icon(<path d="M12 3v12M7 10l5 5 5-5M4 20h16" />);
 export const QuotesIcon = icon(<path d="M5 3h10l4 4v14H5zM14 3v5h5M9 13h6M9 17h6" />);
 export const InvoicesIcon = icon(

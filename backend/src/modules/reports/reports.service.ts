@@ -1,7 +1,7 @@
 import type { AuthContext } from '../../auth/roles.ts';
 import { pool } from '../../db/pool.ts';
 import { tenantQuery } from '../../db/tenant.ts';
-import type { ProfitInput } from './reports.schemas.ts';
+import type { ZonedRange } from './reports.schemas.ts';
 
 interface Sums {
   jobs: number;
@@ -35,7 +35,7 @@ const TOP = 5;
  * What completed jobs made. Like on a job's own page, one without a price has no
  * profit, so it is only counted.
  */
-export async function profit({ companyId }: AuthContext, { from, to, timeZone }: ProfitInput) {
+export async function profit({ companyId }: AuthContext, { from, to, timeZone }: ZonedRange) {
   const query = async <T extends object>(sql: string) =>
     (await tenantQuery<T>(pool, companyId, `WITH ${DONE} ${sql}`, [timeZone, from, to])).rows;
 

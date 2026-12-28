@@ -139,6 +139,9 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /jobs/:jobId/costs | Add a cost: `kind` (`part`, `contractor`, `other`), `amountCents`, and optional `description`; 409 above 100 |
 | PATCH | /jobs/:jobId/costs/:costId | Change one |
 | DELETE | /jobs/:jobId/costs/:costId | Delete one |
+| GET | /reports/money | What was billed, by invoice date, and received, by the day it came in, between `from` and `to`: `totals`, `months`, and payment `methods` |
+| GET | /reports/owed | What is owed today in `timeZone`: `totals`, `ages` by how many days late, and the 50 `customers` who owe the most with their unpaid invoices |
+| GET | /reports/jobs | Jobs added, completed, and cancelled between `from` and `to` in `timeZone`: `totals` with `averageDays` from added to completed, and `months` |
 | GET | /reports/profit | What completed jobs made between `from` and `to` (both included, at most two years, in `timeZone`): `totals`, `months`, and the five best and worst `jobs` and `customers` |
 | GET | /days-off | When employees and contractors are away (`page`, `pageSize`, `from`, `to`, `employeeId`, `contractorId`) |
 | POST | /days-off | Add days off: `employeeId` or `contractorId`, `startsOn`, and `endsOn` (both included, at most a year) |
@@ -275,6 +278,7 @@ List responses: `data: { items, pagination: { page, pageSize, total, totalPages 
 | Jobs: create, update | yes | yes | yes | no | no |
 | Jobs: history | all | all | all | no | no |
 | Jobs: costs and profit | yes | yes | no | no | no |
+| Reports: money in, who owes you, jobs | yes | yes | no | no | no |
 | Search everything | yes | yes | except quotes and invoices | no | no |
 | Jobs: change status | yes | yes | yes | assigned jobs | no |
 | Jobs: email the customer the visit time | yes | yes | yes | no | no |
@@ -386,6 +390,10 @@ employees read, and are not copied to the next visit of a repeating job.
 The profit report counts jobs by the day they were completed. Jobs without a price are left
 out of its sums and counted in `withoutPrice`; `withoutCosts` counts those with a price but
 no costs, whose whole price is profit. The best lists hold only a profit, the worst only a loss.
+
+The other reports are for whoever may export files. Drafts and void invoices are not in them, and
+billed amounts include tax. A job counts as cancelled on the day its history says so, or for jobs
+from before the history existed, on the day it last changed.
 
 Days off never say why someone is away. Owners and admins change them, and employees see them.
 The web app warns when someone gets a job on such a day, and the API allows it. The list leaves
