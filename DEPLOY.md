@@ -1,7 +1,7 @@
 # Putting Muster online
 
 `render.yaml` describes both parts for [Render](https://render.com): the API and
-the web app. Once connected, every merge into `main` goes live by itself, after
+the web app. Once connected, every push to `main` goes live by itself, after
 new database migrations have been applied.
 
 The app and the API must share a domain, because the login cookie only works
@@ -50,7 +50,7 @@ verified, create a new API key for the live app that can only send email.
 
 ## 3. Services
 
-1. Merge into `main`, so that Render can see `render.yaml`.
+1. Push to `main`, so that Render can see `render.yaml`.
 2. In Render, choose New, then Blueprint, and pick this repository.
 3. Fill in the values it asks for:
 
