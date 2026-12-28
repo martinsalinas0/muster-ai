@@ -8,6 +8,7 @@ import { conflict, emailFailed, forbidden, invalidReference, notFound, validatio
 import { paginated } from '../../lib/pagination.ts';
 import { removePhotoFiles } from '../../lib/photo-storage.ts';
 import { copyToJob } from '../checklists/checklists.service.ts';
+import { wasPaidOn } from '../contractor-pay/contractor-pay.repo.ts';
 import { findById as findContractor } from '../contractors/contractors.repo.ts';
 import { findDetails } from '../company/company.repo.ts';
 import { customerAccessOf } from '../customer-access/customer-access.service.ts';
@@ -339,6 +340,9 @@ export async function remove(auth: AuthContext, id: string) {
   const photoIds = await withTransaction(async (client) => {
     // Locked so no photo is added between reading them and deleting the job.
     if (!(await repo.findById(client, auth.companyId, id, {}, { forUpdate: true }))) throw notFound('Job');
+    if (await wasPaidOn(client, auth.companyId, id)) {
+      throw conflict('A contractor was paid for this job. Cancel the job instead, or mark the pay as not paid first');
+    }
     const ids = await photos.idsIn(client, auth.companyId, { in: 'job', id });
     await repo.remove(client, auth.companyId, id);
     return ids;

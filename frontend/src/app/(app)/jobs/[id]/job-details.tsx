@@ -123,7 +123,7 @@ function Details({ loaded }: { loaded: Job }) {
             <>
               <JobInvoices jobId={job.id} />
               {/* A new price changes the profit. */}
-              <JobCosts key={job.amountCents} jobId={job.id} />
+              <JobCosts key={job.amountCents} job={job} />
             </>
           )
         }

@@ -40,6 +40,7 @@ const GROUPS = [
       ['Statements', 'Send one customer everything they still owe on one page.'],
       ['Reports', 'See what you billed, what came in, who owes you, who did the work, and which quotes got a yes.'],
       ['Profit', 'Add what a job cost you, and see which jobs and customers made money.'],
+      ['Contractor pay', 'Set what each contractor gets for a job, see what you owe, and mark it as paid. They see their own.'],
       ['Files for your accountant', 'Download invoices, payments, and customers as spreadsheets.'],
     ],
   },

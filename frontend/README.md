@@ -38,6 +38,8 @@ The value is fixed when the app is built.
 | `/equipment` | customer | Their own equipment, to look at |
 | `/equipment/new` | all but customers | Add equipment for a customer (`?customer=`, and perhaps `&place=`) or from a job (`?job=`); contractors only from their jobs |
 | `/equipment/[id]`, `/equipment/[id]/edit` | logged in; customers cannot edit | One piece of equipment, its warranty, and the jobs done on it. Only owners and admins delete |
+| `/contractor-pay` | owner, admin | What contractors are owed for completed jobs, what is agreed for others, and what was paid, to mark as paid (`?contractor=` shows one) |
+| `/pay` | contractor | The same about themselves, to look at |
 | `/paperwork` | contractor | Their own license, insurance, and W-9 record, to look at and download |
 | `/reports/money`, `/reports/owed`, `/reports/jobs` | owner, admin | What was billed and paid, who owes money and how late it is, and how many jobs were added, completed, and cancelled |
 | `/reports/people`, `/reports/customers`, `/reports/quotes` | owner, admin | Who finished which jobs, which customers bring in the most, are new, or have gone quiet, and what became of quotes |
@@ -99,6 +101,7 @@ The value is fixed when the app is built.
 - `src/lib/job-problems.ts`: problems reported to the office from a job
 - `src/lib/job-report.ts` and `src/components/job-report-view.tsx`: what the customer sees of a completed job
 - `src/lib/job-costs.ts`: what a job cost
+- `src/lib/contractor-pay.ts` and `src/components/pay-tabs.tsx`: what contractors are owed and were paid
 - `src/lib/reports.ts`: the profit report and the wording of what it leaves out
 - `src/lib/days-off.ts`: when people are away, for the warning and the calendar
 - `src/lib/job-history.ts`: the wording of a job's history

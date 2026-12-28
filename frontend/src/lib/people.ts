@@ -114,7 +114,7 @@ export const KINDS: Record<Kind, KindInfo> = {
     ],
     canDeactivate: true,
     deleting:
-      'Any login and paperwork they have are deleted too, and their jobs keep no contractor. To keep them on past jobs, deactivate them instead. This cannot be undone.',
+      'Any login and paperwork they have are deleted too, and their jobs keep no contractor. To keep them on past jobs, deactivate them instead. Someone you still owe for a job cannot be deleted. This cannot be undone.',
   },
 };
 

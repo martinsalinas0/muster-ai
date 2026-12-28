@@ -6,9 +6,11 @@ import { Detail, None } from '@/components/detail';
 import { Problem, Waiting } from '@/components/gate';
 import { Button, Field, FormError, Select, linkClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { COST_KINDS, costKindNames, readCostForm, type JobCost, type JobCostList } from '@/lib/job-costs';
+import { setPaid } from '@/lib/contractor-pay';
+import { dayFromNow, formatDate } from '@/lib/invoices';
+import { COST_KINDS, costKindNames, readCostForm, type CostKind, type JobCost, type JobCostList } from '@/lib/job-costs';
 import { priceText } from '@/lib/job-form';
-import { formatMoney } from '@/lib/jobs';
+import { formatMoney, peopleOn, type CrewMember, type Job } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { useForm } from '@/lib/use-form';
 import { useLoad } from '@/lib/use-load';
@@ -16,17 +18,23 @@ import { useLoad } from '@/lib/use-load';
 const textButton = `cursor-pointer ${linkClass}`;
 
 /** What the job cost and what is left of its price. For owners and admins. */
-export function JobCosts({ jobId }: { jobId: string }) {
-  const path = `/jobs/${jobId}/costs`;
+export function JobCosts({ job }: { job: Job }) {
+  const path = `/jobs/${job.id}/costs`;
+  const contractors = peopleOn(job).filter(({ kind }) => kind === 'contractor');
   // A job has at most 100.
   const { data, error, reload } = useLoad<JobCostList>(`${path}?pageSize=100`);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<CostKind | null>(null);
   const [message, setMessage] = useState('');
 
   function changed(done: string) {
-    setAdding(false);
+    setAdding(null);
     setMessage(done);
     reload();
+  }
+
+  function start(kind: CostKind) {
+    setMessage('');
+    setAdding(kind);
   }
 
   return (
@@ -48,31 +56,33 @@ export function JobCosts({ jobId }: { jobId: string }) {
           {data.items.length > 0 && (
             <ul className="mt-5 border-t border-stone-300">
               {data.items.map((cost) => (
-                <Row key={cost.id} cost={cost} path={`${path}/${cost.id}`} onChanged={changed} />
+                <Row key={cost.id} cost={cost} path={`${path}/${cost.id}`} contractors={contractors} onChanged={changed} />
               ))}
             </ul>
           )}
           <div className="mt-4">
             {adding ? (
               <CostForm
+                startKind={adding}
+                contractors={contractors}
                 submitLabel="Add cost"
-                onCancel={() => setAdding(false)}
+                onCancel={() => setAdding(null)}
                 onSubmit={async (body) => {
                   await api.request('POST', path, body);
                   changed('Cost added');
                 }}
               />
             ) : (
-              <Button
-                kind="secondary"
-                inline
-                onClick={() => {
-                  setMessage('');
-                  setAdding(true);
-                }}
-              >
-                Add a cost
-              </Button>
+              <div className="flex flex-wrap gap-3">
+                <Button kind="secondary" inline onClick={() => start('part')}>
+                  Add a cost
+                </Button>
+                {contractors.length > 0 && (
+                  <Button kind="secondary" inline onClick={() => start('contractor')}>
+                    Add contractor pay
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         </>
@@ -101,13 +111,37 @@ function Totals({ totals: { priceCents, costCents, profitCents } }: Pick<JobCost
   );
 }
 
-function Row({ cost, path, onChanged }: { cost: JobCost; path: string; onChanged: (message: string) => void }) {
-  const [doing, setDoing] = useState<'edit' | 'delete' | null>(null);
+interface RowProps {
+  cost: JobCost;
+  path: string;
+  contractors: CrewMember[];
+  onChanged: (message: string) => void;
+}
+
+function Row({ cost, path, contractors, onChanged }: RowProps) {
+  const [doing, setDoing] = useState<'edit' | 'delete' | 'pay' | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const isPaid = cost.contractorId !== null && cost.paidOn !== null;
+
+  async function pay() {
+    setDoing('pay');
+    setProblem(null);
+    try {
+      await setPaid([cost.id], isPaid ? null : dayFromNow());
+      onChanged(isPaid ? 'Marked as not paid' : 'Marked as paid today');
+    } catch (err) {
+      setProblem(messageFor(err));
+    } finally {
+      setDoing(null);
+    }
+  }
+
   if (doing === 'edit') {
     return (
       <li className="border-b border-stone-300 py-4">
         <CostForm
           cost={cost}
+          contractors={contractors}
           submitLabel="Save cost"
           onCancel={() => setDoing(null)}
           onSubmit={async (body) => {
@@ -123,8 +157,18 @@ function Row({ cost, path, onChanged }: { cost: JobCost; path: string; onChanged
     <li className="space-y-2 border-b border-stone-300 py-3">
       <div className="flex items-baseline justify-between gap-4">
         <span className="min-w-0 break-words">
-          <span className="font-semibold">{cost.description ?? costKindNames[cost.kind]}</span>
-          {cost.description && <span className="block text-stone-600">{costKindNames[cost.kind]}</span>}
+          <span className="font-semibold">{cost.contractorName ?? cost.description ?? costKindNames[cost.kind]}</span>
+          {(cost.contractorName || cost.description) && (
+            <span className="block text-stone-600">
+              {costKindNames[cost.kind]}
+              {cost.contractorName && cost.description && `, ${cost.description}`}
+            </span>
+          )}
+          {cost.contractorId && (
+            <span className={`block font-semibold ${isPaid ? 'text-green-800' : 'text-orange-800'}`}>
+              {cost.paidOn ? `Paid ${formatDate(cost.paidOn)}` : 'Not paid yet'}
+            </span>
+          )}
         </span>
         <span className="text-lg font-semibold tabular-nums">{formatMoney(cost.amountCents)}</span>
       </div>
@@ -140,27 +184,46 @@ function Row({ cost, path, onChanged }: { cost: JobCost; path: string; onChanged
         />
       ) : (
         <p className="flex flex-wrap gap-x-5 gap-y-1">
-          <button type="button" className={textButton} onClick={() => setDoing('edit')}>
-            Edit
-          </button>
-          <button type="button" className={textButton} onClick={() => setDoing('delete')}>
-            Delete
-          </button>
+          {cost.contractorId && (
+            <button type="button" className={textButton} disabled={doing === 'pay'} onClick={pay}>
+              {isPaid ? 'Mark as not paid' : 'Mark as paid'}
+            </button>
+          )}
+          {!isPaid && (
+            <>
+              <button type="button" className={textButton} onClick={() => setDoing('edit')}>
+                Edit
+              </button>
+              <button type="button" className={textButton} onClick={() => setDoing('delete')}>
+                Delete
+              </button>
+            </>
+          )}
           <span className="text-stone-600">{cost.updatedByName}</span>
         </p>
       )}
+      <FormError>{problem}</FormError>
     </li>
   );
 }
 
 interface FormProps {
   cost?: JobCost;
+  startKind?: CostKind;
+  /** Those on the job, who can be owed for it. */
+  contractors: CrewMember[];
   submitLabel: string;
   onSubmit: (body: Record<string, unknown>) => Promise<void>;
   onCancel: () => void;
 }
 
-function CostForm({ cost, submitLabel, onSubmit, onCancel }: FormProps) {
+function CostForm({ cost, startKind = 'part', contractors, submitLabel, onSubmit, onCancel }: FormProps) {
+  const [kind, setKind] = useState(cost?.kind ?? startKind);
+  // Someone taken off the job since then can still be owed for it.
+  const choices =
+    cost?.contractorId && !contractors.some(({ id }) => id === cost.contractorId)
+      ? [...contractors, { id: cost.contractorId, name: cost.contractorName ?? 'Unknown' }]
+      : contractors;
   const form = useForm(async (values) => {
     const read = readCostForm(values, cost);
     if ('errors' in read) throw new ApiError(0, 'VALIDATION_ERROR', 'Invalid form', read.errors);
@@ -169,7 +232,7 @@ function CostForm({ cost, submitLabel, onSubmit, onCancel }: FormProps) {
   return (
     <form method="post" aria-label={submitLabel} onSubmit={form.onSubmit} className="space-y-4 rounded-sm border-2 border-stone-300 p-4">
       <div className="grid items-start gap-4 sm:grid-cols-[10rem_minmax(0,1fr)_9rem]">
-        <Select label="Kind" name="kind" defaultValue={cost?.kind ?? 'part'} error={form.fields.kind}>
+        <Select label="Kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value as CostKind)} error={form.fields.kind}>
           {COST_KINDS.map((kind) => (
             <option key={kind} value={kind}>
               {costKindNames[kind]}
@@ -194,6 +257,22 @@ function CostForm({ cost, submitLabel, onSubmit, onCancel }: FormProps) {
           error={form.fields.amountCents}
         />
       </div>
+      {kind === 'contractor' && choices.length > 0 && (
+        <Select
+          label="Who gets it"
+          name="contractorId"
+          defaultValue={cost ? (cost.contractorId ?? '') : choices[0]!.id}
+          hint="They see the amount in their login, and it is on Contractor pay until you mark it as paid."
+          error={form.fields.contractorId}
+        >
+          <option value="">Nobody, it is only a cost</option>
+          {choices.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </Select>
+      )}
       <FormError>{form.message}</FormError>
       <div className="flex flex-wrap gap-3">
         <Button inline pending={form.pending}>

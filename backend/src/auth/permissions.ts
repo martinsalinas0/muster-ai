@@ -42,6 +42,10 @@ const PERMISSIONS = {
   'contractor_papers:read': { owner: 'all', admin: 'all', contractor: 'own' },
   'contractor_papers:manage': { owner: 'all', admin: 'all' },
 
+  // What contractors are owed and were paid for jobs. "own" is the contractor's own, to look at.
+  'contractor_pay:read': { owner: 'all', admin: 'all', contractor: 'own' },
+  'contractor_pay:manage': { owner: 'all', admin: 'all' },
+
   // When employees and contractors are away. Never why.
   'days_off:read': { owner: 'all', admin: 'all', employee: 'all' },
   'days_off:manage': { owner: 'all', admin: 'all' },

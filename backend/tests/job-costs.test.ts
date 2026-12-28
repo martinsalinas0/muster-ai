@@ -40,6 +40,7 @@ describe('job costs', () => {
     expect(first.status).toBe(201);
     expect(first.body.data).toEqual({
       id: expect.any(String), kind: 'part', description: 'Breaker', amountCents: 1500, updatedByName: 'cost-a Owner',
+      contractorId: null, contractorName: null, paidOn: null,
       createdAt: expect.any(String), updatedAt: expect.any(String),
     });
     await add(admin, job, { kind: 'contractor', description: '', amountCents: 60_000 });

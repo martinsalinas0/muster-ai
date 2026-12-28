@@ -8,6 +8,7 @@ import { hashPassword } from '../../lib/passwords.ts';
 import { paperKey, removeFiles } from '../../lib/photo-storage.ts';
 import { insertUser, revokeAllUserRefreshTokens } from '../auth/auth.repo.ts';
 import { deleteUser, isUniqueViolation, lockPerson, renameUser } from '../users/users.repo.ts';
+import { isOwed } from '../contractor-pay/contractor-pay.repo.ts';
 import { remove as removePapers } from '../papers/papers.repo.ts';
 import * as repo from './contractors.repo.ts';
 import type { CreateContractorInput, ListContractorsInput, UpdateContractorInput } from './contractors.schemas.ts';
@@ -101,11 +102,14 @@ export async function update(auth: AuthContext, id: string, input: UpdateContrac
   }
 }
 
-/** Deletes a contractor and its login. Their jobs keep no contractor. */
+/** Deletes a contractor and its login. Their jobs keep no contractor. Refused while they are still owed money. */
 export async function remove(auth: AuthContext, id: string) {
   const files = await withTransaction(async (client) => {
     // Held first, so no paper is added in between.
     if (!(await lockPerson(client, auth.companyId, 'contractors', id))) throw notFound('Contractor');
+    if (await isOwed(client, auth.companyId, id)) {
+      throw conflict('This contractor still has unpaid pay. Mark it as paid, or delete it on the job, first');
+    }
     const papers = await removePapers(client, auth.companyId, id, null);
     const deleted = await repo.remove(client, auth.companyId, id);
     if (!deleted) throw notFound('Contractor');

@@ -125,7 +125,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /contractors/:id | Get a contractor |
 | POST | /contractors/:id/login | Give a login to a contractor who has none (`email`, `password`) |
 | PATCH | /contractors/:id | Update a contractor, including `isActive` |
-| DELETE | /contractors/:id | Delete a contractor and their login; their jobs keep no contractor |
+| DELETE | /contractors/:id | Delete a contractor and their login; their jobs keep no contractor; 409 while they are owed pay |
 | GET | /contractors/:contractorId/papers | List a contractor's licenses, insurance, and W-9 (`page`, `pageSize`) |
 | POST | /contractors/:contractorId/papers | Add one: `kind` `license` or `insurance` with `number`, `issuer`, `expiresOn`, or `kind` `w9` with only `receivedOn`; 409 for a second W-9 |
 | PATCH | /contractors/:contractorId/papers/:paperId | Change any of these but its `kind` |
@@ -135,16 +135,19 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | DELETE | /contractors/:contractorId/papers/:paperId/file | Delete only the copy |
 | GET | /my/papers, /my/papers/:paperId/file | The same for the contractor who is logged in, to look at |
 | GET | /exports/:kind | A CSV file, not JSON: `invoices`, `invoice-lines`, or `payments` (`from` and `to`, both included, at most two years), or `customers` |
+| GET | /contractor-pay | What contractors are owed or were paid: `state` is `owed` (completed jobs), `upcoming` (other jobs), or `paid`, with `totalCents` over all pages (`page`, `pageSize`, `contractorId`, and `from` and `to` for the day it was paid) |
+| PUT | /contractor-pay/paid | Mark several as paid on a day, or as not paid (`ids`, `paidOn` or null); 422 and no change unless all name a contractor, 409 if any was already paid |
+| GET | /my/pay | The same list for the contractor who is logged in, without the customer or the description |
 | GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `equipmentId`, `placeId`, `view`, `timeZone`, `scheduledFrom`, `scheduledTo`, `day`); with any of these dates, only scheduled jobs, earliest first |
 | POST | /jobs | Create a job (`customerId`, `title` required); `placeId` is one of the customer's places, whose address it gets unless `serviceAddress` is sent; `workRequestId` answers a work request with it, and `checklistId` copies a saved checklist onto it |
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
-| DELETE | /jobs/:id | Delete a job with its notes, photos, and checklist |
+| DELETE | /jobs/:id | Delete a job with its notes, photos, and checklist; 409 once a contractor was paid for it |
 | GET | /jobs/:id/history | Who changed what on the job, newest first (`page`, `pageSize`): `byName`, `action` (`created`, `repeated`, `changed`, `emailed`), and `changes` with `field`, `from`, `to` |
 | GET | /jobs/:jobId/costs | What the job cost (`page`, `pageSize`), with `totals`: `priceCents`, `costCents`, and `profitCents` over all pages |
-| POST | /jobs/:jobId/costs | Add a cost: `kind` (`part`, `contractor`, `other`), `amountCents`, and optional `description`; 409 above 100 |
-| PATCH | /jobs/:jobId/costs/:costId | Change one |
-| DELETE | /jobs/:jobId/costs/:costId | Delete one |
+| POST | /jobs/:jobId/costs | Add a cost: `kind` (`part`, `contractor`, `other`), `amountCents`, and optional `description`; a `contractor` cost with a `contractorId` on the job is what that contractor is owed; 409 above 100 |
+| PATCH | /jobs/:jobId/costs/:costId | Change one; 409 once the contractor was paid |
+| DELETE | /jobs/:jobId/costs/:costId | Delete one; 409 once the contractor was paid |
 | GET | /reports/money | What was billed, by invoice date, and received, by the day it came in, between `from` and `to`: `totals`, `months`, and payment `methods` |
 | GET | /reports/owed | What is owed today in `timeZone`: `totals`, `ages` by how many days late, and the 50 `customers` who owe the most with their unpaid invoices |
 | GET | /reports/jobs | Jobs added, completed, and cancelled between `from` and `to` in `timeZone`: `totals` with `averageDays` from added to completed, and `months` |
@@ -299,6 +302,8 @@ order is plain from what it lists: saved lists by name, steps in order, days off
 | Contractors: create, update, delete | yes | yes | no | no | no |
 | Contractor paperwork: read | all | all | only what expires and when | own | no |
 | Contractor paperwork: add, change, delete | yes | yes | no | no | no |
+| Contractor pay: see | yes | yes | no | own | no |
+| Contractor pay: mark as paid | yes | yes | no | no | no |
 | Export files for the accountant | yes | yes | no | no | no |
 | Jobs: read | all | all | all | assigned jobs | own jobs |
 | Jobs: create, update | yes | yes | yes | no | no |
@@ -428,6 +433,11 @@ was. Jobs from before the history existed start with an empty one.
 A job's profit is its price minus its costs, whether or not it was invoiced. It is `null`
 without a price. Employees' pay is not in it. Costs are left out of the history, which
 employees read, and are not copied to the next visit of a repeating job.
+
+What a contractor is owed for a job is a cost of that job with a `contractorId`, so profit counts it once.
+It is owed once the job is completed, until owners or admins mark it as paid. No money moves. The contractor
+sees the amount in `/my/pay`, but not the cost's `description`, and still sees it after being taken off the job
+(`jobId` is then null). A paid one is locked until it is marked as not paid.
 
 The profit report counts jobs by the day they were completed. Jobs without a price are left
 out of its sums and counted in `withoutPrice`; `withoutCosts` counts those with a price but

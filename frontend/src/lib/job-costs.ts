@@ -12,6 +12,11 @@ export interface JobCost {
   kind: CostKind;
   description: string | null;
   amountCents: number;
+  /** Who is owed it. Null for a cost that is nobody's pay. */
+  contractorId: string | null;
+  contractorName: string | null;
+  /** The day they were paid. */
+  paidOn: string | null;
   updatedByName: string;
   createdAt: string;
   updatedAt: string;
@@ -30,7 +35,13 @@ export function readCostForm(
   const amount = parsePrice(values.amountCents ?? '');
   if ('error' in amount) return { errors: { amountCents: amount.error } };
   if (!amount.cents) return { errors: { amountCents: 'Enter an amount like 149.99' } };
-  const all = { kind: values.kind, description: values.description?.trim() || null, amountCents: amount.cents };
+  const all: Partial<Pick<JobCost, 'description' | 'amountCents' | 'contractorId'>> & { kind: string | undefined } = {
+    kind: values.kind,
+    description: values.description?.trim() || null,
+    amountCents: amount.cents,
+    // The API takes the contractor off when it becomes another kind of cost.
+    ...(values.kind === 'contractor' && { contractorId: values.contractorId || null }),
+  };
   if (!before) return { body: all };
   return { body: Object.fromEntries(Object.entries(all).filter(([name, value]) => value !== before[name as keyof typeof all])) };
 }

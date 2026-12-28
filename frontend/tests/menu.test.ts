@@ -18,13 +18,13 @@ function at(address: string) {
 
 describe('what each role gets', () => {
   it.each(['owner', 'admin'] as const)('shows an %s everything', (role) => {
-    expect(staffMenu(as(role)).map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Route', 'Requests', 'Jobs', 'Shopping list', 'Checklists', 'Quotes', 'Invoices', 'Price list', 'Reports', 'Export', 'People']);
+    expect(staffMenu(as(role)).map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Route', 'Requests', 'Jobs', 'Shopping list', 'Checklists', 'Quotes', 'Invoices', 'Contractor pay', 'Price list', 'Reports', 'Export', 'People']);
   });
 
   it('shows an employee no requests, checklists, quotes, invoices, reports, or export', () => {
     const employee = staffMenu(as('employee'));
     expect(employee.map(({ label }) => label)).toEqual(['Home', 'Calendar', 'Route', 'Jobs', 'Shopping list', 'People']);
-    expect(JSON.stringify(employee)).not.toMatch(/requests|checklists|quotes|invoices|price-list|reports|export/);
+    expect(JSON.stringify(employee)).not.toMatch(/requests|checklists|quotes|invoices|contractor-pay|price-list|reports|export/);
   });
 
   it('shows company requests only to whoever runs Muster', () => {
@@ -68,6 +68,7 @@ describe('what is highlighted', () => {
     ['/jobs/some-id', 'Jobs', undefined],
     ['/jobs/some-id?status=new', 'Jobs', undefined],
     ['/invoices?status=overdue', 'Invoices', 'Past due'],
+    ['/contractor-pay?state=paid', 'Contractor pay', undefined],
     ['/shopping?when=next', 'Shopping list', undefined],
     ['/checklists', 'Checklists', undefined],
     ['/reports/owed', 'Reports', 'Who owes you'],

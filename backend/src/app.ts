@@ -11,6 +11,7 @@ import { companyRequestsRouter } from './modules/company-requests/company-reques
 import { customersRouter } from './modules/customers/customers.routes.ts';
 import { customerAccessRouter } from './modules/customer-access/customer-access.routes.ts';
 import { employeesRouter } from './modules/employees/employees.routes.ts';
+import { contractorPayRouter, myPayRouter } from './modules/contractor-pay/contractor-pay.routes.ts';
 import { contractorsRouter } from './modules/contractors/contractors.routes.ts';
 import { jobsRouter } from './modules/jobs/jobs.routes.ts';
 import { daysOffRouter } from './modules/days-off/days-off.routes.ts';
@@ -81,6 +82,8 @@ export function createApp(options: AppOptions = {}) {
   app.use('/price-list', priceListRouter);
   app.use('/checklists', checklistsRouter);
   app.use('/equipment', equipmentRouter);
+  app.use('/contractor-pay', contractorPayRouter);
+  app.use('/my/pay', myPayRouter);
   app.use('/my/papers', myPapersRouter);
   app.use('/my/places', myPlacesRouter);
   app.use('/exports', exportsRouter);

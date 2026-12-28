@@ -14,7 +14,7 @@ export interface MenuLink {
 }
 
 export interface Category extends MenuLink {
-  id: 'home' | 'calendar' | 'route' | 'requests' | 'jobs' | 'shopping' | 'checklists' | 'quotes' | 'invoices' | 'prices' | 'reports' | 'export' | 'people' | 'companies';
+  id: 'home' | 'calendar' | 'route' | 'requests' | 'jobs' | 'shopping' | 'checklists' | 'quotes' | 'invoices' | 'pay' | 'prices' | 'reports' | 'export' | 'people' | 'companies';
   /** Empty when the category is a plain link. */
   links: MenuLink[];
   /** The links show one list by status, instead of each being its own section. */
@@ -67,6 +67,7 @@ export function staffMenu(user: User): Category[] {
         ...INVOICE_STATUSES.map((status) => ({ href: invoicesHref({ status }), label: invoiceStatusNames[status] })),
       ],
     },
+    { id: 'pay', label: 'Contractor pay', href: '/contractor-pay', links: [] },
     {
       id: 'prices',
       label: 'Price list',

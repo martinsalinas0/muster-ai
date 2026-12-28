@@ -12,6 +12,7 @@ import { PhoneLink } from '@/components/phone-link';
 import { Button, FormError, buttonClass, linkClass } from '@/components/ui';
 import { WithRecord } from '@/components/with-record';
 import { api } from '@/lib/api';
+import { payHref } from '@/lib/contractor-pay';
 import { formatDay } from '@/lib/jobs';
 import { messageFor } from '@/lib/messages';
 import { KINDS, addressOf, canManage, otherName, type Kind, type Person } from '@/lib/people';
@@ -99,6 +100,18 @@ function Details({ kind, loaded }: { kind: Kind; loaded: Person }) {
               personId={person.id}
               canChange={isManager(user)}
             />
+          )}
+          {kind === 'contractors' && isManager(user) && (
+            <section aria-labelledby="pay" className="mt-8">
+              <h2 id="pay" className="text-2xl">
+                Pay
+              </h2>
+              <p className="mt-1">
+                <Link href={payHref('/contractor-pay', 'owed', person.id)} className={linkClass}>
+                  What you owe them and have paid
+                </Link>
+              </p>
+            </section>
           )}
           {kind === 'contractors' && isManager(user) && <ContractorPapers contractor={person} />}
           {kind === 'customers' && person.addressLine1 !== undefined && (

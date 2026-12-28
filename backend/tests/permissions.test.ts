@@ -46,6 +46,8 @@ const EXPECTED: Record<Permission, Record<Role, 'all' | 'own' | null>> = {
   'job_photos:attach': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'contractor_papers:read': { owner: 'all', admin: 'all', employee: null, contractor: 'own', customer: null },
   'contractor_papers:manage': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
+  'contractor_pay:read': { owner: 'all', admin: 'all', employee: null, contractor: 'own', customer: null },
+  'contractor_pay:manage': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'days_off:read': { owner: 'all', admin: 'all', employee: 'all', contractor: null, customer: null },
   'days_off:manage': { owner: 'all', admin: 'all', employee: null, contractor: null, customer: null },
   'routes:read': { owner: 'all', admin: 'all', employee: 'all', contractor: 'own', customer: null },
