@@ -77,6 +77,9 @@ export interface Job {
   repeat: Repeat | null;
   /** The visit after this one, once this one is over. */
   nextJobId: string | null;
+  /** The earlier job that this return visit puts right. */
+  callbackOfId: string | null;
+  callbackOfTitle: string | null;
   /** When the customer was last emailed about the visit, and the times that email gave. */
   visitEmailedAt: string | null;
   visitEmailedStart: string | null;
@@ -115,6 +118,8 @@ type StaffField =
   | 'place'
   | 'repeat'
   | 'nextJobId'
+  | 'callbackOfId'
+  | 'callbackOfTitle'
   | 'visitEmailedAt'
   | 'visitEmailedStart'
   | 'visitEmailedEnd'

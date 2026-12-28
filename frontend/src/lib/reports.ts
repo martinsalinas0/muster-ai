@@ -94,7 +94,7 @@ export interface JobsReport {
 }
 
 /** The address of a report whose days depend on the time zone. */
-export const reportPath = (report: 'jobs' | 'people' | 'customers' | 'quotes', range: Range, timeZone = here()) =>
+export const reportPath = (report: 'jobs' | 'people' | 'customers' | 'quotes' | 'callbacks', range: Range, timeZone = here()) =>
   `/reports/${report}?${new URLSearchParams({ ...range, timeZone })}`;
 
 export interface Worker {
@@ -109,6 +109,31 @@ export interface PeopleReport {
   /** Only those with a job. The busiest first. */
   employees: Worker[];
   contractors: Worker[];
+}
+
+/** Finished jobs, and how many of them had to be put right. */
+export interface CalledBack {
+  jobs: number;
+  calledBack: number;
+}
+
+export interface CallbacksReport {
+  totals: CalledBack & { callbacks: number; priceCents: number; costCents: number };
+  months: (CalledBack & { month: string })[];
+  /** Only those with a callback, the most first. */
+  employees: (CalledBack & { id: string; name: string })[];
+  contractors: (CalledBack & { id: string; name: string })[];
+  /** At most 50, the latest first. */
+  jobs: { id: string; title: string; customerName: string; completedAt: string; callbacks: number; costCents: number }[];
+}
+
+export const calledBackText = ({ jobs, calledBack }: CalledBack) => `${calledBack} of ${jobsText(jobs)} needed a callback`;
+
+/** Never rounded to nothing, or to all, when it is not. */
+export function shareText({ jobs, calledBack }: CalledBack): string {
+  if (jobs === 0 || calledBack === 0) return '0%';
+  if (calledBack === jobs) return '100%';
+  return `${Math.min(99, Math.max(1, Math.round((calledBack / jobs) * 100)))}%`;
 }
 
 export interface CustomersReport {

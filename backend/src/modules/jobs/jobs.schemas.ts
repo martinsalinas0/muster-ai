@@ -43,6 +43,8 @@ const optionalFields = {
   scheduledEnd: timestamp.nullable().optional(),
   /** One of the customer's places. Without a serviceAddress, the job gets its address. */
   placeId: reference.nullable().optional(),
+  /** The customer's earlier job that this one puts right. */
+  callbackOfId: reference.nullable().optional(),
   serviceAddress: optionalText(MAX_JOB_ADDRESS),
   // The column is a 32-bit integer.
   amountCents: z.number().int().min(0).max(2_147_483_647).nullable().optional(),
@@ -97,6 +99,8 @@ export const listJobsSchema = z.strictObject({
   contractorId: reference.optional(),
   assignedEmployeeId: reference.optional(),
   placeId: reference.optional(),
+  /** The return visits for one job. Staff only. */
+  callbackOfId: reference.optional(),
   /** The jobs done on one piece of equipment. */
   equipmentId: reference.optional(),
   /** A list the dashboard counts, such as late jobs. Days and months begin in the time zone. */

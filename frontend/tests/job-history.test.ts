@@ -14,6 +14,8 @@ describe('a job history in words', () => {
     expect(changed('repeat', null, { every: 3, unit: 'month', timeZone: 'UTC' })).toBe('Repeats set to every 3 months');
     expect(changed('description', null, null)).toBe('Description changed');
     expect(changed('place', null, 'Oak St duplex')).toBe('Place set to Oak St duplex');
+    expect(changed('callbackOf', null, 'Leak')).toBe('Marked as a callback for "Leak"');
+    expect(changed('callbackOf', 'Leak', null)).toBe('No longer a callback (was for "Leak")');
     expect(changed('later', 1, 2)).toBe('Changed something else');
   });
 

@@ -10,7 +10,7 @@ import { Button, Checkbox, Field, FormError, Select, TextArea, buttonClass, link
 import { ApiError, api } from '@/lib/api';
 import { calendarHref, type Slot } from '@/lib/calendar';
 import { loadSteps, untickedText } from '@/lib/checklists';
-import { LATEST_TIME, jobValues, readJobForm, repeatChoices, type JobBody } from '@/lib/job-form';
+import { LATEST_TIME, callbackValues, jobValues, readJobForm, repeatChoices, type JobBody } from '@/lib/job-form';
 import { NO_WARNINGS, bookingOf, findWarnings, hasWarnings } from '@/lib/job-warnings';
 import { JOB_STATUSES, isOver, statusNames, type Job, type JobStatus } from '@/lib/jobs';
 import { canAdd, type Person } from '@/lib/people';
@@ -19,6 +19,7 @@ import { useSession } from '@/lib/session';
 import { useForm } from '@/lib/use-form';
 import { emailCustomer, emailProblem } from '@/lib/visits';
 import { customerOf, jobFrom, newPlaceFrom, type WorkRequest } from '@/lib/work-requests';
+import { CallbackSelect } from './callback-select';
 import { AddCustomer } from './add-customer';
 import { ChecklistSelect } from './checklist-select';
 import { CrewPicker } from './crew-picker';
@@ -36,10 +37,12 @@ interface Props {
   /** Who a new job is for, when it was started from their page. */
   startCustomer?: Person;
   startPlaceId?: string;
+  /** The job to put right, for a new callback. */
+  callbackFor?: Job;
 }
 
 /** Creates a job, perhaps at a time picked on the calendar or from a work request, or edits the given one. */
-export function JobForm({ job, slot, request, startCustomer, startPlaceId = '' }: Props) {
+export function JobForm({ job, slot, request, startCustomer, startPlaceId = '', callbackFor }: Props) {
   const router = useRouter();
   const { state } = useSession();
   const element = useRef<HTMLFormElement>(null);
@@ -49,17 +52,22 @@ export function JobForm({ job, slot, request, startCustomer, startPlaceId = '' }
       ...jobValues(job),
       ...(slot && { ...slot, status: 'scheduled' }),
       ...(asked && { title: asked.title, description: asked.description ?? '', serviceAddress: asked.serviceAddress ?? '' }),
-      placeId: job?.placeId ?? request?.placeId ?? startPlaceId,
+      ...(callbackFor && callbackValues(callbackFor)),
+      placeId: job?.placeId ?? callbackFor?.placeId ?? request?.placeId ?? startPlaceId,
     };
   });
-  const [customer, setCustomer] = useState(() => (request ? customerOf(request) : (startCustomer ?? person(job?.customerId, job?.customerName))));
+  const [customer, setCustomer] = useState(() => (request ? customerOf(request) : (startCustomer ?? person((job ?? callbackFor)?.customerId, (job ?? callbackFor)?.customerName))));
   const [employee, setEmployee] = useState(() => person(job?.assignedEmployeeId, job?.assignedEmployeeName));
   const [contractor, setContractor] = useState(() => person(job?.contractorId, job?.contractorName));
   const [crew, setCrew] = useState(job?.crew ?? []);
   const [address, setAddress] = useState(initial.serviceAddress);
   const [placeId, setPlaceId] = useState(initial.placeId);
+  const [callback, setCallback] = useState(() => {
+    if (callbackFor) return { id: callbackFor.id, title: callbackFor.title };
+    return job?.callbackOfId ? { id: job.callbackOfId, title: job.callbackOfTitle ?? 'Unknown' } : null;
+  });
   // Whether the place still has to be guessed. A job being edited has said where it is.
-  const [guessPlace, setGuessPlace] = useState(!job);
+  const [guessPlace, setGuessPlace] = useState(!job && !callbackFor);
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   // Stays true while the next page opens, so a job is not created twice.
@@ -122,6 +130,7 @@ export function JobForm({ job, slot, request, startCustomer, startPlaceId = '' }
     setCustomer(next);
     setPhotoIds([]);
     if (next?.id === customer?.id) return;
+    setCallback(null);
     // The old customer's place goes, with its address.
     if (placeId) setAddress('');
     setPlaceId('');
@@ -130,7 +139,7 @@ export function JobForm({ job, slot, request, startCustomer, startPlaceId = '' }
 
   return (
     <div className="max-w-3xl">
-      <h1 className="text-4xl">{job ? 'Edit job' : 'New job'}</h1>
+      <h1 className="text-4xl">{job ? 'Edit job' : callbackFor ? 'New callback' : 'New job'}</h1>
       <p className="mt-2 mb-6 text-stone-600">Only the title and the customer are required.</p>
       <form ref={element} method="post" onSubmit={form.onSubmit} className="space-y-5">
         <Field
@@ -273,6 +282,16 @@ export function JobForm({ job, slot, request, startCustomer, startPlaceId = '' }
           hint="The customer and the contractor can see this. Use notes for anything internal."
           error={form.fields.description}
         />
+        {customer && (
+          <CallbackSelect
+            key={`callback-${customer.id}`}
+            customerId={customer.id}
+            jobId={job?.id}
+            chosen={callback}
+            onChange={setCallback}
+            error={form.fields.callbackOfId}
+          />
+        )}
         {!job && <ChecklistSelect error={form.fields.checklistId} />}
         {!job && customer && state.status === 'user' && isManager(state.user) && (
           <ProfilePhotoChoice key={customer.id} customerId={customer.id} chosen={photoIds} onChange={setPhotoIds} />
@@ -304,7 +323,7 @@ export function JobForm({ job, slot, request, startCustomer, startPlaceId = '' }
           <Button pending={form.pending || saved}>
             {hasWarnings(warnings) || unticked ? 'Save anyway' : job ? 'Save changes' : 'Create job'}
           </Button>
-          <Link href={job ? `/jobs/${job.id}` : request ? `/requests/${request.id}` : startCustomer ? `/customers/${startCustomer.id}` : slot ? calendarHref({ date: slot.scheduledStart.slice(0, 10) }) : '/jobs'} className={buttonClass('secondary')}>
+          <Link href={job ? `/jobs/${job.id}` : callbackFor ? `/jobs/${callbackFor.id}` : request ? `/requests/${request.id}` : startCustomer ? `/customers/${startCustomer.id}` : slot ? calendarHref({ date: slot.scheduledStart.slice(0, 10) }) : '/jobs'} className={buttonClass('secondary')}>
             Cancel
           </Link>
         </div>

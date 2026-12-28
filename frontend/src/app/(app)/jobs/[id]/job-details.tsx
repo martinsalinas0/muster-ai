@@ -12,6 +12,7 @@ import { placeName } from '@/lib/places';
 import { formatDay, formatMoney, formatSchedule, formatTime, repeatText, type Job } from '@/lib/jobs';
 import type { Kind } from '@/lib/people';
 import { WithJob } from '../with-job';
+import { JobCallbacks } from './job-callbacks';
 import { JobChecklist } from './job-checklist';
 import { JobCosts } from './job-costs';
 import { JobEquipment } from './job-equipment';
@@ -107,6 +108,13 @@ function Details({ loaded }: { loaded: Job }) {
             )}
           </Detail>
         )}
+        {job.callbackOfId && (
+          <Detail label="Callback for">
+            <Link href={`/jobs/${job.callbackOfId}`} className={linkClass}>
+              {job.callbackOfTitle ?? 'An earlier job'}
+            </Link>
+          </Detail>
+        )}
         <Detail label="Created">{formatDay(job.createdAt)}</Detail>
         {job.completedAt && <Detail label="Completed">{formatDay(job.completedAt)}</Detail>}
       </dl>
@@ -114,6 +122,7 @@ function Details({ loaded }: { loaded: Job }) {
       <p className="mt-2 max-w-prose text-lg break-words whitespace-pre-line">
         {job.description ?? <span className="text-stone-600">None</span>}
       </p>
+      <JobCallbacks key={`callbacks ${job.status}`} job={job} />
       <JobChecklist jobId={job.id} canChange />
       <JobSupplies jobId={job.id} />
       <JobEquipment jobId={job.id} customerId={job.customerId} placeId={job.placeId} />

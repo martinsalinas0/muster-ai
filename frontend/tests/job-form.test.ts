@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromLocalInput, jobValues, lengthBetween, moveEnd, readQuickEdit, parsePrice, priceText, readJobForm, repeatChoices, toLocalInput } from '../src/lib/job-form';
+import { callbackValues, fromLocalInput, jobValues, lengthBetween, moveEnd, readQuickEdit, parsePrice, priceText, readJobForm, repeatChoices, toLocalInput } from '../src/lib/job-form';
 import type { Job } from '../src/lib/jobs';
 
 const job: Job = {
@@ -23,6 +23,8 @@ const job: Job = {
   completedAt: null,
   repeat: null,
   nextJobId: null,
+  callbackOfId: null,
+  callbackOfTitle: null,
   visitEmailedAt: null,
   visitEmailedStart: null,
   visitEmailedEnd: null,
@@ -34,6 +36,23 @@ const job: Job = {
 
 const edit = (changes: Partial<Record<string, string>>) =>
   readJobForm({ ...jobValues(job), ...changes } as Record<string, string>, job);
+
+describe('a callback', () => {
+  it('starts from the first job, and is free', () => {
+    const typed = { ...jobValues(), ...callbackValues(job), customerId: 'customer' };
+    expect(readJobForm(typed)).toMatchObject({
+      body: { title: 'Return visit: Leak', serviceAddress: '1 Main St', amountCents: 0, callbackOfId: 'job', description: null, status: 'new' },
+    });
+    expect(callbackValues({ ...job, title: 'x'.repeat(200) }).title).toHaveLength(200);
+  });
+
+  it('is only sent when it changed', () => {
+    const visit = { ...job, callbackOfId: 'first', callbackOfTitle: 'Leak' };
+    expect(readJobForm(jobValues(visit), visit)).toEqual({ body: {} });
+    expect(readJobForm({ ...jobValues(visit), callbackOfId: '' }, visit)).toEqual({ body: { callbackOfId: null } });
+    expect(readQuickEdit({ assignedEmployeeId: 'e' }, visit)).toEqual({ body: { assignedEmployeeId: 'e' } });
+  });
+});
 
 describe('assigning and scheduling on the job page', () => {
   it('sends only what changed', () => {
@@ -139,6 +158,7 @@ describe('a new job', () => {
         description: null,
         status: 'new',
         repeat: null,
+        callbackOfId: null,
       },
     });
   });

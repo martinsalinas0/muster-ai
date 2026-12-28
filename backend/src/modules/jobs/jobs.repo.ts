@@ -30,6 +30,8 @@ interface JobRow {
   repeat_unit: Repeat['unit'] | null;
   repeat_time_zone: string | null;
   next_job_id: string | null;
+  callback_of: string | null;
+  callback_of_title: string | null;
   visit_emailed_at: Date | null;
   visit_emailed_start: Date | null;
   visit_emailed_end: Date | null;
@@ -69,6 +71,9 @@ export interface Job {
   repeat: Repeat | null;
   /** The visit after this one, once this one is over. */
   nextJobId: string | null;
+  /** The earlier job that this return visit puts right. */
+  callbackOfId: string | null;
+  callbackOfTitle: string | null;
   /** When the customer was last emailed about the visit, and the times that email gave. */
   visitEmailedAt: Date | null;
   visitEmailedStart: Date | null;
@@ -82,14 +87,15 @@ export interface Job {
 
 const COLUMNS = `id, customer_id, contractor_id, assigned_employee_id, title, description, status,
   scheduled_start, scheduled_end, service_address, amount_cents, completed_at, place_id,
-  repeat_every, repeat_unit, repeat_time_zone, next_job_id,
+  repeat_every, repeat_unit, repeat_time_zone, next_job_id, callback_of,
   visit_emailed_at, visit_emailed_start, visit_emailed_end, on_the_way_emailed_at, report_emailed_at, created_at, updated_at,
   (SELECT COALESCE(json_agg(json_build_object('kind', CASE WHEN w.employee_id IS NULL THEN 'contractor' ELSE 'employee' END,
       'id', COALESCE(w.employee_id, w.contractor_id)) ORDER BY w.position), '[]')
    FROM job_crew w WHERE w.company_id = jobs.company_id AND w.job_id = jobs.id) AS crew,
   (SELECT json_build_object('label', ${placeLabel('p')}, 'isMain', p.is_main,
       'contactName', p.contact_name, 'contactPhone', p.contact_phone, 'entryNote', p.entry_note)
-   FROM customer_places p WHERE p.company_id = jobs.company_id AND p.id = jobs.place_id) AS place`;
+   FROM customer_places p WHERE p.company_id = jobs.company_id AND p.id = jobs.place_id) AS place,
+  (SELECT o.title FROM jobs o WHERE o.company_id = jobs.company_id AND o.id = jobs.callback_of) AS callback_of_title`;
 
 const UPDATABLE: Record<string, string> = {
   customerId: 'customer_id',
@@ -101,6 +107,7 @@ const UPDATABLE: Record<string, string> = {
   scheduledStart: 'scheduled_start',
   scheduledEnd: 'scheduled_end',
   placeId: 'place_id',
+  callbackOfId: 'callback_of',
   serviceAddress: 'service_address',
   amountCents: 'amount_cents',
   completedAt: 'completed_at',
@@ -127,6 +134,7 @@ export const REFERENCE_CONSTRAINTS = {
   jobs_company_id_contractor_id_fkey: 'contractorId',
   jobs_company_id_assigned_employee_id_fkey: 'assignedEmployeeId',
   jobs_place_fkey: 'placeId',
+  jobs_callback_fkey: 'callbackOfId',
   job_crew_employee_fkey: 'crew',
   job_crew_contractor_fkey: 'crew',
 } as const;
@@ -152,6 +160,8 @@ const toJob = (r: JobRow): Job => ({
       ? { every: r.repeat_every, unit: r.repeat_unit, timeZone: r.repeat_time_zone }
       : null,
   nextJobId: r.next_job_id,
+  callbackOfId: r.callback_of,
+  callbackOfTitle: r.callback_of_title,
   visitEmailedAt: r.visit_emailed_at,
   visitEmailedStart: r.visit_emailed_start,
   visitEmailedEnd: r.visit_emailed_end,
@@ -205,6 +215,7 @@ export async function list(
   if (q.contractorId) add(q.contractorId, (p) => isOn('contractor', p));
   if (q.assignedEmployeeId) add(q.assignedEmployeeId, (p) => isOn('employee', p));
   if (q.placeId) add(q.placeId, (p) => `place_id = ${p}`);
+  if (q.callbackOfId) add(q.callbackOfId, (p) => `callback_of = ${p}`);
   if (q.view) {
     const { view } = q;
     // Not every view needs the time zone, and an unused parameter has no type.
@@ -275,7 +286,7 @@ export async function findById(
 export async function insert(
   db: Queryable,
   companyId: string,
-  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'nextJobId' | 'crew' | 'place' | 'reportEmailedAt' | keyof Emailed>,
+  j: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'nextJobId' | 'crew' | 'place' | 'callbackOfTitle' | 'reportEmailedAt' | keyof Emailed>,
 ): Promise<Job> {
   const { rows } = await tenantQuery<JobRow>(
     db,
@@ -283,8 +294,8 @@ export async function insert(
     `INSERT INTO jobs
        (company_id, customer_id, contractor_id, assigned_employee_id, title, description, status,
         scheduled_start, scheduled_end, service_address, amount_cents, completed_at,
-        repeat_every, repeat_unit, repeat_time_zone, place_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        repeat_every, repeat_unit, repeat_time_zone, place_id, callback_of)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
      RETURNING ${COLUMNS}`,
     [
       j.customerId,
@@ -300,9 +311,16 @@ export async function insert(
       j.completedAt,
       ...Object.values(repeatColumns(j.repeat)),
       j.placeId,
+      j.callbackOfId,
     ],
   );
   return toJob(rows[0]!);
+}
+
+/** Whether other jobs came back to put this one right. */
+export async function hasCallbacks(db: Queryable, companyId: string, id: string): Promise<boolean> {
+  const sql = 'SELECT 1 FROM jobs WHERE company_id = $1 AND callback_of = $2 LIMIT 1';
+  return (await tenantQuery(db, companyId, sql, [id])).rowCount === 1;
 }
 
 /** Replaces everyone in the crew. Run it before `update`, which returns the job with its crew. */

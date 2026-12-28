@@ -43,6 +43,9 @@ export async function changesBetween(db: Queryable, companyId: string, before: J
   if (before.placeId !== after.placeId) {
     changes.push({ field: 'place', from: before.place?.label ?? null, to: after.place?.label ?? null });
   }
+  if (before.callbackOfId !== after.callbackOfId) {
+    changes.push({ field: 'callbackOf', from: before.callbackOfTitle, to: after.callbackOfTitle });
+  }
   for (const field of VALUES) {
     // As JSON, which compares dates and the parts of a repeat by value.
     const [from, to] = [before[field], after[field]].map((value) => JSON.stringify(value));

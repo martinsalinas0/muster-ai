@@ -14,6 +14,7 @@ const GROUPS = [
       ['Crews', 'Put several employees and contractors on one job.'],
       ['Warnings', 'Know when someone is booked twice or has the day off, before you save.'],
       ['Repeat visits', 'Finish a yearly service and the next one is already made.'],
+      ['Callbacks', 'Book a return visit to put a job right, and see how often that happens and what it costs you.'],
       ['Problems', 'Anyone on a job can tell the office what is wrong, and it stays on your home page until it is sorted.'],
       ['Checklists', 'Save the steps for work you do often, and add them to a job.'],
       ['Shopping list', 'Add what each job needs, and see everything to buy or load for the week in one list.'],

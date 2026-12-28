@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, shopping list, equipment, contractor paperwork, exports, search, job history, job problems, job reports, job costs, contractor pay, reports, days off, day routes, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), directions, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, shopping list, equipment, contractor paperwork, exports, search, job history, job problems, job reports, job costs, contractor pay, callbacks, reports, days off, day routes, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), directions, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -150,6 +150,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Contractor pay (`modules/contractor-pay`) is a job cost with a `contractor_id`, so profit counts it once. It is
   for owners and admins; contractors see their own at `/my/pay`, never the cost's description or the customer.
   Muster only keeps track of it and moves no money. What was paid is locked until it is marked as not paid.
+- A callback (`jobs.callback_of`) goes back to a job of the same customer that is no callback itself. Only staff
+  learn that a job is one. Its report shows costs, so it is for owners and admins.
 - Reports (`modules/reports`) are for owners and admins: profit has the same permission as job costs, and
   the others the same as exports.
 - Days off (`modules/days-off`) never store a reason. Owners and admins change them, employees see

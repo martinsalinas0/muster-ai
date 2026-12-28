@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { daysText, gapsText, lateText, methodText, moneyPath, monthText, niceTop, owedPath, profitPath, reportPath, shortMonth, wholeDollars, yesText } from '../src/lib/reports';
+import { calledBackText, shareText, daysText, gapsText, lateText, methodText, moneyPath, monthText, niceTop, owedPath, profitPath, reportPath, shortMonth, wholeDollars, yesText } from '../src/lib/reports';
 
 const totals = { jobs: 4, priceCents: 0, costCents: 0, profitCents: 0, withoutPrice: 0, withoutCosts: 0 };
 
@@ -40,4 +40,9 @@ it('says how many of the answered quotes got a yes', () => {
   expect(yesText([outcome('accepted', 2), outcome('declined', 1), outcome('waiting', 9)])).toBe('67%');
   expect(yesText([outcome('accepted', 0), outcome('declined', 1)])).toBe('0%');
   expect(yesText([outcome('waiting', 1)])).toBe('None yet');
+});
+
+it('says how many jobs needed a callback', () => {
+  expect(calledBackText({ jobs: 1, calledBack: 1 })).toBe('1 of 1 job needed a callback');
+  expect([[0, 0], [5, 0], [1000, 1], [1000, 999], [3, 1], [2, 2]].map(([jobs, calledBack]) => shareText({ jobs: jobs!, calledBack: calledBack! }))).toEqual(['0%', '0%', '1%', '99%', '33%', '100%']);
 });

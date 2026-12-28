@@ -138,8 +138,8 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /contractor-pay | What contractors are owed or were paid: `state` is `owed` (completed jobs), `upcoming` (other jobs), or `paid`, with `totalCents` over all pages (`page`, `pageSize`, `contractorId`, and `from` and `to` for the day it was paid) |
 | PUT | /contractor-pay/paid | Mark several as paid on a day, or as not paid (`ids`, `paidOn` or null); 422 and no change unless all name a contractor, 409 if any was already paid |
 | GET | /my/pay | The same list for the contractor who is logged in, without the customer or the description |
-| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `equipmentId`, `placeId`, `view`, `timeZone`, `scheduledFrom`, `scheduledTo`, `day`); with any of these dates, only scheduled jobs, earliest first |
-| POST | /jobs | Create a job (`customerId`, `title` required); `placeId` is one of the customer's places, whose address it gets unless `serviceAddress` is sent; `workRequestId` answers a work request with it, and `checklistId` copies a saved checklist onto it |
+| GET | /jobs | List jobs (`page`, `pageSize`, `search`, `status`, `customerId`, `contractorId`, `assignedEmployeeId`, `equipmentId`, `placeId`, `callbackOfId`, `view`, `timeZone`, `scheduledFrom`, `scheduledTo`, `day`); with any of these dates, only scheduled jobs, earliest first |
+| POST | /jobs | Create a job (`customerId`, `title` required); `placeId` is one of the customer's places, whose address it gets unless `serviceAddress` is sent; `workRequestId` answers a work request with it, `checklistId` copies a saved checklist onto it, and `callbackOfId` says which earlier job it puts right |
 | GET | /jobs/:id | Get a job |
 | PATCH | /jobs/:id | Update a job; contractors may send only `status`, on jobs assigned to them |
 | DELETE | /jobs/:id | Delete a job with its notes, photos, and checklist; 409 once a contractor was paid for it |
@@ -154,6 +154,7 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | GET | /reports/people | Jobs completed between `from` and `to` in `timeZone`, by `employees` and `contractors`, with `totals` |
 | GET | /reports/customers | Between `from` and `to` in `timeZone`: `totals`, new customers by `months`, and the ten `best` by amount billed. `quiet` is as of today: customers without work in 90 days |
 | GET | /reports/quotes | What became of the quotes dated between `from` and `to`: `totals`, `outcomes`, `months`, and up to 50 still `waiting`; `timeZone` decides what has expired |
+| GET | /reports/callbacks | How many jobs completed between `from` and `to` in `timeZone` needed a callback since: `totals` with what the callbacks cost, `months`, the `employees` and `contractors` on those jobs, and up to 50 `jobs` |
 | GET | /reports/profit | What completed jobs made between `from` and `to` (both included, at most two years, in `timeZone`): `totals`, `months`, and the five best and worst `jobs` and `customers` |
 | GET | /days-off | When employees and contractors are away (`page`, `pageSize`, `from`, `to`, `employeeId`, `contractorId`) |
 | POST | /days-off | Add days off: `employeeId` or `contractorId`, `startsOn`, and `endsOn` (both included, at most a year) |
@@ -308,7 +309,7 @@ order is plain from what it lists: saved lists by name, steps in order, days off
 | Jobs: read | all | all | all | assigned jobs | own jobs |
 | Jobs: create, update | yes | yes | yes | no | no |
 | Jobs: history | all | all | all | no | no |
-| Jobs: costs and profit | yes | yes | no | no | no |
+| Jobs: costs and profit, and the callbacks report | yes | yes | no | no | no |
 | Reports: money in, who owes you, jobs, people, customers, quotes | yes | yes | no | no | no |
 | Search everything | yes | yes | except quotes and invoices | no | no |
 | Jobs: change status | yes | yes | yes | assigned jobs | no |
@@ -447,6 +448,13 @@ The other reports are for whoever may export files. Drafts and void invoices are
 billed amounts include tax. A job counts as cancelled on the day its history says so, or for jobs
 from before the history existed, on the day it last changed. In the people report a job counts in
 full for everyone on it, so those rows add up to more than the totals.
+
+A callback is a return visit to put an earlier job right. Its `callbackOfId` is a job of the same customer that
+is not a callback itself (409 otherwise), so all return visits count for the first one. Staff also get
+`callbackOfTitle`; customers and contractors get neither, and filtering by `callbackOfId` is 403 for them. The
+next visit of a repeating callback is not one. A callback given another customer stops being one, and a job with
+callbacks keeps its customer. Deleting the first job leaves its callbacks as ordinary jobs. The report leaves out
+cancelled callbacks, and does not count callbacks as jobs of their own.
 
 Days off never say why someone is away. Owners and admins change them, and employees see them.
 The web app warns when someone gets a job on such a day, and the API allows it. The list leaves

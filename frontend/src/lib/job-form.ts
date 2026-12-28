@@ -15,6 +15,7 @@ const FIELDS = [
   'description',
   'status',
   'repeat',
+  'callbackOfId',
 ] as const;
 type FieldName = (typeof FIELDS)[number];
 export type JobValues = Record<FieldName, string>;
@@ -126,8 +127,17 @@ export function jobValues(job?: Job): JobValues {
     description: job?.description ?? '',
     status: job?.status ?? 'new',
     repeat: repeatValue(job?.repeat),
+    callbackOfId: job?.callbackOfId ?? '',
   };
 }
+
+/** What a return visit starts with. It costs the customer nothing unless someone changes that. */
+export const callbackValues = (first: Job): Partial<JobValues> => ({
+  title: `Return visit: ${first.title}`.slice(0, 200),
+  serviceAddress: first.serviceAddress ?? '',
+  amountCents: '0.00',
+  callbackOfId: first.id,
+});
 
 const tidy = (text: string | undefined) => (text ?? '').replaceAll('\r\n', '\n').trim();
 
@@ -177,6 +187,7 @@ export function readJobForm(
     description: values.description || null,
     status: values.status,
     repeat,
+    callbackOfId: values.callbackOfId || null,
   };
   if (!job) return { body: all };
 

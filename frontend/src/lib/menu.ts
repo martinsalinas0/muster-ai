@@ -98,6 +98,7 @@ export function staffMenu(user: User): Category[] {
               { href: '/reports/customers', label: 'Customers' },
               { href: '/reports/quotes', label: 'Quotes' },
               { href: '/reports/profit', label: 'Profit' },
+              { href: '/reports/callbacks', label: 'Callbacks' },
             ],
           },
           { id: 'export', label: 'Export', href: '/export', links: [] },

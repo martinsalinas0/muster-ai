@@ -42,9 +42,9 @@ export function jobVisibility(auth: AuthContext, scope: Scope): repo.Visibility 
   return { own: { as: auth.role, userId: auth.userId } };
 }
 
-/** How a job repeats, and what was emailed about it, is for staff. */
+/** How a job repeats, what it puts right, and what was emailed about it, is for staff. */
 function forOthers(all: repo.Job) {
-  const { repeat: _, nextJobId: _n, visitEmailedAt: _a, visitEmailedStart: _s, visitEmailedEnd: _e, onTheWayEmailedAt: _w, reportEmailedAt: _r, ...job } = all;
+  const { repeat: _, nextJobId: _n, callbackOfId: _c, callbackOfTitle: _t, visitEmailedAt: _a, visitEmailedStart: _s, visitEmailedEnd: _e, onTheWayEmailedAt: _w, reportEmailedAt: _r, ...job } = all;
   return job;
 }
 
@@ -144,6 +144,7 @@ function mapReferenceError(err: unknown): unknown {
 export async function list(auth: AuthContext, scope: Scope, q: ListJobsInput) {
   // Would tell a customer that problems exist, and a contractor what others reported.
   if (scope === 'own' && q.view === 'problems') throw forbidden();
+  if (scope === 'own' && q.callbackOfId) throw forbidden();
   const { items, total } = await repo.list(pool, auth.companyId, q, jobVisibility(auth, scope));
   return paginated(await present(pool, auth, items), q, total);
 }
@@ -166,6 +167,7 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
       await checkReferences(client, auth.companyId, input);
       await checkAssignees(client, auth.companyId, input);
       const place = input.placeId ? await choosePlace(client, auth, input.customerId, input.placeId) : null;
+      if (input.callbackOfId) await checkCallback(client, auth.companyId, input.callbackOfId, input.customerId);
       const inserted = await repo.insert(client, auth.companyId, {
         customerId: input.customerId,
         contractorId: input.contractorId ?? null,
@@ -180,6 +182,7 @@ export async function create(auth: AuthContext, input: CreateJobInput) {
         amountCents: input.amountCents ?? null,
         completedAt: status === 'completed' ? new Date() : null,
         repeat: input.repeat ?? null,
+        callbackOfId: input.callbackOfId ?? null,
       });
       const crew = besides(input.crew ?? [], inserted);
       if (crew.length > 0) await repo.setCrew(client, auth.companyId, inserted.id, crew);
@@ -222,6 +225,28 @@ async function placeChange(db: Queryable, auth: AuthContext, job: repo.Job, inpu
   return customerId !== job.customerId ? { placeId: null } : {};
 }
 
+/** A callback goes back to a job of the same customer that is no callback itself. Held, so it stays that way. */
+async function checkCallback(db: Queryable, companyId: string, originalId: string, customerId: string) {
+  const original = await repo.findById(db, companyId, originalId, {}, { forUpdate: true });
+  if (!original) throw invalidReference('callbackOfId');
+  if (original.customerId !== customerId) throw conflict('A callback must be for the same customer as the first job');
+  if (original.callbackOfId) throw conflict('That job is a callback itself. Choose the first job');
+}
+
+/** A new customer leaves the first job behind. */
+async function callbackChange(db: Queryable, companyId: string, job: repo.Job, input: UpdateJobInput) {
+  const customerId = input.customerId ?? job.customerId;
+  const moves = customerId !== job.customerId;
+  const original = input.callbackOfId === undefined ? (moves ? null : job.callbackOfId) : input.callbackOfId;
+  const links = original !== null && original !== job.callbackOfId;
+  if ((moves || links) && (await repo.hasCallbacks(db, companyId, job.id))) {
+    throw conflict(moves ? 'This job has callbacks, so its customer cannot change' : 'This job has callbacks, so it cannot be one');
+  }
+  if (original === job.id) throw conflict('A job cannot be its own callback');
+  if (original && (links || moves)) await checkCallback(db, companyId, original, customerId);
+  return original === job.callbackOfId ? {} : { callbackOfId: original };
+}
+
 export async function update(auth: AuthContext, scope: Scope, id: string, input: UpdateJobInput) {
   try {
     return await withTransaction(async (client) => {
@@ -250,6 +275,7 @@ export async function update(auth: AuthContext, scope: Scope, id: string, input:
       const updated = await repo.update(client, auth.companyId, id, {
         ...input,
         ...(await placeChange(client, auth, job, input)),
+        ...(await callbackChange(client, auth.companyId, job, input)),
         ...completionChange(job, input),
         // A new customer has not been told anything yet.
         ...(input.customerId && input.customerId !== job.customerId && { ...repo.NEVER_EMAILED, ...repo.NO_REPORT }),

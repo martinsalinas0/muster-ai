@@ -1,8 +1,9 @@
 import Link from 'next/link';
-import { PAY_STATES, payHref, payStateNames, type PayState } from '@/lib/contractor-pay';
+import { PAY_STATES, ownPayStateNames, payHref, payStateNames, type PayState } from '@/lib/contractor-pay';
 
 /** Switches between what is owed, what is coming, and what was paid. */
-export function PayTabs({ base, state, contractorId }: { base: string; state: PayState; contractorId?: string | null }) {
+export function PayTabs({ base, state, contractorId }: { base: '/contractor-pay' | '/pay'; state: PayState; contractorId?: string | null }) {
+  const names = base === '/pay' ? ownPayStateNames : payStateNames;
   return (
     <nav aria-label="Which pay" className="mt-5 flex w-fit max-w-full flex-wrap overflow-hidden rounded-sm border-2 border-stone-400">
       {PAY_STATES.map((each) => (
@@ -14,7 +15,7 @@ export function PayTabs({ base, state, contractorId }: { base: string; state: Pa
             each === state ? 'bg-charcoal text-white' : 'hover:bg-stone-100'
           }`}
         >
-          {payStateNames[each]}
+          {names[each]}
         </Link>
       ))}
     </nav>

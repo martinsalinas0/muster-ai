@@ -136,6 +136,8 @@ describe('jobs CRUD (owner)', () => {
       completedAt: null,
       repeat: null,
       nextJobId: null,
+      callbackOfId: null,
+      callbackOfTitle: null,
       visitEmailedAt: null,
       visitEmailedStart: null,
       visitEmailedEnd: null,

@@ -42,6 +42,7 @@ export function historyLines({ action, changes }: Pick<HistoryEntry, 'action' | 
   if (action === 'emailed') return [EMAILS[String(first?.to)] ?? 'Emailed the customer'];
   return changes.map(({ field, from, to }) => {
     if (field === 'description') return 'Description changed';
+    if (field === 'callbackOf') return to === null ? `No longer a callback (was for "${from}")` : `Marked as a callback for "${to}"`;
     const known = FIELDS[field];
     if (!known) return 'Changed something else';
     const { label, show } = known;

@@ -201,6 +201,7 @@ async function createJob(db: Queryable, companyId: string, quote: repo.Quote, by
     amountCents: quote.totalCents,
     completedAt: null,
     repeat: null,
+    callbackOfId: null,
   });
   await recordJobChange(db, companyId, job.id, {
     byName,

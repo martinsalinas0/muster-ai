@@ -3,6 +3,7 @@ import { ok } from '../../lib/http.ts';
 import { parse } from '../../lib/validation.ts';
 import { authenticate, getAuth, requirePermission } from '../../middleware/authenticate.ts';
 import { rangeSchema } from '../exports/exports.schemas.ts';
+import { callbacks } from './reports.callbacks.ts';
 import * as jobs from './reports.jobs.ts';
 import * as money from './reports.money.ts';
 import * as people from './reports.people.ts';
@@ -17,6 +18,9 @@ reportsRouter.use(authenticate);
 // Whoever sees what each job cost may see it added up.
 reportsRouter.get('/profit', requirePermission('job_costs:manage'), async (req, res) => {
   ok(res, await service.profit(getAuth(req), parse(zonedRangeSchema, req.query)));
+});
+reportsRouter.get('/callbacks', requirePermission('job_costs:manage'), async (req, res) => {
+  ok(res, await callbacks(getAuth(req), parse(zonedRangeSchema, req.query)));
 });
 
 // The others add up what the files for the accountant list, for the same people.

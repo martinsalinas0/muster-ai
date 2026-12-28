@@ -156,6 +156,7 @@ function Results({ data, filters, user }: ResultsProps) {
               <span className="block min-w-0 break-words">
                 <span className="block text-lg leading-snug font-semibold">{job.title}</span>
                 {!forContractor && <span className="block text-stone-600">{job.customerName}</span>}
+                {job.callbackOfId && <span className="block text-sm font-semibold text-orange-800">Callback</span>}
               </span>
               <span className="block">
                 <StatusBadge status={job.status} />

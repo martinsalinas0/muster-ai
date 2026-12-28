@@ -25,6 +25,8 @@ export interface Pay extends OwnPay {
 export const PAY_STATES = ['owed', 'upcoming', 'paid'] as const;
 export type PayState = (typeof PAY_STATES)[number];
 export const payStateNames: Record<PayState, string> = { owed: 'To pay', upcoming: 'Job not done', paid: 'Paid' };
+/** The same in the contractor's own words. */
+export const ownPayStateNames: Record<PayState, string> = { ...payStateNames, owed: 'Owed to you' };
 
 export const readPayState = (params: { get(name: string): string | null }): PayState => {
   const state = params.get('state') as PayState | null;
