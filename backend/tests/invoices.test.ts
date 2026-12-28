@@ -67,9 +67,68 @@ describe('totals', () => {
     expect(lineCents(0.01, 50)).toBe(1);
     expect(totalsOf([{ amountCents: 24998, taxable: true }, { amountCents: 2, taxable: true }], 8875)).toEqual({
       subtotalCents: 25000,
+      discountCents: 0,
       taxCents: 2219,
       totalCents: 27219,
     });
+  });
+});
+
+describe('discounts', () => {
+  const lines = [
+    { description: 'Parts', quantity: 1, unitPriceCents: 10_000 },
+    { description: 'Labor', quantity: 1, unitPriceCents: 30_000, taxable: false },
+  ];
+  const patch = async (id: string, body: object) => (await call(owner, 'patch', `/${id}`, body)).body.data;
+
+  it('come off before tax, evenly over taxed and untaxed lines', async () => {
+    const percent = await make({ items: lines, taxMillipercent: 10_000, discountMillipercent: 10_000 });
+    const amount = await make({ items: lines, taxMillipercent: 10_000, discountCents: 4000 });
+    const totals = { subtotalCents: 40_000, discountCents: 4000, taxCents: 900, totalCents: 36_900 };
+    expect(percent).toMatchObject({ ...totals, discountMillipercent: 10_000 });
+    expect(amount).toMatchObject({ ...totals, discountMillipercent: null });
+    expect(await make()).toMatchObject({ discountMillipercent: null, discountCents: 0 });
+  });
+
+  it('do not lose cents on very large amounts', () => {
+    const items = [{ amountCents: 2_000_000_001, taxable: true }, { amountCents: 1, taxable: false }];
+    expect(totalsOf(items, 100_000, { discountMillipercent: null, discountCents: 2_000_000_001 })).toEqual({
+      subtotalCents: 2_000_000_002, discountCents: 2_000_000_001, taxCents: 1, totalCents: 2,
+    });
+    expect(totalsOf([], 8250, { discountMillipercent: 5000, discountCents: 0 }).totalCents).toBe(0);
+  });
+
+  it('follow the lines when a percentage, stay when an amount, and can be taken off', async () => {
+    const { id } = await make({ items: lines, discountMillipercent: 10_000 });
+    expect(await patch(id, { items: lines.slice(0, 1) })).toMatchObject({ discountCents: 1000, totalCents: 9000 });
+    expect(await patch(id, { discountCents: 2500 })).toMatchObject({ discountMillipercent: null, totalCents: 7500 });
+    expect(await patch(id, { items: lines })).toMatchObject({ discountCents: 2500, totalCents: 37_500 });
+    expect(await patch(id, { message: 'Hi' })).toMatchObject({ discountCents: 2500 });
+    expect(await patch(id, { discountCents: 0 })).toMatchObject({ discountCents: 0, totalCents: 40_000 });
+  });
+
+  it('are refused when they make no sense', async () => {
+    const bad = [
+      { discountCents: 40_001 }, { discountCents: -1 }, { discountCents: 1.5 }, { discountMillipercent: 0 },
+      { discountMillipercent: 100_001 }, { discountMillipercent: 1000, discountCents: 1 },
+      { discountCents: 30_000, depositCents: 10_001 },
+      { items: [{ description: 'x', quantity: 2, unitPriceCents: 2_147_483_647 }], discountMillipercent: 90_000 },
+    ];
+    for (const changes of bad) {
+      const res = await call(owner, 'post', '', draft({ items: lines, ...changes }));
+      expect(res.status, JSON.stringify(changes)).toBe(400);
+    }
+    const { id } = await make({ items: lines, discountCents: 20_000 });
+    expect((await call(owner, 'patch', `/${id}`, { items: lines.slice(0, 1) })).status).toBe(400);
+  });
+
+  it('never bring the total under what was paid, and a full one leaves nothing to pay', async () => {
+    const { id } = await make({ items: lines }, 'send');
+    await pay(id, 30_000);
+    expect((await call(owner, 'patch', `/${id}`, { discountCents: 10_001 })).status).toBe(409);
+    expect(await patch(id, { discountCents: 10_000 })).toMatchObject({ status: 'paid', totalCents: 30_000 });
+    const free = await make({ items: lines, taxMillipercent: 8250, discountMillipercent: 100_000 }, 'send');
+    expect(await read(free.id)).toMatchObject({ status: 'paid', taxCents: 0, totalCents: 0 });
   });
 });
 

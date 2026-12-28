@@ -14,7 +14,7 @@ export interface MenuLink {
 }
 
 export interface Category extends MenuLink {
-  id: 'home' | 'calendar' | 'requests' | 'jobs' | 'checklists' | 'quotes' | 'invoices' | 'prices' | 'profit' | 'export' | 'people' | 'companies';
+  id: 'home' | 'calendar' | 'requests' | 'jobs' | 'checklists' | 'quotes' | 'invoices' | 'prices' | 'reports' | 'export' | 'people' | 'companies';
   /** Empty when the category is a plain link. */
   links: MenuLink[];
   /** The links show one list by status, instead of each being its own section. */
@@ -83,7 +83,20 @@ export function staffMenu(user: User): Category[] {
     ...(seesInvoices(user) ? money : []),
     ...(isManager(user)
       ? ([
-          { id: 'profit', label: 'Profit', href: '/profit', links: [] },
+          {
+            id: 'reports',
+            label: 'Reports',
+            href: '/reports/money',
+            links: [
+              { href: '/reports/money', label: 'Money in' },
+              { href: '/reports/owed', label: 'Who owes you' },
+              { href: '/reports/jobs', label: 'Jobs' },
+              { href: '/reports/people', label: 'Your people' },
+              { href: '/reports/customers', label: 'Customers' },
+              { href: '/reports/quotes', label: 'Quotes' },
+              { href: '/reports/profit', label: 'Profit' },
+            ],
+          },
           { id: 'export', label: 'Export', href: '/export', links: [] },
         ] satisfies Category[])
       : []),

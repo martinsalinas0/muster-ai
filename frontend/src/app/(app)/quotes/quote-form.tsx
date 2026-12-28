@@ -9,7 +9,7 @@ import { PersonPicker } from '@/components/person-picker';
 import { PlacePicker } from '@/components/place-picker';
 import { Button, Field, FormError, Notice, buttonClass } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
-import { dayFromNow, startLines, taxText } from '@/lib/invoices';
+import { dayFromNow, startDiscount, startLines, taxText } from '@/lib/invoices';
 import { addressOf, type Person } from '@/lib/people';
 import { readQuoteForm, type FullQuote } from '@/lib/quotes';
 import { useForm } from '@/lib/use-form';
@@ -37,6 +37,7 @@ export function QuoteForm({ quote, request, startCustomer }: Props) {
     startLines(quote).map((line) => (asked ? { ...line, description: asked.line } : line)),
   );
   const [tax, setTax] = useState(() => taxText(quote?.taxMillipercent ?? 0));
+  const [discount, setDiscount] = useState(() => startDiscount(quote));
   // Stays true while the next page opens, so a quote is not created twice.
   const [saved, setSaved] = useState(false);
   const sent = quote?.status === 'sent';
@@ -129,7 +130,7 @@ export function QuoteForm({ quote, request, startCustomer }: Props) {
           />
         </div>
         <ChargesFields
-          {...{ lines, setLines, tax, setTax }}
+          {...{ lines, setLines, tax, setTax, discount, setDiscount }}
           depositCents={quote?.depositCents ?? null}
           message={quote?.message ?? null}
           messageHint="Shown on the quote, for example what is not included."

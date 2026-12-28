@@ -36,7 +36,9 @@ The value is fixed when the app is built.
 | `/equipment/new` | all but customers | Add equipment for a customer (`?customer=`, and perhaps `&place=`) or from a job (`?job=`); contractors only from their jobs |
 | `/equipment/[id]`, `/equipment/[id]/edit` | logged in; customers cannot edit | One piece of equipment, its warranty, and the jobs done on it. Only owners and admins delete |
 | `/paperwork` | contractor | Their own license, insurance, and W-9 record, to look at and download |
-| `/profit` | owner, admin | What completed jobs made, by month, job, and customer |
+| `/reports/money`, `/reports/owed`, `/reports/jobs` | owner, admin | What was billed and paid, who owes money and how late it is, and how many jobs were added, completed, and cancelled |
+| `/reports/people`, `/reports/customers`, `/reports/quotes` | owner, admin | Who finished which jobs, which customers bring in the most, are new, or have gone quiet, and what became of quotes |
+| `/reports/profit` | owner, admin | What completed jobs made, by month, job, and customer |
 | `/export` | owner, admin | Download invoices, their lines, payments, and customers for the accountant |
 | `/requests` | owner, admin, customer | Work requests with a status filter, and the public link to copy; only owners switch or replace it. Customers see and send their own |
 | `/requests/new` | customer | Ask for work |
@@ -103,7 +105,7 @@ The value is fixed when the app is built.
 - `src/lib/invoices.ts`: statuses, totals while typing, and the invoice form
 - `src/lib/quotes.ts`: the same for quotes
 - `src/lib/work-requests.ts`: work requests, and what a job or quote made from one starts with
-- `src/components/charges-fields.tsx`: the lines, tax, and deposit fields that invoices and quotes share
+- `src/components/charges-fields.tsx`: the lines, discount, tax, and deposit fields that invoices and quotes share
 - `src/lib/logo.ts`: shrinks a chosen picture to a small PNG in the browser
 - `src/lib/notes.ts`: turns the note form into an API request; notes start internal
 - `src/lib/people.ts`: the three kinds of people, their fields, and who may manage them;

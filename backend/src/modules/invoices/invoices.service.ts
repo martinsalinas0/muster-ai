@@ -19,7 +19,7 @@ import type {
   PaymentInput,
   UpdateInvoiceInput,
 } from './invoices.schemas.ts';
-import { checkDeposit, checkedTotals, priced } from './invoices.totals.ts';
+import { checkDeposit, checkedTotals, chosenDiscount, priced } from './invoices.totals.ts';
 
 const visibility = (auth: AuthContext, scope: Scope): repo.Visibility =>
   scope === 'own' ? { ownUserId: auth.userId } : {};
@@ -55,11 +55,11 @@ export const get = async (auth: AuthContext, scope: Scope, id: string) =>
 export async function getForLink(companyId: string, id: string) {
   const invoice = await load(pool, companyId, id);
   const { number, customerName, customerAddress, workAddress, jobTitle, issuedOn, dueOn, message, taxMillipercent, items } = invoice;
-  const { company, subtotalCents, taxCents, totalCents, paidCents, depositCents, status } = invoice;
+  const { company, subtotalCents, discountMillipercent, discountCents, taxCents, totalCents, paidCents, depositCents, status } = invoice;
   return {
     company,
     ...{ number, status, customerName, customerAddress, workAddress, jobTitle, issuedOn, dueOn, message, taxMillipercent, items },
-    ...{ subtotalCents, taxCents, totalCents, paidCents, depositCents },
+    ...{ subtotalCents, discountMillipercent, discountCents, taxCents, totalCents, paidCents, depositCents },
     payments: invoice.payments.map(({ id: _, ...payment }) => payment),
   };
 }
@@ -89,7 +89,8 @@ export async function create({ companyId }: AuthContext, input: CreateInvoiceInp
   checkDates(input.issuedOn, input.dueOn);
   const items = priced(input.items);
   const taxMillipercent = input.taxMillipercent ?? 0;
-  const totals = checkedTotals(items, taxMillipercent);
+  const discount = chosenDiscount(input);
+  const totals = checkedTotals(items, taxMillipercent, discount);
   checkDeposit(input.depositCents ?? null, totals.totalCents);
   try {
     return await withTransaction(async (client) => {
@@ -105,6 +106,7 @@ export async function create({ companyId }: AuthContext, input: CreateInvoiceInp
         message: input.message ?? null,
         taxMillipercent,
         depositCents: input.depositCents ?? null,
+        ...discount,
         ...totals,
       });
       await repo.replaceItems(client, companyId, id, items);
@@ -141,10 +143,11 @@ export async function update({ companyId }: AuthContext, id: string, input: Upda
       checkDates(input.issuedOn ?? invoice.issuedOn, input.dueOn ?? invoice.dueOn);
 
       const items = newItems ? priced(newItems) : await repo.listItems(client, companyId, id);
-      const totals = checkedTotals(items, input.taxMillipercent ?? invoice.taxMillipercent);
+      const discount = chosenDiscount(input, invoice);
+      const totals = checkedTotals(items, input.taxMillipercent ?? invoice.taxMillipercent, discount);
       checkDeposit(input.depositCents === undefined ? invoice.depositCents : input.depositCents, totals.totalCents);
       if (totals.totalCents < invoice.paidCents) throw conflict('The total cannot be less than what was already paid');
-      await repo.update(client, companyId, id, { ...changes, ...totals });
+      await repo.update(client, companyId, id, { ...changes, ...discount, ...totals });
       if (newItems) await repo.replaceItems(client, companyId, id, items);
       await repo.settle(client, companyId, id);
       return load(client, companyId, id);

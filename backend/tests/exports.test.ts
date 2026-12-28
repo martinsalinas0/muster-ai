@@ -56,9 +56,9 @@ describe('the files for the accountant', () => {
 
   it('list invoices by date, with void ones marked and counting as nothing', async () => {
     expect(await rows(`invoices?${YEAR}`)).toEqual([
-      `${numbers.paid},2026-01-01,2027-01-31,${name},Paid,200.02,15.00,215.02,215.02,0.00`,
-      `${numbers.open},2026-12-31,2027-01-31,${name},Unpaid,200.02,15.00,215.02,10.50,204.52`,
-      `${numbers.void},2026-06-01,2027-01-31,${name},Void,0.00,0.00,0.00,0.00,0.00`,
+      `${numbers.paid},2026-01-01,2027-01-31,${name},Paid,200.02,0.00,15.00,215.02,215.02,0.00`,
+      `${numbers.open},2026-12-31,2027-01-31,${name},Unpaid,200.02,0.00,15.00,215.02,10.50,204.52`,
+      `${numbers.void},2026-06-01,2027-01-31,${name},Void,0.00,0.00,0.00,0.00,0.00,0.00`,
     ]);
   });
 

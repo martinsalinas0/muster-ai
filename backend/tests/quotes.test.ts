@@ -103,6 +103,20 @@ describe('creating and editing', () => {
     }
   });
 
+  it('takes a discount off, shows it on the link, and gives the job the lower price', async () => {
+    const { id } = await make({ title: 'Discounted', discountMillipercent: 10_000 });
+    const totals = { subtotalCents: 124_998, discountCents: 12_500, taxCents: 7425, totalCents: 119_923 };
+    expect(await read(id)).toMatchObject({ ...totals, discountMillipercent: 10_000 });
+    await call(owner, 'post', `/${id}/email`, { email: TO });
+    const token = lastToken();
+    expect((await link('', { token })).body.data).toMatchObject({ ...totals, discountMillipercent: 10_000 });
+    expect((await call(owner, 'patch', `/${id}`, { discountCents: 998 })).body.data).toMatchObject({ revision: 2, discountCents: 998 });
+    const { totalCents } = await read(id);
+    expect((await link('/accept', { token, revision: 1 })).status).toBe(409);
+    expect((await link('/accept', { token, revision: 2 })).status).toBe(200);
+    expect(await jobsNamed('Discounted')).toMatchObject([{ amount_cents: totalCents }]);
+  });
+
   it('gives every edit a new revision', async () => {
     const { id } = await make({}, true);
     const res = await call(owner, 'patch', `/${id}`, { items: [{ description: 'All', quantity: 1, unitPriceCents: 500 }], taxMillipercent: 0 });

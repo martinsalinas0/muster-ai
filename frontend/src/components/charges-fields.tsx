@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { lineTotal, parseTax, previewTotals, type Line } from '@/lib/invoices';
+import { lineTotal, parseTax, previewTotals, type Line, type TypedDiscount } from '@/lib/invoices';
 import { priceText } from '@/lib/job-form';
 import { formatMoney } from '@/lib/jobs';
 import { addFromList, nextKey } from '@/lib/price-list';
 import { PriceListPicker, SaveToList } from './price-list-picker';
 import { TotalRow } from './line-table';
-import { Button, Checkbox, Field, TextArea, linkClass } from './ui';
+import { Button, Checkbox, Field, Select, TextArea, linkClass } from './ui';
 
 const MAX_LINES = 100;
 
@@ -14,6 +14,8 @@ interface Props {
   setLines: (lines: Line[]) => void;
   tax: string;
   setTax: (tax: string) => void;
+  discount: TypedDiscount;
+  setDiscount: (discount: TypedDiscount) => void;
   /** What the deposit and message fields start with. */
   depositCents: number | null;
   message: string | null;
@@ -21,14 +23,15 @@ interface Props {
   errors: Record<string, string>;
 }
 
-/** The lines, tax, deposit, and message of an invoice or quote. `readCharges` reads them. */
-export function ChargesFields({ lines, setLines, tax, setTax, depositCents, message, messageHint, errors }: Props) {
+/** The lines, discount, tax, deposit, and message of an invoice or quote. `readCharges` reads them. */
+export function ChargesFields(props: Props) {
+  const { lines, setLines, tax, setTax, discount, setDiscount, depositCents, message, messageHint, errors } = props;
   const change = (key: number, changes: Partial<Line>) =>
     setLines(lines.map((line) => (line.key === key ? { ...line, ...changes } : line)));
   const [choosing, setChoosing] = useState(false);
   const addLine = () =>
     setLines([...lines, { key: nextKey(lines), description: '', quantity: '1', unitPrice: '', taxable: true }]);
-  const totals = previewTotals(lines, tax);
+  const totals = previewTotals(lines, tax, discount);
   const hasTax = parseTax(tax) !== 0;
 
   return (
@@ -120,6 +123,24 @@ export function ChargesFields({ lines, setLines, tax, setTax, depositCents, mess
       )}
 
       <div className="grid gap-5 sm:grid-cols-2">
+        <Select
+          label="Kind of discount"
+          value={discount.kind}
+          onChange={(e) => setDiscount({ kind: e.target.value === 'amount' ? 'amount' : 'percent', text: '' })}
+        >
+          <option value="percent">Percentage</option>
+          <option value="amount">Amount in dollars</option>
+        </Select>
+        <Field
+          label={discount.kind === 'percent' ? 'Discount in percent' : 'Discount in dollars'}
+          name={discount.kind === 'percent' ? 'discountMillipercent' : 'discountCents'}
+          inputMode="decimal"
+          autoComplete="off"
+          value={discount.text}
+          onChange={(e) => setDiscount({ ...discount, text: e.target.value })}
+          hint="Taken off everything, before tax. Leave empty for none."
+          error={errors.discountMillipercent ?? errors.discountCents}
+        />
         <Field
           label="Tax rate in percent"
           name="taxMillipercent"
@@ -132,6 +153,7 @@ export function ChargesFields({ lines, setLines, tax, setTax, depositCents, mess
         />
         <dl className="space-y-1 self-end text-lg">
           <TotalRow label="Subtotal" cents={totals.subtotalCents} />
+          {totals.discountCents > 0 && <TotalRow label="Discount" cents={-totals.discountCents} />}
           <TotalRow label="Tax" cents={totals.taxCents} />
           <TotalRow label="Total" cents={totals.totalCents} strong />
         </dl>

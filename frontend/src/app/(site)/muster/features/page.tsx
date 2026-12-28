@@ -34,6 +34,7 @@ const GROUPS = [
       ['Quotes', 'Customers accept or decline from the email. Accepting makes the job.'],
       ['Invoices', 'Take deposits, record payments, send reminders, and see what is past due.'],
       ['Statements', 'Send one customer everything they still owe on one page.'],
+      ['Reports', 'See what you billed, what came in, who owes you, who did the work, and which quotes got a yes.'],
       ['Profit', 'Add what a job cost you, and see which jobs and customers made money.'],
       ['Files for your accountant', 'Download invoices, payments, and customers as spreadsheets.'],
     ],

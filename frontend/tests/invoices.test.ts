@@ -4,6 +4,7 @@ import {
   formatDate,
   invoicesHref,
   invoicesPath,
+  parseDiscount,
   parseQuantity,
   paymentText,
   parseTax,
@@ -12,6 +13,7 @@ import {
   readInvoiceForm,
   readPaymentForm,
   shownStatus,
+  startDiscount,
   startLines,
   taxText,
   type FullInvoice,
@@ -19,6 +21,7 @@ import {
 import type { Job } from '../src/lib/jobs';
 
 const line = { key: 0, description: ' Labor ', quantity: '2.5', unitPrice: '99.99', taxable: true };
+const none = { kind: 'percent' as const, text: '' };
 const values = { customerId: 'c', jobId: 'j', issuedOn: '2027-01-01', dueOn: '2027-01-31', taxMillipercent: '8.25', message: '' };
 
 describe('dates', () => {
@@ -48,8 +51,9 @@ describe('typed numbers', () => {
   });
 
   it('adds up like the API, leaving out unfinished lines', () => {
-    expect(previewTotals([line, { ...line, unitPrice: '' }], '8.25')).toEqual({
+    expect(previewTotals([line, { ...line, unitPrice: '' }], '8.25', none)).toEqual({
       subtotalCents: 24998,
+      discountCents: 0,
       taxCents: 2062,
       totalCents: 27060,
     });
@@ -58,8 +62,43 @@ describe('typed numbers', () => {
 
 it('taxes only the lines that are taxed', () => {
   const lines = [line, { ...line, quantity: '1', unitPrice: '100', taxable: false }];
-  expect(previewTotals(lines, '8.25')).toEqual({ subtotalCents: 34998, taxCents: 2062, totalCents: 37060 });
-  expect(previewTotals([{ ...line, taxable: false }], '8.25').taxCents).toBe(0);
+  expect(previewTotals(lines, '8.25', none)).toEqual({ subtotalCents: 34998, discountCents: 0, taxCents: 2062, totalCents: 37060 });
+  expect(previewTotals([{ ...line, taxable: false }], '8.25', none).taxCents).toBe(0);
+});
+
+describe('discounts', () => {
+  const lines = [
+    { ...line, quantity: '1', unitPrice: '100' },
+    { ...line, quantity: '1', unitPrice: '300', taxable: false },
+  ];
+
+  it('come off before tax, evenly over taxed and untaxed lines, like in the API', () => {
+    const totals = { subtotalCents: 40_000, discountCents: 4000, taxCents: 900, totalCents: 36_900 };
+    expect(previewTotals(lines, '10', { kind: 'percent', text: '10' })).toEqual(totals);
+    expect(previewTotals(lines, '10', { kind: 'amount', text: '40' })).toEqual(totals);
+    for (const text of ['x', '400.01']) expect(previewTotals(lines, '0', { kind: 'amount', text }).totalCents).toBe(40_000);
+  });
+
+  it('are read by their kind, and start from what was saved', () => {
+    expect(parseDiscount({ kind: 'percent', text: '12.5%' })).toEqual({ discountMillipercent: 12_500 });
+    expect(parseDiscount({ kind: 'amount', text: '$12.50' })).toEqual({ discountCents: 1250 });
+    for (const kind of ['percent', 'amount'] as const) {
+      for (const text of ['', '0']) expect(parseDiscount({ kind, text })).toEqual({ discountCents: 0 });
+      expect(parseDiscount({ kind, text: 'x' })).toHaveProperty('error');
+    }
+    expect(startDiscount({ discountMillipercent: 12_500, discountCents: 999 })).toEqual({ kind: 'percent', text: '12.5' });
+    expect(startDiscount({ discountMillipercent: null, discountCents: 1250 })).toEqual({ kind: 'amount', text: '12.50' });
+    expect(startDiscount()).toEqual(none);
+  });
+
+  it('are checked in the form, and lower the most a deposit can be', () => {
+    const read = (more: object) => readInvoiceForm({ ...values, taxMillipercent: '0', ...more }, lines);
+    expect(read({ discountMillipercent: '10' })).toMatchObject({ body: { discountMillipercent: 10_000 } });
+    expect(read({ discountCents: '400', depositCents: '' })).toMatchObject({ body: { discountCents: 40_000 } });
+    expect(read({ discountCents: '400.01' })).toHaveProperty('errors.discountCents');
+    expect(read({ discountMillipercent: '101' })).toHaveProperty('errors.discountMillipercent');
+    expect(read({ discountMillipercent: '10', depositCents: '360.01' })).toHaveProperty('errors.depositCents');
+  });
 });
 
 describe('the invoice form', () => {
@@ -71,6 +110,7 @@ describe('the invoice form', () => {
         issuedOn: '2027-01-01',
         dueOn: '2027-01-31',
         taxMillipercent: 8250,
+        discountCents: 0,
         depositCents: null,
         message: null,
         items: [{ description: 'Labor', quantity: 2.5, unitPriceCents: 9999, taxable: true }],

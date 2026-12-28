@@ -68,6 +68,10 @@ export interface Invoice {
   /** Thousandths of a percent: 8875 is 8.875%. */
   taxMillipercent: number;
   subtotalCents: number;
+  /** Set when the discount is a percentage. */
+  discountMillipercent: number | null;
+  /** What the discount takes off, before tax. */
+  discountCents: number;
   taxCents: number;
   totalCents: number;
   /** The sum of its payments so far. */
@@ -128,6 +132,32 @@ export function parseQuantity(text: string): number | null {
 const divide = (n: number, by: number) => Math.floor((n + by / 2) / by);
 const lineCents = (quantity: number, unitPriceCents: number) => divide(Math.round(quantity * 100) * unitPriceCents, 100);
 
+/** `part / whole` of an amount. The product can be too large for a plain number. */
+const shareOf = (cents: number, part: number, whole: number) =>
+  whole === 0 ? 0 : Number((2n * BigInt(cents) * BigInt(part) + BigInt(whole)) / (2n * BigInt(whole)));
+
+/** A discount on the whole invoice or quote, as typed. */
+export interface TypedDiscount {
+  kind: 'percent' | 'amount';
+  text: string;
+}
+
+export function startDiscount(from?: Pick<Invoice, 'discountMillipercent' | 'discountCents'>): TypedDiscount {
+  if (from?.discountMillipercent) return { kind: 'percent', text: taxText(from.discountMillipercent) };
+  return from?.discountCents ? { kind: 'amount', text: priceText(from.discountCents) } : { kind: 'percent', text: '' };
+}
+
+/** The discount as the API takes it. Zero cents means none. */
+export function parseDiscount({ kind, text }: TypedDiscount): { discountMillipercent: number } | { discountCents: number } | { error: string } {
+  if (kind === 'percent') {
+    const millipercent = parseTax(text);
+    if (millipercent === null) return { error: 'Enter a percentage like 10' };
+    return millipercent === 0 ? { discountCents: 0 } : { discountMillipercent: millipercent };
+  }
+  const price = parsePrice(text);
+  return 'error' in price ? price : { discountCents: price.cents ?? 0 };
+}
+
 /** One line of the form, as typed. */
 export interface Line {
   key: number;
@@ -144,12 +174,18 @@ export function lineTotal(line: Line): number | null {
   return quantity === null || 'error' in price || price.cents === null ? null : lineCents(quantity, price.cents);
 }
 
-/** The totals while typing. Unfinished lines count as nothing. */
-export function previewTotals(lines: readonly Line[], tax: string) {
+/** The totals while typing. Unfinished lines, and a discount that makes no sense, count as nothing. */
+export function previewTotals(lines: readonly Line[], tax: string, discount: TypedDiscount) {
   const sum = (some: readonly Line[]) => some.reduce((total, line) => total + (lineTotal(line) ?? 0), 0);
   const subtotalCents = sum(lines);
-  const taxCents = divide(sum(lines.filter((line) => line.taxable)) * (parseTax(tax) ?? 0), 100_000);
-  return { subtotalCents, taxCents, totalCents: subtotalCents + taxCents };
+  const read = parseDiscount(discount);
+  const typed =
+    'error' in read ? 0 : 'discountCents' in read ? read.discountCents : divide(subtotalCents * read.discountMillipercent, 100_000);
+  const discountCents = typed > subtotalCents ? 0 : typed;
+  // The discount is spread evenly, so the taxed lines lose their share of it.
+  const taxable = sum(lines.filter((line) => line.taxable));
+  const taxCents = divide((taxable - shareOf(discountCents, taxable, subtotalCents)) * (parseTax(tax) ?? 0), 100_000);
+  return { subtotalCents, discountCents, taxCents, totalCents: subtotalCents - discountCents + taxCents };
 }
 
 /** The lines a form starts with: those of an invoice or quote, the job's price, or an empty one. */
@@ -173,10 +209,22 @@ export function readCharges(submitted: Record<string, string>, lines: readonly L
   const taxMillipercent = parseTax(submitted.taxMillipercent ?? '');
   if (taxMillipercent === null) errors.taxMillipercent = 'Enter a percentage like 8.25';
 
+  // The field is named after the kind of discount that was chosen.
+  const typed: TypedDiscount =
+    submitted.discountCents === undefined
+      ? { kind: 'percent', text: submitted.discountMillipercent ?? '' }
+      : { kind: 'amount', text: submitted.discountCents };
+  const discount = parseDiscount(typed);
+  const totals = previewTotals(lines, submitted.taxMillipercent ?? '', typed);
+  if ('error' in discount) errors[typed.kind === 'percent' ? 'discountMillipercent' : 'discountCents'] = discount.error;
+  else if ('discountCents' in discount && discount.discountCents > totals.subtotalCents) {
+    errors.discountCents = 'The discount is more than the subtotal';
+  }
+
   const deposit = parsePrice(submitted.depositCents ?? '');
   if ('error' in deposit) errors.depositCents = deposit.error;
   else if (deposit.cents === 0) errors.depositCents = 'Leave this empty for no deposit';
-  else if ((deposit.cents ?? 0) > previewTotals(lines, submitted.taxMillipercent ?? '').totalCents) {
+  else if ((deposit.cents ?? 0) > totals.totalCents) {
     errors.depositCents = 'The deposit is more than the total';
   }
 
@@ -194,6 +242,7 @@ export function readCharges(submitted: Record<string, string>, lines: readonly L
 
   return {
     taxMillipercent,
+    ...('error' in discount ? {} : discount),
     depositCents: 'cents' in deposit ? deposit.cents : null,
     message: (submitted.message ?? '').replaceAll('\r\n', '\n').trim() || null,
     items,

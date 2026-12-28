@@ -33,7 +33,7 @@ type Period = Exclude<ExportKind, 'customers'>;
 
 const PERIODS: Record<Period, (companyId: string, range: Range) => Promise<Cell[][]>> = {
   invoices: async (companyId, range) => [
-    ['Invoice', 'Invoice date', 'Due date', 'Customer', 'Status', 'Subtotal', 'Tax', 'Total', 'Paid', 'Still owed'],
+    ['Invoice', 'Invoice date', 'Due date', 'Customer', 'Status', 'Subtotal', 'Discount', 'Tax', 'Total', 'Paid', 'Still owed'],
     ...(await all((db, offset) => repo.invoices(db, companyId, offset, range))).map((i): Cell[] => [
       i.number,
       i.issuedOn,
@@ -41,6 +41,7 @@ const PERIODS: Record<Period, (companyId: string, range: Range) => Promise<Cell[
       i.customerName,
       STATUS[i.status],
       counted(i.status, i.subtotalCents),
+      counted(i.status, i.discountCents),
       counted(i.status, i.taxCents),
       counted(i.status, i.totalCents),
       money(i.paidCents),

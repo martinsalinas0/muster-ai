@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { formatDate, taxText } from '@/lib/invoices';
+import { formatDate } from '@/lib/invoices';
 import { formatDay } from '@/lib/jobs';
 import { quoteStatusNames, shownQuoteStatus, type Quote, type QuoteDocument, type ShownQuoteStatus } from '@/lib/quotes';
 import { CompanyLines, Logo } from './company-lines';
 import { Detail } from './detail';
-import { LineTable, TotalRow } from './line-table';
+import { BeforeTotal, LineTable, TotalRow } from './line-table';
 
 const colors: Record<ShownQuoteStatus, string> = {
   draft: 'bg-orange-100 text-orange-900',
@@ -59,12 +59,7 @@ export function QuoteView({ quote, customer, job, children }: Props) {
       </dl>
       <LineTable items={quote.items} taxMillipercent={quote.taxMillipercent} />
       <dl className="mt-4 ml-auto max-w-xs space-y-1 text-lg">
-        {quote.taxCents > 0 && (
-          <>
-            <TotalRow label="Subtotal" cents={quote.subtotalCents} />
-            <TotalRow label={`Tax (${taxText(quote.taxMillipercent)}%)`} cents={quote.taxCents} />
-          </>
-        )}
+        <BeforeTotal charges={quote} />
         <TotalRow label="Total" cents={quote.totalCents} strong />
         {quote.depositCents !== null && <TotalRow label="Deposit to start" cents={quote.depositCents} />}
       </dl>

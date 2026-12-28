@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { paginationShape } from '../../lib/pagination.ts';
 import { nonEmpty, requiredName, timeZoneQuery } from '../../lib/validation.ts';
 import { emailSchema } from '../auth/auth.schemas.ts';
-import { chargeFields, items } from '../invoices/invoices.schemas.ts';
+import { ONE_DISCOUNT, chargeFields, items, oneDiscount } from '../invoices/invoices.schemas.ts';
 
 export const QUOTE_STATUSES = ['draft', 'sent', 'accepted', 'declined'] as const;
 export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
@@ -21,7 +21,7 @@ export const createQuoteSchema = z.strictObject({
   ...chargeFields,
   /** The request this quote answers. */
   workRequestId: reference.optional(),
-});
+}).refine(oneDiscount, ONE_DISCOUNT);
 
 // Dates are compared in the service, against the stored ones.
 export const updateQuoteSchema = z
@@ -34,7 +34,8 @@ export const updateQuoteSchema = z
     items: items.optional(),
     ...chargeFields,
   })
-  .refine(nonEmpty, 'At least one field is required');
+  .refine(nonEmpty, 'At least one field is required')
+  .refine(oneDiscount, ONE_DISCOUNT);
 
 export const emailQuoteSchema = z.strictObject({ email: emailSchema });
 /** The time zone decides whether the quote has expired. */

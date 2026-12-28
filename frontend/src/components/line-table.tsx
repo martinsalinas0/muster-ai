@@ -1,4 +1,4 @@
-import type { InvoiceItem } from '@/lib/invoices';
+import { taxText, type Invoice, type InvoiceItem } from '@/lib/invoices';
 import { formatMoney } from '@/lib/jobs';
 
 const columns =
@@ -31,6 +31,23 @@ export function LineTable({ items, taxMillipercent }: { items: readonly InvoiceI
           </li>
         ))}
       </ul>
+    </>
+  );
+}
+
+type Charges = Pick<Invoice, 'subtotalCents' | 'discountMillipercent' | 'discountCents' | 'taxMillipercent' | 'taxCents'>;
+
+/** How the lines become the total. Nothing without a discount or tax. */
+export function BeforeTotal({ charges }: { charges: Charges }) {
+  const { subtotalCents, discountMillipercent, discountCents, taxMillipercent, taxCents } = charges;
+  if (discountCents === 0 && taxCents === 0) return null;
+  return (
+    <>
+      <TotalRow label="Subtotal" cents={subtotalCents} />
+      {discountCents > 0 && (
+        <TotalRow label={discountMillipercent ? `Discount (${taxText(discountMillipercent)}%)` : 'Discount'} cents={-discountCents} />
+      )}
+      {taxCents > 0 && <TotalRow label={`Tax (${taxText(taxMillipercent)}%)`} cents={taxCents} />}
     </>
   );
 }

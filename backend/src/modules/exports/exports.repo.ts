@@ -14,6 +14,7 @@ interface InvoicePart {
 export interface InvoiceRow extends InvoicePart {
   dueOn: string;
   subtotalCents: number;
+  discountCents: number;
   taxCents: number;
   totalCents: number;
   paidCents: number;
@@ -64,7 +65,7 @@ const read =
     (await tenantQuery<T>(db, companyId, `${sql} LIMIT $2 OFFSET $3`, [BATCH, offset, from, to])).rows;
 
 export const invoices = read<InvoiceRow>(
-  `SELECT ${INVOICE_PART}, i.due_on::text AS "dueOn", i.subtotal_cents AS "subtotalCents", i.tax_cents AS "taxCents",
+  `SELECT ${INVOICE_PART}, i.due_on::text AS "dueOn", i.subtotal_cents AS "subtotalCents", i.discount_cents AS "discountCents", i.tax_cents AS "taxCents",
           i.total_cents AS "totalCents", i.paid_cents AS "paidCents"
      FROM invoices i ${CUSTOMER} WHERE ${ISSUED} ORDER BY i.number`,
 );
