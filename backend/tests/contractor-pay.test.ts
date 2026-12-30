@@ -170,7 +170,24 @@ describe('what a contractor is owed', () => {
     // The cost stays, and can be put right.
     const costs = (await call(owner, 'get', `/jobs/${jobId}/costs`)).body.data;
     expect(costs.items[0]).toMatchObject({ amountCents: 20_000, contractorId: null, paidOn: '2027-01-10' });
-    expect((await call(owner, 'delete', `/jobs/${jobId}/costs/${id}`)).status).toBe(200);
+    const path = `/jobs/${jobId}/costs/${id}`;
+    expect((await call(owner, 'patch', path, { amountCents: 19_000 })).body.data).toMatchObject({ amountCents: 19_000, paidOn: '2027-01-10' });
+    const changed = await call(owner, 'patch', path, { kind: 'part' });
+    expect(changed.status).toBe(200);
+    expect(changed.body.data).toMatchObject({ kind: 'part', contractorId: null, paidOn: null });
+    expect((await call(owner, 'delete', path)).status).toBe(200);
+  });
+
+  it('does not count as paid for someone else after the contractor is deleted', async () => {
+    const leaving = await insertRow('contractors', { company_id: owner.companyId, first_name: 'Kim', email: 'kim@pay.test' });
+    const jobId = await makeJob({ contractor_id: leaving });
+    const id = await pay(jobId, { contractorId: leaving });
+    await setPaid(owner, [id]);
+    expect((await call(owner, 'delete', `/contractors/${leaving}`)).status).toBe(200);
+    await call(owner, 'patch', `/jobs/${jobId}`, { contractorId: mate.profileId });
+    const res = await call(owner, 'patch', `/jobs/${jobId}/costs/${id}`, { contractorId: mate.profileId });
+    expect(res.body.data).toMatchObject({ contractorId: mate.profileId, paidOn: null });
+    expect(await ids(mate, 'owed')).toContain(id);
   });
 });
 

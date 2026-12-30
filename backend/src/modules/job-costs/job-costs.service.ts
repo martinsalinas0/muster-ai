@@ -41,13 +41,15 @@ export async function update(auth: AuthContext, jobId: string, id: string, input
   const { companyId } = auth;
   return withTransaction(async (client) => {
     const cost = await unpaid(client, companyId, jobId, id);
-    const changes = { ...input };
+    const changes: UpdateCostInput & { paidOn?: null } = { ...input };
     if (input.contractorId) {
       if ((input.kind ?? cost.kind) !== 'contractor') {
         throw validationError([{ path: 'contractorId', message: 'Only a contractor cost can name a contractor' }]);
       }
       if (input.contractorId !== cost.contractorId) await checkContractor(client, companyId, await jobOf(client, companyId, jobId), input.contractorId);
     } else if (input.kind && input.kind !== 'contractor') changes.contractorId = null;
+    // The day belonged to a contractor who was deleted since: no other kind of cost has one, and nobody else was paid.
+    if (cost.paidOn && (changes.contractorId || (input.kind && input.kind !== 'contractor'))) changes.paidOn = null;
     return (await repo.update(client, companyId, jobId, id, { ...changes, updatedByName: await nameOf(client, auth) }))!;
   });
 }

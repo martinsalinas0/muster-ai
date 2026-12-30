@@ -20,7 +20,7 @@ const EMPTY: Record<PayState, string> = {
   upcoming: 'No pay is set for jobs that are not completed.',
   paid: 'Nothing was paid on these days.',
 };
-const SUMS: Record<PayState, string> = { owed: 'to be paid', upcoming: 'when these jobs are done', paid: 'paid' };
+const SUMS: Record<PayState, string> = { owed: 'to be paid', upcoming: 'for jobs that are not completed yet, or were cancelled', paid: 'paid' };
 
 /** For contractors, to look at. Owners and admins have the contractor pay page. */
 export function OwnPayPage() {

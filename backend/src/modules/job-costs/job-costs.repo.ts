@@ -29,6 +29,7 @@ const UPDATABLE = {
   description: 'description',
   amountCents: 'amount_cents',
   contractorId: 'contractor_id',
+  paidOn: 'paid_on',
   updatedByName: 'updated_by_name',
 };
 
@@ -82,7 +83,7 @@ export async function update(
   companyId: string,
   jobId: string,
   id: string,
-  input: UpdateCostInput & { updatedByName: string },
+  input: UpdateCostInput & { paidOn?: null; updatedByName: string },
 ): Promise<JobCost | undefined> {
   const { clause, values } = buildSet(UPDATABLE, input, 4);
   const { rows } = await tenantQuery<JobCost>(
