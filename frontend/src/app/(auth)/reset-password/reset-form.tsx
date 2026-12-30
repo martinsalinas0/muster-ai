@@ -2,33 +2,16 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
 import { Button, Field, FormError, linkClass } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useForm } from '@/lib/use-form';
+import { useHiddenToken } from '@/lib/use-link-token';
 
 export function ResetForm() {
   const router = useRouter();
   const { logout } = useSession();
-  // null until the address bar has been read; '' if it held no token.
-  const [token, setToken] = useState<string | null>(null);
-
-  useEffect(() => {
-    const read = () => {
-      const found = new URLSearchParams(window.location.hash.slice(1)).get('token');
-      if (found) {
-        // Keep the token out of the address bar and the browser history.
-        window.history.replaceState(null, '', window.location.pathname);
-        setToken(found);
-      } else {
-        setToken((current) => current ?? '');
-      }
-    };
-    read();
-    window.addEventListener('hashchange', read);
-    return () => window.removeEventListener('hashchange', read);
-  }, []);
+  const token = useHiddenToken();
 
   const form = useForm(async (v) => {
     await api.resetPassword({ token: token ?? '', password: v.password ?? '' });

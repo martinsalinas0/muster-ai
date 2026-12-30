@@ -367,6 +367,7 @@ export const TENANT_TABLES = [
   'employees',
   'customers',
   'password_reset_tokens',
+  'email_changes',
   'refresh_tokens',
   'users',
   'companies',

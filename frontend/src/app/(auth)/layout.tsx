@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { focus } from '@/components/classes';
+import { LegalLinks } from '@/components/legal-links';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -9,7 +11,12 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           Jobs, customers, and crews in one place.
         </p>
       </header>
-      <main className="w-full max-w-lg px-5 py-8 md:px-12 md:pt-24">{children}</main>
+      <div className="flex flex-1 flex-col">
+        <main className="w-full max-w-lg flex-1 px-5 py-8 md:px-12 md:pt-24">{children}</main>
+        <footer className="px-5 py-4 text-stone-600 md:px-12">
+          <LegalLinks className={`inline-block py-2 underline underline-offset-3 hover:text-charcoal ${focus}`} />
+        </footer>
+      </div>
     </div>
   );
 }

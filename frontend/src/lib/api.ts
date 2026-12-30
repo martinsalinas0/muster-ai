@@ -180,13 +180,13 @@ export function createApi(options: ApiOptions) {
     withToken((token) => send<T>(method, path, body, token));
 
   /**
-   * Changes the caller's own login, which replaces their session. Only the call
-   * itself holds the lock: renewing the token takes the same lock.
+   * Changes the caller's own password, which replaces their session. Only the
+   * call itself holds the lock: renewing the token takes the same lock.
    */
-  const changeLogin = (path: string, body: unknown) =>
+  const changePassword = (body: { currentPassword: string; newPassword: string }) =>
     withToken((token) =>
       lock(async () => {
-        const next = await send<SessionData>('POST', path, body, token);
+        const next = await send<SessionData>('POST', '/auth/change-password', body, token);
         session = next;
         return next.user;
       }),
@@ -221,9 +221,10 @@ export function createApi(options: ApiOptions) {
         await send('POST', '/auth/logout');
         session = null;
       }),
-    changePassword: (input: { currentPassword: string; newPassword: string }) =>
-      changeLogin('/auth/change-password', input),
-    changeEmail: (input: { currentPassword: string; email: string }) => changeLogin('/auth/change-email', input),
+    changePassword,
+    /** Sends a link to the new address. The login stays as it is until `confirmEmail`. */
+    changeEmail: (input: { currentPassword: string; email: string }) => request('POST', '/auth/change-email', input),
+    confirmEmail: (input: { token: string; password: string }) => send('POST', '/auth/confirm-email', input),
     me: () => request<{ user: User; company: Company }>('GET', '/auth/me'),
     /** Opens a private link from an email. Needs no login. */
     openLink: <T>(what: 'invoice' | 'quote' | 'job-report', token: string) => send<T>('POST', `/public/${what}`, { token }),

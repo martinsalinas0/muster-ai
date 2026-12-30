@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { linkClass } from '@/components/classes';
+import { Questions } from '@/components/questions';
+import { CONTACT_HREF } from '@/lib/site';
 import { MakerLink } from '../maker-link';
 
 export const metadata: Metadata = {
@@ -20,7 +22,7 @@ const QUESTIONS = [
     'How much does it cost?',
     'Personal is free, Pro is $30 a month, and Enterprise is $100 a month. These are early prices and may change, and you are not charged when you ask for access.',
   ],
-  ['Do I need to install anything?', 'No. It runs in the browser of your phone, tablet, or computer.'],
+  ['Do I need to install anything?', 'No. It runs in the browser of your phone, tablet, or computer. You can add it to the home screen of a phone, where it opens like an app.'],
   [
     'Do my customers need a login?',
     'No. They can open a quote or invoice from an email, and accept or decline the quote right there. You can also give a customer a login, so they see all their visits, quotes, and invoices.',
@@ -44,25 +46,24 @@ const QUESTIONS = [
       <MakerLink className={linkClass} />, a custom software company in Austin, Texas.
     </>,
   ],
+  [
+    'How do I reach you?',
+    <>
+      Through{' '}
+      <a href={CONTACT_HREF} className={linkClass}>
+        the contact section
+      </a>{' '}
+      of our website.
+    </>,
+  ],
 ] as const;
 
 export default function Page() {
   return (
     <div className="mx-auto max-w-3xl px-5 py-12">
       <h1 className="text-5xl md:text-6xl">Common questions</h1>
-      <div className="mt-8 border-t-2 border-charcoal">
-        {QUESTIONS.map(([question, answer]) => (
-          <details key={question} className="group border-b border-stone-300">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-xl font-semibold focus-visible:outline-3 focus-visible:outline-orange-700 [&::-webkit-details-marker]:hidden">
-              {question}
-              <span aria-hidden="true" className="text-3xl leading-none text-orange-700">
-                <span className="group-open:hidden">+</span>
-                <span className="hidden group-open:inline">&minus;</span>
-              </span>
-            </summary>
-            <p className="pb-5 text-lg">{answer}</p>
-          </details>
-        ))}
+      <div className="mt-8">
+        <Questions items={QUESTIONS.map(([question, answer]) => ({ question, answer }))} />
       </div>
     </div>
   );

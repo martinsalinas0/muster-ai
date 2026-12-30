@@ -44,8 +44,9 @@ export const toPublicUser = (u: UserRow): PublicUser => ({
 });
 
 // --- Pre-authentication lookups --------------------------------------------
-// These three queries run before the caller has a company (login by globally
-// unique email, refresh and password reset by globally unique token hash), so
+// These four queries run before the caller has a company (login by globally
+// unique email; refresh, password reset, and a new login email by globally
+// unique token hash), so
 // they cannot use tenantQuery. Everything after them is scoped to the company
 // they return.
 
@@ -77,6 +78,19 @@ export async function findUsableResetToken(
 ): Promise<{ id: string; company_id: string; user_id: string } | undefined> {
   const { rows } = await db.query<{ id: string; company_id: string; user_id: string }>(
     `SELECT id, company_id, user_id FROM password_reset_tokens
+      WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()`,
+    [tokenHash],
+  );
+  return rows[0];
+}
+
+/** A new login email whose link is unused and unexpired. */
+export async function findEmailChange(
+  db: Queryable,
+  tokenHash: string,
+): Promise<{ id: string; company_id: string; user_id: string; email: string } | undefined> {
+  const { rows } = await db.query<{ id: string; company_id: string; user_id: string; email: string }>(
+    `SELECT id, company_id, user_id, email FROM email_changes
       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()`,
     [tokenHash],
   );
@@ -218,6 +232,70 @@ export async function deleteOldResetTokens(db: Queryable, companyId: string, use
     db,
     companyId,
     `DELETE FROM password_reset_tokens
+      WHERE company_id = $1 AND user_id = $2 AND created_at < now() - interval '1 day'`,
+    [userId],
+  );
+}
+
+// --- New login emails waiting to be confirmed --------------------------------
+
+export async function countRecentEmailChanges(db: Queryable, companyId: string, userId: string): Promise<number> {
+  const { rows } = await tenantQuery<{ n: number }>(
+    db,
+    companyId,
+    `SELECT count(*)::int AS n FROM email_changes
+      WHERE company_id = $1 AND user_id = $2 AND created_at > now() - interval '1 hour'`,
+    [userId],
+  );
+  return rows[0]!.n;
+}
+
+export async function insertEmailChange(
+  db: Queryable,
+  companyId: string,
+  c: { userId: string; email: string; tokenHash: string; ttlMinutes: number },
+): Promise<string> {
+  const { rows } = await tenantQuery<{ id: string }>(
+    db,
+    companyId,
+    `INSERT INTO email_changes (company_id, user_id, email, token_hash, expires_at)
+     VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5)) RETURNING id`,
+    [c.userId, c.email, c.tokenHash, c.ttlMinutes],
+  );
+  return rows[0]!.id;
+}
+
+/** Marks the link used. False if it was already used, cancelled, or expired. */
+export async function consumeEmailChange(db: Queryable, companyId: string, id: string): Promise<boolean> {
+  const result = await tenantQuery(
+    db,
+    companyId,
+    `UPDATE email_changes SET used_at = now()
+      WHERE company_id = $1 AND id = $2 AND used_at IS NULL AND expires_at > now()`,
+    [id],
+  );
+  return result.rowCount === 1;
+}
+
+export async function cancelEmailChanges(db: Queryable, companyId: string, userId: string) {
+  await tenantQuery(
+    db,
+    companyId,
+    'UPDATE email_changes SET used_at = now() WHERE company_id = $1 AND user_id = $2 AND used_at IS NULL',
+    [userId],
+  );
+}
+
+export async function deleteEmailChange(db: Queryable, companyId: string, id: string) {
+  await tenantQuery(db, companyId, 'DELETE FROM email_changes WHERE company_id = $1 AND id = $2', [id]);
+}
+
+/** Removes the user's links that are too old to matter for the hourly limit. */
+export async function deleteOldEmailChanges(db: Queryable, companyId: string, userId: string) {
+  await tenantQuery(
+    db,
+    companyId,
+    `DELETE FROM email_changes
       WHERE company_id = $1 AND user_id = $2 AND created_at < now() - interval '1 day'`,
     [userId],
   );

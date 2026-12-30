@@ -22,6 +22,7 @@ const menu: { href: string; label: string; shows: (user: User) => boolean }[] = 
   { href: '/pay', label: 'Pay', shows: (user) => user.role === 'contractor' },
   { href: '/paperwork', label: 'Paperwork', shows: (user) => user.role === 'contractor' },
   { href: '/equipment', label: 'Equipment', shows: (user) => user.role === 'customer' },
+  { href: '/help', label: 'Help', shows: () => true },
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {

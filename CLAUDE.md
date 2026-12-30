@@ -5,7 +5,7 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 
 ## Scope
 - API in `/backend`, web app in `/frontend`. The frontend is built one part at
-  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, shopping list, equipment, contractor paperwork, exports, search, job history, job problems, job reports, job costs, contractor pay, callbacks, reports, days off, day routes, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), directions, price list, people, permissions, the
+  a time; so far it has the logins, dashboard, calendar, jobs, job notes, photos, quotes, invoices, work requests, checklists, shopping list, equipment, contractor paperwork, exports, search, job history, job problems, job reports, job costs, contractor pay, callbacks, reports, days off, day routes, payment reminders, job crews, customers' places, customer statements, company invitations, the public pages about Muster (`/muster`), help, directions, price list, people, permissions, the
   customers' and contractors' own view of their jobs, and account settings.
 - Not now: Stripe payments and the RAG assistant (pgvector). Do not build
   them, and do not make design choices that block them.
@@ -36,10 +36,10 @@ companies. Each company manages its customers, jobs, employees, and contractors.
    to the same company with `belongsToCompany`, inside the same transaction. Missing or foreign
    references return 422 `INVALID_REFERENCE`, identical in both cases.
 4. Another company's records return 404, exactly like missing records.
-   The only queries allowed outside `tenantQuery` are the three
+   The only queries allowed outside `tenantQuery` are the four
    pre-authentication lookups in `modules/auth/auth.repo.ts` (user by
-   globally unique email, refresh token and password reset token by globally
-   unique hash), the private link lookups in `modules/public/public.repo.ts`
+   globally unique email; refresh token, password reset token, and new login
+   email by globally unique hash), the private link lookups in `modules/public/public.repo.ts`
    (by globally unique hash, or a request link's unique code), `modules/company-requests` (see Auth),
    `src/db/operator.ts`, and reading, creating, or changing the
    `companies` row itself.
@@ -89,6 +89,8 @@ companies. Each company manages its customers, jobs, employees, and contractors.
 - Password reset links are single use, last 1 hour, and are limited to 3 per
   person per hour. `/auth/forgot-password` must answer identically, and before
   doing any work, whether or not the email exists.
+- Changing your own login email only sends a link to the new address (`email_changes`: single use, 1 hour, 3 per
+  hour). `/auth/confirm-email` needs the password too, so a link sent to a mistyped address is worth nothing.
 - Owners manage other people's logins under `/users/:id`, never an owner's. A
   customer or contractor without a login gets one at `/<people>/:id/login`.
 - Send email only through `mailer` in `src/lib/email.ts`. Never put names or
@@ -190,6 +192,9 @@ companies. Each company manages its customers, jobs, employees, and contractors.
   pages, orange buttons with dark text. Every page must work at phone width.
 - The public pages (`/muster`) say only what the app really does, and show pictures of demo companies only.
   Plans and prices (`src/lib/plans.ts`) are placeholders: nothing is charged or limited by them.
+- The privacy page and the terms (`/muster/privacy`, `/muster/terms`) must stay true: when what is stored, who sees
+  it, or a service that holds it changes, change them and their date. Help (`src/lib/help.ts`) names real buttons:
+  change both together.
 - Staff get the side menu (`src/lib/menu.ts`); customers and contractors a top menu.
 
 ## Database

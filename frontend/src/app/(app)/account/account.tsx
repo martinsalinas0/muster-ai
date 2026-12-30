@@ -64,12 +64,12 @@ function Settings({ user, company }: { user: User; company: Company }) {
       )}
       <Section
         title="Login email"
-        submit="Change email"
-        saved="Login email changed"
+        submit="Send link"
+        saved="Link sent. Open it from your new email to finish."
         clear
-        onSubmit={async ({ email = '', currentPassword = '' }) =>
-          update({ user: await api.changeEmail({ email, currentPassword }) })
-        }
+        onSubmit={async ({ email = '', currentPassword = '' }) => {
+          await api.changeEmail({ email, currentPassword });
+        }}
       >
         {(errors) => (
           <>
@@ -83,7 +83,7 @@ function Settings({ user, company }: { user: User; company: Company }) {
               autoComplete="email"
               maxLength={254}
               required
-              hint="Check it carefully: it works at once. Your other devices are logged out."
+              hint="We send a link there. Your login stays the same until you open it, and then you log in again."
               error={errors.email}
             />
             <CurrentPassword error={errors.currentPassword} />

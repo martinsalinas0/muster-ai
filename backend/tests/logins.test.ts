@@ -184,25 +184,89 @@ describe('changing your own login', () => {
     expect((await emailsTo(owner.email)).at(-1)!.subject).toBe('Your Muster password was changed');
   });
 
-  it('changes the login email and tells the old address', async () => {
+  /** Asks for a new login email. */
+  const change = (who: Session, email: string, currentPassword = PASSWORD) =>
+    request(app).post('/auth/change-email').set(bearer(who)).send({ email, currentPassword });
+  const confirm = (token: unknown, password = PASSWORD) => post('/auth/confirm-email', { token, password });
+  const confirmToken = async (to: string) =>
+    (await emailsTo(to)).at(-1)?.text.match(/http:\/\/localhost:3000\/confirm-email#token=(\S+)/)?.[1];
+
+  it('changes the login email once the new address is confirmed, and tells the old one', async () => {
     const owner = await registerCompany('self-email');
     const email = uniqueEmail('moved');
-    const change = (body: Record<string, unknown>) =>
-      request(app).post('/auth/change-email').set(bearer(owner)).send({ currentPassword: PASSWORD, ...body });
+    expect((await change(owner, email, 'wrong-password')).body.error.code).toBe('INVALID_PASSWORD');
+    expect((await change(owner, owner.email)).status).toBe(400);
+    expect((await change(owner, ownerB.email.toUpperCase())).status).toBe(409);
+    expect(await emailsTo(email)).toHaveLength(0);
 
-    expect((await change({ email, currentPassword: 'wrong-password' })).body.error.code).toBe('INVALID_PASSWORD');
-    expect((await change({ email: owner.email })).status).toBe(400);
-    const taken = await change({ email: ownerB.email.toUpperCase() });
-    expect(taken.status).toBe(409);
-    expect(await tryRefresh(owner.refreshToken)).toBe(200);
-
-    const res = await change({ email });
+    const res = await change(owner, email);
     expect(res.status).toBe(200);
-    expect(res.body.data.user.email).toBe(email);
-    expect(await tryRefresh(refreshCookieOf(res)!)).toBe(200);
+    expect(res.body).toEqual({ success: true, data: { linkSent: true } });
+    expect(res.headers['set-cookie']).toBeUndefined();
+    const token = (await confirmToken(email))!;
+    expect(token).toBeTruthy();
+    const stored = await pool.query('SELECT token_hash FROM email_changes WHERE user_id = $1', [owner.userId]);
+    expect(stored.rows[0].token_hash).not.toBe(token);
+    // Nothing has changed yet, and the link alone is not enough.
+    expect(await tryLogin(email, PASSWORD)).toBe(401);
+    expect(await tryLogin(owner.email, PASSWORD)).toBe(200);
+    expect((await confirm(token, 'wrong-password')).body.error.code).toBe('INVALID_PASSWORD');
+
+    const done = await confirm(token);
+    expect(done.status).toBe(200);
+    expect(done.body).toEqual({ success: true, data: { emailChanged: true } });
+    expect(done.headers['set-cookie']).toBeUndefined();
+    expect(await tryRefresh(owner.refreshToken)).toBe(401);
     expect(await tryLogin(owner.email, PASSWORD)).toBe(401);
     expect(await tryLogin(email, PASSWORD)).toBe(200);
     expect((await emailsTo(owner.email)).at(-1)!.subject).toBe('Your Muster login email was changed');
+    expect((await confirm(token)).body.error.code).toBe('INVALID_EMAIL_LINK');
+  });
+
+  it('refuses links that are invented, expired, replaced, or cancelled', async () => {
+    const user = await createUserAndLogin(ownerA.companyId, 'customer');
+    const [one, two, three] = [uniqueEmail('one'), uniqueEmail('two'), uniqueEmail('three')];
+    const refused = async (token: unknown, password = PASSWORD) =>
+      expect((await confirm(token, password)).body.error.code).toBe('INVALID_EMAIL_LINK');
+    await refused('invented');
+    await change(user, one);
+    await change(user, two);
+    await refused(await confirmToken(one));
+    await pool.query("UPDATE email_changes SET expires_at = now() - interval '1 second' WHERE user_id = $1", [user.userId]);
+    await refused(await confirmToken(two));
+    await change(user, three);
+    // A new password cancels it, and a fourth link within the hour is too many.
+    await request(app).post('/auth/change-password').set(bearer(user)).send({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+    await refused(await confirmToken(three), NEW_PASSWORD);
+    expect((await change(user, uniqueEmail('four'), NEW_PASSWORD)).status).toBe(429);
+    expect(await tryLogin(user.email, NEW_PASSWORD)).toBe(200);
+    expect((await post('/auth/confirm-email', { token: 'x', password: 'y', company_id: MISSING })).status).toBe(400);
+  });
+
+  it('checks again when the link is used', async () => {
+    const [first, second] = [await registerCompany('same-a'), await registerCompany('same-b')];
+    const email = uniqueEmail('wanted');
+    await change(first, email);
+    const token = await confirmToken(email);
+    await change(second, email);
+    expect((await confirm(await confirmToken(email))).status).toBe(200);
+    expect((await confirm(token)).status).toBe(409);
+    expect(await tryLogin(first.email, PASSWORD)).toBe(200);
+
+    const off = await createUserAndLogin(ownerA.companyId, 'employee');
+    const next = uniqueEmail('off');
+    await change(off, next);
+    await request(app).patch(`/employees/${off.profileId}`).set(bearer(ownerA)).send({ isActive: false });
+    expect((await confirm(await confirmToken(next))).body.error.code).toBe('ACCOUNT_DISABLED');
+  });
+
+  it('reports a link that could not be sent, and does not count it', async () => {
+    const owner = await registerCompany('no-mail');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(mailer, 'send').mockRejectedValueOnce(new Error('down'));
+    expect((await change(owner, uniqueEmail('lost'))).body.error.code).toBe('EMAIL_FAILED');
+    expect((await pool.query('SELECT 1 FROM email_changes WHERE user_id = $1', [owner.userId])).rowCount).toBe(0);
+    expect(await tryLogin(owner.email, PASSWORD)).toBe(200);
   });
 
   it('works for every role, requires a session, and refuses a deactivated person', async () => {

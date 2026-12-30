@@ -6,18 +6,21 @@ import { mailer } from '../../lib/email.ts';
 import {
   accountDisabled,
   conflict,
+  emailFailed,
+  invalidEmailLink,
   invalidInvitation,
   invalidPassword,
   invalidResetToken,
+  tooManyEmailLinks,
   unauthorized,
   validationError,
 } from '../../lib/errors.ts';
 import { burnPasswordCheck, hashPassword, verifyPassword } from '../../lib/passwords.ts';
 import { generateRefreshToken, hashOpaqueToken, hashRefreshToken, signAccessToken } from '../../lib/tokens.ts';
-import { emailChangedEmail, passwordChangedEmail, resetLinkEmail } from './auth.emails.ts';
+import { confirmEmailEmail, emailChangedEmail, passwordChangedEmail, resetLinkEmail } from './auth.emails.ts';
 import * as repo from './auth.repo.ts';
 import { findInvitation, markJoined } from '../company-requests/company-requests.repo.ts';
-import { applyEmail, applyPassword, issueResetToken } from './credentials.ts';
+import { applyEmail, applyPassword, issueEmailChange, issueResetToken } from './credentials.ts';
 import { isUniqueViolation, renameUser } from '../users/users.repo.ts';
 
 export interface Session {
@@ -209,15 +212,12 @@ export async function resetPassword(input: { token: string; password: string }):
   runInBackground('password changed notice', () => mailer.send(passwordChangedEmail(user.email, 'self')));
 }
 
-/**
- * Verifies the caller's current password, applies a change to their login,
- * and starts a fresh session, since the change ends all existing ones.
- */
-async function changeOwnLogin(
-  auth: AuthContext,
+/** Checks the caller's current password, then holds their login while it changes. */
+async function withOwnLogin<T>(
+  auth: Pick<AuthContext, 'companyId' | 'userId'>,
   currentPassword: string,
-  apply: (client: Queryable, user: repo.UserRow) => Promise<repo.UserRow>,
-): Promise<{ before: repo.UserRow; session: Session }> {
+  work: (client: Queryable, user: repo.UserRow) => Promise<T>,
+): Promise<T> {
   const before = await repo.findUserById(pool, auth.companyId, auth.userId);
   if (!before) throw unauthorized('User no longer exists');
   if (!(await verifyPassword(currentPassword, before.password_hash))) throw invalidPassword();
@@ -226,29 +226,62 @@ async function changeOwnLogin(
     if (!user) throw unauthorized('User no longer exists');
     if (user.password_hash !== before.password_hash) throw invalidPassword();
     if (!(await repo.isLoginActive(client, user.company_id, user.id))) throw accountDisabled();
-    const updated = await apply(client, user);
-    const { refreshTokenId: _, ...session } = await createSession(client, updated, null);
-    return { before: user, session };
+    return work(client, user);
   });
 }
 
-export async function changePassword(auth: AuthContext, input: { currentPassword: string; newPassword: string }) {
-  const { session } = await changeOwnLogin(auth, input.currentPassword, async (client, user) =>
-    applyPassword(client, user, await hashPassword(input.newPassword)),
-  );
+/** Starts a fresh session too, since the change ends all existing ones. */
+export async function changePassword(
+  auth: AuthContext,
+  input: { currentPassword: string; newPassword: string },
+): Promise<Session> {
+  const session = await withOwnLogin(auth, input.currentPassword, async (client, user) => {
+    const updated = await applyPassword(client, user, await hashPassword(input.newPassword));
+    const { refreshTokenId: _, ...created } = await createSession(client, updated, null);
+    return created;
+  });
   runInBackground('password changed notice', () => mailer.send(passwordChangedEmail(session.user.email, 'self')));
   return session;
 }
 
-export async function changeEmail(auth: AuthContext, input: { currentPassword: string; email: string }) {
-  const { before, session } = await changeOwnLogin(auth, input.currentPassword, async (client, user) => {
+/** Emails a link to the new address. The login stays as it is until the link is used. */
+export async function requestEmailChange(auth: AuthContext, input: { currentPassword: string; email: string }): Promise<void> {
+  const issued = await withOwnLogin(auth, input.currentPassword, async (client, user) => {
     if (user.email === input.email) {
       throw validationError([{ path: 'email', message: 'This is already your login email' }]);
     }
-    return applyEmail(client, user, input.email);
+    if (await repo.findUserByEmail(client, input.email)) throw conflict('Email is already registered');
+    const link = await issueEmailChange(client, user, input.email);
+    if (!link) throw tooManyEmailLinks();
+    return link;
   });
-  runInBackground('email changed notice', () => mailer.send(emailChangedEmail(before.email, 'self')));
-  return session;
+  try {
+    await mailer.send(confirmEmailEmail(input.email, issued.token));
+  } catch (err) {
+    console.error('Could not send a link to confirm an email', err);
+    // An email that never left must not count towards the hourly limit.
+    await repo.deleteEmailChange(pool, auth.companyId, issued.id);
+    throw emailFailed();
+  }
+}
+
+/**
+ * Makes a new address the login email. Asks for the password, because a mistyped
+ * address sends the link to a stranger, who could then take over the login.
+ */
+export async function confirmEmail(input: { token: string; password: string }): Promise<void> {
+  const change = await repo.findEmailChange(pool, hashOpaqueToken(input.token));
+  if (!change) throw invalidEmailLink();
+  const previous = await withOwnLogin(
+    { companyId: change.company_id, userId: change.user_id },
+    input.password,
+    async (client, user) => {
+      if (!(await repo.consumeEmailChange(client, change.company_id, change.id))) throw invalidEmailLink();
+      await applyEmail(client, user, change.email);
+      return user.email;
+    },
+  );
+  runInBackground('email changed notice', () => mailer.send(emailChangedEmail(previous, 'self')));
 }
 
 export async function me(auth: AuthContext) {

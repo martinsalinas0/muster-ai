@@ -20,6 +20,7 @@ import {
   LogOutIcon,
   MenuIcon,
   ExportIcon,
+  HelpIcon,
   ReportsIcon,
   PayIcon,
   PeopleIcon,
@@ -56,6 +57,7 @@ const row = `flex min-h-11 w-full cursor-pointer items-center gap-3 border-l-4 p
 const marker = (here: boolean) => (here ? 'border-brand bg-white/10' : 'border-transparent');
 
 const ACCOUNT = { href: '/account', label: 'Account', Icon: AccountIcon };
+const HELP = { href: '/help', label: 'Help', Icon: HelpIcon };
 const PERMISSIONS = { href: '/permissions', label: 'Permissions', Icon: PermissionsIcon };
 
 const STORAGE_KEY = 'muster-menu';
@@ -224,7 +226,7 @@ export function StaffFrame({
 
   const shared = {
     menu,
-    settings: isManager(user) ? [PERMISSIONS, ACCOUNT] : [ACCOUNT],
+    settings: isManager(user) ? [PERMISSIONS, ACCOUNT, HELP] : [ACCOUNT, HELP],
     open,
     onToggle: (id: string) =>
       change((now) => ({

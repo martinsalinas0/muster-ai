@@ -21,6 +21,23 @@ export function resetLinkEmail(to: string, token: string): EmailMessage {
   };
 }
 
+export const EMAIL_LINK_TTL_MINUTES = 60;
+
+/** Sent to the new address, which only becomes the login once this link is used. */
+export function confirmEmailEmail(to: string, token: string): EmailMessage {
+  const link = `${env.appUrl}/confirm-email#token=${token}`;
+  return {
+    to,
+    subject: 'Confirm your Muster login email',
+    text: [
+      'Someone asked to log in to Muster with this email address.',
+      `Confirm it with your Muster password here:\n${link}`,
+      `The link works once and expires in ${EMAIL_LINK_TTL_MINUTES} minutes.`,
+      'If this was not you, you can ignore this email. Nothing changes without the password.',
+    ].join('\n\n'),
+  };
+}
+
 export type ChangedBy = 'self' | 'owner';
 
 export function passwordChangedEmail(to: string, by: ChangedBy): EmailMessage {

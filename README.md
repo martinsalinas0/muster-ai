@@ -88,7 +88,8 @@ address of the API (default `http://localhost:4000`). Set it before building.
 | POST | /auth/forgot-password | Email a reset link (`email`); always gives the same answer |
 | POST | /auth/reset-password | Set a new password with the `token` from a reset link (`token`, `password`) |
 | POST | /auth/change-password | Change your own password (`currentPassword`, `newPassword`); returns a new session |
-| POST | /auth/change-email | Change your own login email (`currentPassword`, `email`); returns a new session |
+| POST | /auth/change-email | Ask to change your own login email (`currentPassword`, `email`); emails a link to the new address and changes nothing yet; 429 above 3 links an hour |
+| POST | /auth/confirm-email | Make it the login email with the `token` from that link and the current password (`token`, `password`); ends every session |
 | GET | /auth/me | Current user, company, and linked employee/contractor/customer profile |
 | PATCH | /auth/me | Change your own name (`firstName`, `lastName`); owners only, others are renamed on their record |
 | GET | /auth/company | The company's name, address, phone, email, logo, and `emailAdminsOnQuoteAnswer` (which also covers new work requests and problems on jobs); owners only |
@@ -264,6 +265,7 @@ JSON fields are camelCase. Unknown fields are rejected.
 | 400 | `INVALID_JSON`, `BAD_REQUEST` | Malformed JSON, or a value the server cannot accept |
 | 400 | `INVALID_PASSWORD` | The current password given for a login change is wrong |
 | 400 | `INVALID_RESET_TOKEN` | The reset link is invalid, used, replaced, or expired |
+| 400 | `INVALID_EMAIL_LINK` | The link that confirms a new login email is invalid, used, replaced, or expired |
 | 400 | `INVALID_INVITATION` | The invitation is invalid, used, replaced, cancelled, or expired |
 | 401 | `UNAUTHORIZED` | Not logged in, or wrong credentials |
 | 401 | `TOKEN_EXPIRED` | Access token expired; refresh it and retry |
@@ -273,11 +275,11 @@ JSON fields are camelCase. Unknown fields are rejected.
 | 409 | `CONFLICT` | Duplicate email or name on a list, a list that is full, a customer that still has jobs, invoices, or quotes, a job, invoice, or quote whose status does not allow the action, a customer without an email or who owes nothing, a quote that expired or changed since it was read, a deactivated person, a person who already has a login, a work request that was already answered, or a company that already joined |
 | 413 | `PAYLOAD_TOO_LARGE` | Body over 100 KB, a photo over 5 MB, or a contractor's paper over 10 MB |
 | 422 | `INVALID_REFERENCE` | The request refers to a record that is not in the company, or that belongs to another customer, such as an invoice for another customer's job |
-| 429 | `RATE_LIMITED` | Too many auth requests, reset links to one person, emails to customers, work requests, or requests for access |
+| 429 | `RATE_LIMITED` | Too many auth requests, reset links to one person, links to confirm an email, emails to customers, work requests, or requests for access |
 | 500 | `INTERNAL_ERROR` | Unexpected error; details are only logged on the server |
 | 502 | `PHOTO_STORAGE_FAILED` | Cloudflare R2 did not answer or refused |
 | 503 | `PHOTOS_NOT_SET_UP` | The `R2_` settings are missing |
-| 502 | `EMAIL_FAILED` | A reset link, invitation, invoice, quote, statement, job report, or visit could not be emailed |
+| 502 | `EMAIL_FAILED` | A reset link, a link to confirm an email, an invitation, invoice, quote, statement, job report, or visit could not be emailed |
 | 503 | `SERVICE_UNAVAILABLE` | `/health` cannot reach the database |
 
 List responses: `data: { items, pagination: { page, pageSize, total, totalPages } }`, with
@@ -653,6 +655,7 @@ An owner can set a new one instead.
 
 ## Known limits
 
-- A new login email takes effect at once, without confirming that it works.
+- A login email that an owner sets for someone else takes effect at once, without confirming that it
+  works. The owner can correct it. Changing your own needs the link sent to the new address.
 - Rate limits are kept in memory per process. Use a shared store before running
   more than one instance.

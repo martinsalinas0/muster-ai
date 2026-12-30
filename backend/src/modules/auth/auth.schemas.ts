@@ -39,4 +39,9 @@ export const changePasswordSchema = z.strictObject({ currentPassword: existingPa
 /** Renames the caller. */
 export const renameSchema = z.strictObject(personName);
 
+export const confirmEmailSchema = z.strictObject({
+  token: z.string().min(1, 'Required').max(200),
+  password: existingPassword,
+});
+
 export const changeEmailSchema = z.strictObject({ currentPassword: existingPassword, email: emailSchema });

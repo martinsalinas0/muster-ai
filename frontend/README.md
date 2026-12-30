@@ -65,8 +65,10 @@ The value is fixed when the app is built.
 | `/customers/[id]/statement` | owner, admin | What a customer owes, to print or email |
 | `/customers/new`, `/customers/[id]/edit` and so on | owner, admin (only owners edit employees) | Add or edit a person |
 | `/permissions` | owner, admin | Choose what employees and contractors see of customers besides the name |
-| `/account` | logged in | Change your own login email and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers, work requests, and problems on jobs |
+| `/help` | logged in | Questions and answers for the reader's role, and how to reach the company or JD SalCo |
+| `/account` | logged in | Change your own login email (with a link sent to the new one) and password; owners also change their name, the company's name, contact details, and logo, and whether admins are emailed about quote answers, work requests, and problems on jobs |
 | `/muster`, `/muster/features`, `/muster/pricing`, `/muster/questions` | anyone | About Muster, for people who do not use it yet |
+| `/muster/privacy`, `/muster/terms` | anyone | The privacy policy and the terms |
 | `/request-access` | logged out | Ask to use Muster (`?plan=` picks a plan) |
 | `/signup#token=...` | logged out | Set up a company from an invitation. Without a link, it points to `/request-access` |
 | `/company-requests`, `/company-requests/[id]` | operators | Companies that asked for access: invite, decline, or delete them, or invite one that did not ask |
@@ -77,6 +79,7 @@ The value is fixed when the app is built.
 | `/quote#token=...` | anyone with a link | One quote, opened from an email, to accept or decline |
 | `/job-report#token=...` | anyone with a link | What was done on one job, opened from an email |
 | `/reset-password#token=...` | anyone with a link | Choose a new password |
+| `/confirm-email#token=...` | anyone with a link | Confirm a new login email with the password |
 
 ## Where things are
 
@@ -107,6 +110,11 @@ The value is fixed when the app is built.
 - `src/lib/days-off.ts`: when people are away, for the warning and the calendar
 - `src/lib/job-history.ts`: the wording of a job's history
 - `src/lib/company-requests.ts`: companies asking to join, for operators, and the form they fill in
+- `src/lib/help.ts`: the questions and answers on the help page, by role
+- `src/lib/site.ts`: where to reach JD SalCo, and the privacy and terms pages
+- `src/components/page-crashed.tsx`: what `error.tsx` and `global-error.tsx` show when a page breaks
+- `src/app/icon.svg`, `src/app/manifest.ts`, and `public/`: the icon, and what makes Muster installable on a phone.
+  The PNG icons are drawn from `icon.svg`: make them again when it changes
 - `src/lib/plans.ts`: the plans and prices on the pricing page. Placeholders: nothing is charged or limited
 - `src/app/(site)/muster/pictures`: pictures of the app, taken in the demo company and never in a real one
 - `src/lib/places.ts`: a customer's places, which one a form starts with, and their form
@@ -157,5 +165,5 @@ A reload can still interrupt a refresh, so the API accepts a replaced token for
 Only a 401 ends the session. If the API cannot be reached, the page says so and
 offers to try again.
 
-`/auth/change-password` and `/auth/change-email` return a new access token and
-set a new cookie, so `api.ts` runs both under the same lock.
+`/auth/change-password` returns a new access token and sets a new cookie, so
+`api.ts` runs it under the same lock. `/auth/confirm-email` ends every session.

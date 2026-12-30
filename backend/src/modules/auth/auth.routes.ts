@@ -7,6 +7,7 @@ import { authRateLimiter } from '../../middleware/rate-limit.ts';
 import {
   changeEmailSchema,
   changePasswordSchema,
+  confirmEmailSchema,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
@@ -95,10 +96,13 @@ export function authRouter(options: { rateLimit: { limit: number; refreshLimit: 
   });
 
   router.post('/change-email', limiter, authenticate, async (req, res) => {
-    const input = parse(changeEmailSchema, req.body);
-    const { refreshToken, ...session } = await service.changeEmail(getAuth(req), input);
-    setRefreshCookie(res, refreshToken);
-    ok(res, session);
+    await service.requestEmailChange(getAuth(req), parse(changeEmailSchema, req.body));
+    ok(res, { linkSent: true });
+  });
+
+  router.post('/confirm-email', limiter, async (req, res) => {
+    await service.confirmEmail(parse(confirmEmailSchema, req.body));
+    ok(res, { emailChanged: true });
   });
 
   router.get('/me', authenticate, async (req, res) => {

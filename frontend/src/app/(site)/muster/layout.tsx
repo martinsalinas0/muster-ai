@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { buttonClass } from '@/components/classes';
+import { LegalLinks } from '@/components/legal-links';
 import { MakerLink } from './maker-link';
 import { SiteTabs } from './site-tabs';
 
@@ -44,9 +45,12 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
         </div>
       </section>
       <footer className="bg-charcoal text-stone-300">
-        <p className="mx-auto max-w-6xl px-5 py-6">
-          Muster is made by <MakerLink className={`rounded-sm py-2 underline hover:text-white ${outline}`} />.
-        </p>
+        <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-x-8 gap-y-2 px-5 py-6">
+          <p>
+            Muster is made by <MakerLink className={`rounded-sm py-2 underline hover:text-white ${outline}`} />.
+          </p>
+          <LegalLinks className={`rounded-sm py-2 underline hover:text-white ${outline}`} />
+        </div>
       </footer>
     </div>
   );
